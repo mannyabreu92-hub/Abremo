@@ -3,6 +3,7 @@
 // supabase/migrations/0008_competitions.sql.
 
 import { esc, Icon, PremiumButton, EmptyState, SectionHeader } from '../components.js';
+import { t, tn, locale, formatDate } from '../i18n.js';
 import { CATEGORIES, COUNTRIES, categoryById, countryByCode } from '../../core/seed.js';
 
 export const KINDS = {
@@ -26,9 +27,9 @@ export function templateSchedule(kind, from = Date.now()) {
 }
 
 export function competitionScope(c) {
-  if (c.kind === 'category') return categoryById[c.category]?.label || c.category;
+  if (c.kind === 'category') return t(categoryById[c.category]?.label || c.category);
   if (c.kind === 'country') return `${countryByCode[c.country]?.flag || ''} ${countryByCode[c.country]?.name || c.country}`;
-  return KINDS[c.kind]?.label || c.kind;
+  return t(KINDS[c.kind]?.label || c.kind);
 }
 
 /** "2d 4h", "3h 10m", "8m" until the given time. */
@@ -40,19 +41,19 @@ export function timeLeft(t, now = Date.now()) {
 
 export function phaseLine(c, now = Date.now()) {
   switch (c.phase) {
-    case 'upcoming': return `Entries open in ${timeLeft(c.entries_open_at, now)}`;
-    case 'entries': return `Entries close in ${timeLeft(c.voting_opens_at, now)}`;
-    case 'voting': return `Voting closes in ${timeLeft(c.voting_closes_at, now)}`;
-    case 'closed': return `Closed ${new Date(c.voting_closes_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
-    default: return 'Cancelled';
+    case 'upcoming': return t('Entries open in {time}', { time: timeLeft(c.entries_open_at, now) });
+    case 'entries': return t('Entries close in {time}', { time: timeLeft(c.voting_opens_at, now) });
+    case 'voting': return t('Voting closes in {time}', { time: timeLeft(c.voting_closes_at, now) });
+    case 'closed': return t('Closed {date}', { date: formatDate(c.voting_closes_at, { month: 'short', day: 'numeric' }) });
+    default: return t('Cancelled');
   }
 }
 
-const PHASE_LABEL = { upcoming: 'Coming soon', entries: 'Entries open', voting: 'Voting', closed: 'Results', cancelled: 'Cancelled' };
+export const PHASE_LABEL = { upcoming: 'Coming soon', entries: 'Entries open', voting: 'Voting', closed: 'Results', cancelled: 'Cancelled' };
 
 export function arenaTabs(active) {
   return `<div class="seg seg-gold arena-tabs" role="tablist">${[['battles', 'Battles'], ['competitions', 'Competitions'], ['history', 'History']]
-    .map(([k, v]) => `<button role="tab" aria-selected="${active === k}" class="${active === k ? 'is-on' : ''}" data-act="arena-tab" data-v="${k}">${v}</button>`).join('')}</div>`;
+    .map(([k, v]) => `<button role="tab" aria-selected="${active === k}" class="${active === k ? 'is-on' : ''}" data-act="arena-tab" data-v="${k}">${t(v)}</button>`).join('')}</div>`;
 }
 
 /**
@@ -64,9 +65,9 @@ export function competitionCard(c, { cover = (_id) => '' } = {}) {
   return `<a class="competition-card phase-${esc(c.phase)}" href="#competition/${encodeURIComponent(c.id)}">
     <span class="competition-cover">${c.winner ? cover(c.winner) : Icon('trophy', { size: 28 })}</span>
     <span class="competition-text">
-      <span class="eyebrow">${esc(competitionScope(c))} · ${esc(PHASE_LABEL[c.phase] || c.phase)}</span>
+      <span class="eyebrow">${esc(competitionScope(c))} · ${esc(t(PHASE_LABEL[c.phase] || c.phase))}</span>
       <b>${esc(c.title)}</b>
-      <small>${esc(phaseLine(c))} · ${c.entries} entr${c.entries === 1 ? 'y' : 'ies'}${c.my_entry ? ' · you entered' : ''}</small>
+      <small>${esc(phaseLine(c))} · ${tn(c.entries, '{n} entry', '{n} entries')}${c.my_entry ? ` · ${t('you entered')}` : ''}</small>
     </span>${Icon('arrow', { size: 16 })}</a>`;
 }
 
@@ -98,17 +99,17 @@ export function competitionPage(d, ctx) {
   const entries = d.phase === 'closed'
     ? results.map((r) => ({ id: r.entry, artwork: r.artwork, place: r.place, votes: r.votes, mine: r.entry === mine?.id }))
     : d.entries;
-  const ordinal = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+  const ordinal = (n) => (n === 1 ? t('{n}st', { n }) : n === 2 ? t('{n}nd', { n }) : n === 3 ? t('{n}rd', { n }) : t('{n}th', { n }));
   const tile = (e) => {
     const w = ctx.artwork(e.artwork);
     if (!w) return '';
     const voted = d.my_vote === e.id;
     const footer = d.phase === 'voting'
-      ? (e.mine ? '<span class="tag">Your entry</span>'
-        : `<button class="btn ${voted ? 'btn-primary' : 'btn-secondary'} btn-block" data-act="vote-entry" data-v="${esc(e.id)}" aria-pressed="${voted}"><span>${voted ? 'Your vote' : 'Vote'}</span></button>`)
+      ? (e.mine ? `<span class="tag">${t('Your entry')}</span>`
+        : `<button class="btn ${voted ? 'btn-primary' : 'btn-secondary'} btn-block" data-act="vote-entry" data-v="${esc(e.id)}" aria-pressed="${voted}"><span>${voted ? t('Your vote') : t('Vote')}</span></button>`)
       : d.phase === 'closed'
-        ? `<span class="result-line">${e.place ? `<b class="place place-${e.place}">${ordinal(e.place)}</b>` : ''} ${e.votes} vote${e.votes === 1 ? '' : 's'}${e.mine ? ' · your entry' : ''}</span>`
-        : e.mine ? '<span class="tag">Your entry</span>' : '';
+        ? `<span class="result-line">${e.place ? `<b class="place place-${e.place}">${ordinal(e.place)}</b>` : ''} ${tn(e.votes, '{n} vote', '{n} votes')}${e.mine ? ` · ${t('your entry')}` : ''}</span>`
+        : e.mine ? `<span class="tag">${t('Your entry')}</span>` : '';
     return `<div class="entry-tile${voted ? ' is-voted' : ''}${e.place === 1 ? ' is-winner' : ''}">${ctx.card(w)}${footer}</div>`;
   };
   const action = (() => {
@@ -116,33 +117,33 @@ export function competitionPage(d, ctx) {
       if (!ctx.signedIn) return PremiumButton('Sign in to enter', { act: 'sign-in' });
       if (mine) return PremiumButton('Withdraw my entry', { act: 'withdraw-entry', variant: 'ghost', attrs: `data-v="${esc(d.id)}"` });
       return ctx.canEnter ? PremiumButton('Enter a work', { act: 'enter-competition', attrs: `data-v="${esc(d.id)}"` })
-        : '<p class="muted">Publish a work from Profile → Studio to enter.</p>';
+        : `<p class="muted">${t('Publish a work from Profile → Studio to enter.')}</p>`;
     }
     if (d.phase === 'voting') {
       if (!ctx.signedIn) return PremiumButton('Sign in to vote', { act: 'sign-in' });
-      if (!d.can_vote) return `<p class="muted">${esc(d.vote_blocker || 'You can’t vote in this competition.')}</p>`;
-      return `<p class="muted">${d.my_vote ? 'You’ve voted. You can change your vote until voting closes.' : 'Pick one favourite. You can change it until voting closes.'}</p>`;
+      if (!d.can_vote) return `<p class="muted">${esc(d.vote_blocker || t('You can’t vote in this competition.'))}</p>`;
+      return `<p class="muted">${d.my_vote ? t('You’ve voted. You can change your vote until voting closes.') : t('Pick one favourite. You can change it until voting closes.')}</p>`;
     }
     return '';
   })();
   const dates = [['Entries open', d.entries_open_at], ['Voting opens', d.voting_opens_at], ['Voting closes', d.voting_closes_at]]
-    .map(([k, t]) => `<div><dt>${k}</dt><dd>${new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</dd></div>`).join('');
+    .map(([k, at]) => `<div><dt>${t(k)}</dt><dd>${new Date(at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</dd></div>`).join('');
   return `<div class="shell competition-page">
-    <button class="link-arrow back-link" data-act="arena-tab" data-v="${d.phase === 'closed' ? 'history' : 'competitions'}">${Icon('back', { size: 14 })} Arena</button>
+    <button class="link-arrow back-link" data-act="arena-tab" data-v="${d.phase === 'closed' ? 'history' : 'competitions'}">${Icon('back', { size: 14 })} ${t('Arena')}</button>
     <header class="page-head">
-      <p class="eyebrow">${esc(competitionScope(d))} · ${esc(PHASE_LABEL[d.phase] || d.phase)}</p>
+      <p class="eyebrow">${esc(competitionScope(d))} · ${esc(t(PHASE_LABEL[d.phase] || d.phase))}</p>
       <h1 class="display-lg">${esc(d.title)}</h1>
       ${d.brief ? `<p class="lede">${esc(d.brief)}</p>` : ''}
       <p class="countdown">${Icon('clock', { size: 16 })} ${esc(phaseLine(d, ctx.now))}</p>
       <div class="detail-actions">${action}</div>
     </header>
-    ${d.phase === 'closed' ? `<p class="muted">${d.results?.voters || 0} member${d.results?.voters === 1 ? '' : 's'} voted.</p>` : d.phase === 'voting' ? '<p class="fine">Vote totals are hidden until voting closes.</p>' : ''}
+    ${d.phase === 'closed' ? `<p class="muted">${tn(d.results?.voters || 0, '{n} member voted.', '{n} members voted.')}</p>` : d.phase === 'voting' ? `<p class="fine">${t('Vote totals are hidden until voting closes.')}</p>` : ''}
     ${entries.length ? `<div class="entry-grid">${entries.map(tile).join('')}</div>`
       : EmptyState({ icon: 'trophy', title: d.phase === 'closed' ? 'No entries' : 'No entries yet', body: d.phase === 'entries' ? 'Be the first to enter.' : '' })}
     <section class="section section-tight competition-rules">
       ${SectionHeader({ eyebrow: 'How it’s judged', title: 'Rules' })}
-      <p>${esc(d.rules || DEFAULT_RULES)}</p>
-      ${d.kind === 'emerging' ? `<p class="muted">${esc(KINDS.emerging.blurb)}</p>` : ''}
+      <p>${esc(t(d.rules || DEFAULT_RULES))}</p>
+      ${d.kind === 'emerging' ? `<p class="muted">${esc(t(KINDS.emerging.blurb))}</p>` : ''}
       <dl class="spec">${dates}</dl>
     </section>
   </div>`;
@@ -150,10 +151,10 @@ export function competitionPage(d, ctx) {
 
 /** Pick one of your works to enter. works: [{ id, title, html }] already filtered for eligibility. */
 export function enterSheet(d, works) {
-  return `<div class="auth"><p class="eyebrow">Enter</p><h2 class="display-sm" id="modal-title">${esc(d.title)}</h2>
-    <p class="muted">One entry per artist. You can withdraw it until voting opens.</p>
+  return `<div class="auth"><p class="eyebrow">${t('Enter')}</p><h2 class="display-sm" id="modal-title">${esc(d.title)}</h2>
+    <p class="muted">${t('One entry per artist. You can withdraw it until voting opens.')}</p>
     ${works.length ? `<ul class="pick-list">${works.map((w) => `<li><button class="pick" data-act="enter-with" data-v="${esc(d.id)}" data-id="${esc(w.id)}"><span>${w.html}${esc(w.title)}</span>${Icon('plus', { size: 18 })}</button></li>`).join('')}</ul>`
-      : '<p class="muted">None of your published works fit this competition.</p>'}</div>`;
+      : `<p class="muted">${t('None of your published works fit this competition.')}</p>`}</div>`;
 }
 
 /** Moderators: create a competition from a template. */

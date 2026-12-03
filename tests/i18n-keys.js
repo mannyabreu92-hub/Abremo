@@ -8,6 +8,9 @@ import { SIGNALS } from '../src/core/insights.js';
 import { AVAILABILITY } from '../src/core/community.js';
 import { INQUIRY_KINDS } from '../src/ui/views/radar.js';
 import { STEPS } from '../src/ui/views/launch.js';
+import { KINDS, PHASE_LABEL, DEFAULT_RULES } from '../src/ui/views/arena.js';
+import { TASTE_TIERS, ACHIEVEMENTS } from '../src/core/taste.js';
+import { BADGES } from '../src/core/badges.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const STR = String.raw`'((?:\\.|[^'\\])*)'`;
@@ -16,9 +19,12 @@ const unq = (s) => s.replace(/\\'/g, "'");
 /** The app.js functions that make up the translated screens. */
 export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'footerHTML', 'langPickerHTML', 'swipeCardHTML', 'discoverPanelHTML',
   'renderDiscover', 'applySwipe', 'artworkSheet', 'renderArtworkPage', 'contactSheet', 'renderExplore', 'renderArtistPage', 'renderArtists',
-  'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode'];
+  'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode',
+  // Phase 2: Arena, Rankings, Collections, Profile and notifications.
+  'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',
+  'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'streakCardHTML', 'renderNotifications'];
 /** View files that are translated in full. */
-export const VIEW_FILES = ['src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js'];
+export const VIEW_FILES = ['src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js'];
 
 function functionSource(src, name) {
   const start = src.search(new RegExp(String.raw`\n(async )?function ${name}\(`));
@@ -75,6 +81,18 @@ export function collectKeys() {
   add(Object.values(AVAILABILITY));
   add(Object.values(INQUIRY_KINDS).map((k) => k.label));
   add(STEPS.flatMap((s) => [s.eyebrow, s.title, s.body]));
+  add(Object.values(KINDS).flatMap((k) => [k.label, k.blurb]));
+  add(Object.values(PHASE_LABEL));
+  add([DEFAULT_RULES, 'Battles', 'Competitions', 'History']);
+  add(TASTE_TIERS.map((x) => x.label));
+  add(Object.values(BADGES).flatMap((b) => [b.label, b.desc]));
+  add(Object.values(ACHIEVEMENTS).flatMap((a) => [a.label, a.desc]));
+  add(ROLES.map((r) => r.blurb));
+  // Achievements defined on the server (labels and criteria), as the migrations insert them.
+  for (const f of ['0007_ranking_integrity.sql', '0008_competitions.sql', '0018_seasons.sql']) {
+    const sql = read(`supabase/migrations/${f}`);
+    for (const m of sql.matchAll(/\('[a-z0-9_]+', '(?:member|artist)', '((?:''|[^'])*)', '((?:''|[^'])*)', \d+\)/g)) add([m[1], m[2]].map((x) => x.replace(/''/g, "'")));
+  }
   add([...app.matchAll(/^const SORTS = \{[\s\S]*?^\};/gm)].flatMap((m) => [...m[0].matchAll(new RegExp(String.raw`label: ${STR}`, 'g'))].map((x) => unq(x[1]))));
   add([...app.matchAll(/^const DISCOVER_LABELS = \{.*\};/gm)].flatMap((m) => [...m[0].matchAll(new RegExp(STR, 'g'))].map((x) => unq(x[1]))));
   add([...app.matchAll(new RegExp(String.raw`Object\.assign\(auth, \{ error: ${STR}`, 'g'))].map((m) => unq(m[1])));
