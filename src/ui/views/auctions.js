@@ -42,8 +42,8 @@ export function auctionCard(a, { image }) {
   </a>`;
 }
 
-/** The Auctions page. ctx: { tab: 'live'|'ended', list (null while loading), artist (can start one), image } */
-export function auctionsPage({ tab, list, artist, image, demo }) {
+/** The Auctions page. ctx: { tab: 'live'|'ended', list (null while loading), artist (can start one), image, switchHTML (Buy now | Auctions) } */
+export function auctionsPage({ tab, list, artist, image, demo, switchHTML = '' }) {
   if (demo) {
     return `<div class="shell auctions">${EmptyState({ icon: 'clock', title: 'Auctions run with accounts', body: 'Bidding needs the shared database.' })}</div>`;
   }
@@ -51,6 +51,7 @@ export function auctionsPage({ tab, list, artist, image, demo }) {
     <header class="page-head page-head-row"><div><p class="eyebrow">${t('Auctions')}</p><h1 class="display-lg">${t('Bid on original work')}</h1>
       <p class="muted">${t('Artists set a starting price and an end time. A bid in the last 5 minutes adds 5 minutes, so nobody wins by bidding at the last second.')}</p></div>
       ${artist ? PremiumButton('Start a test auction', { act: 'auction-new' }) : ''}</header>
+    ${switchHTML}
     ${testNote()}
     <div class="seg seg-gold" role="tablist">${[['live', 'Live'], ['ended', 'Ended']].map(([k, v]) =>
       `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'is-on' : ''}" data-act="auction-tab" data-v="${k}">${t(v)}</button>`).join('')}</div>

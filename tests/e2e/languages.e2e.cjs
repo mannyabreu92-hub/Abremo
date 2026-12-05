@@ -22,7 +22,7 @@ const step = (name) => console.log(`✓ ${name}`);
   await es.waitForSelector('.hero-actions');
   assert.equal(await es.evaluate(() => document.documentElement.lang), 'es');
   assert.match(await text(es, '.hero-actions'), /Empieza a explorar/);
-  assert.match(await text(es, '.tabbar'), /Descubrir.*Ranking/s);
+  assert.match(await text(es, '.tabbar'), /Descubrir.*Tienda.*Subastas.*Comunidad.*Yo/s);
   assert.equal(await es.evaluate(() => document.documentElement.scrollWidth), 390);
   step('the browser’s language is used on the first visit (Spanish)');
 
