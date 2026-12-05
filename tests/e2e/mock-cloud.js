@@ -119,6 +119,12 @@ window.__abremiCloud = async () => {
     uploads: db.uploads.filter((u) => !u.release_at || Date.parse(u.release_at) <= Date.now()).reverse().map(({ owner, image_type, image_bytes, ...u }) => u),
   });
 
+  const blockedWith = (db, other) => Boolean(user) && (db.blocks || []).some((b) => (b.user === user.id && b.blocked === other) || (b.user === other && b.blocked === user.id));
+  const authorOf = (db, id) => { const p = profileOf(db, id); return { name: p.name, role: p.role, artist_id: db.artists[`m_${id}`] ? `m_${id}` : null, avatar_path: null }; };
+  const postView = (db, p) => ({ id: p.id, body: p.body, image_path: p.image_path, artwork_id: p.artwork_id, created_at: p.created_at, author: authorOf(db, p.author),
+    mine: p.author === user?.id, hidden: Boolean(p.hidden_at), likes: (db.postLikes || []).filter((l) => l.post === p.id).length,
+    liked: (db.postLikes || []).some((l) => l.post === p.id && l.user === user?.id), comments: (db.comments || []).filter((c) => c.post === p.id && !c.hidden_at).length });
+
   const api = {
     kind: 'mock',
     async init() { await wait(); return user; },
@@ -688,6 +694,12 @@ window.__abremiCloud = async () => {
       if (!owner) throw new Error('Sample artists can’t be contacted');
       if (owner === user.id) throw new Error('That’s your own work');
       if (kind === 'purchase' && !w) throw new Error('Choose a work to ask about buying it');
+      if (kind === 'collaboration') {
+        if (w) throw new Error('Choose an artist, not a work');
+        if (!db.artists[`m_${user.id}`]) throw new Error('Only artists with a page can message other artists');
+        if ((db.inquiries || []).some((q) => q.kind === 'collaboration' && q.status === 'open'
+          && ((q.sender === user.id && q.artist_user === owner) || (q.sender === owner && q.artist_user === user.id)))) throw new Error('You already have an open conversation with this artist');
+      }
       if (kind === 'purchase' && !['available', 'on_request', undefined, null].includes(w.availability)) throw new Error('This work isn’t available');
       db.inquiries ||= []; db.blocks ||= [];
       if (db.blocks.some((b) => (b.user === user.id && b.blocked === owner) || (b.user === owner && b.blocked === user.id))) throw new Error('You can’t contact this member');
@@ -696,7 +708,7 @@ window.__abremiCloud = async () => {
       const q = { id: crypto.randomUUID(), artwork: w?.id || null, artist_id: aid, artist_user: owner, sender: user.id, kind, status: 'open', artist_unread: true, sender_unread: false,
         messages: [{ from: user.id, body: message.trim(), at: new Date().toISOString() }], last: Date.now() };
       db.inquiries.push(q);
-      (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: owner, kind: 'inquiry', title: `${profileOf(db, user.id).name} sent you ${kind === 'purchase' ? 'a purchase inquiry' : kind === 'commission' ? 'a commission request' : kind === 'sponsorship' ? 'a sponsorship request' : 'a question'}${w ? ` about “${w.title}”` : ''}`, link: `inquiry/${q.id}`, created_at: new Date().toISOString(), read_at: null });
+      (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: owner, kind: 'inquiry', title: kind === 'collaboration' ? `${profileOf(db, user.id).name}, a fellow artist, sent you a message` : `${profileOf(db, user.id).name} sent you ${kind === 'purchase' ? 'a purchase inquiry' : kind === 'commission' ? 'a commission request' : kind === 'sponsorship' ? 'a sponsorship request' : 'a question'}${w ? ` about “${w.title}”` : ''}`, link: `inquiry/${q.id}`, created_at: new Date().toISOString(), read_at: null });
       save(db);
       return q.id;
     },
@@ -773,6 +785,124 @@ window.__abremiCloud = async () => {
       save(db);
     },
     async inquiryReports() { return []; },
+    // ——— Community (same rules as supabase/migrations/0022_social.sql) ———
+    async socialFeed({ scope = 'all', artistId = null, before = null, limit = 20 } = {}) {
+      await wait();
+      const db = load();
+      const following = new Set(db.follows.filter((f) => f.user_id === user?.id).map((f) => f.artist_id));
+      return (db.posts || []).filter((p) => (!p.hidden_at || p.author === user?.id) && !blockedWith(db, p.author)
+          && (!artistId || `m_${p.author}` === artistId) && (scope !== 'following' || following.has(`m_${p.author}`))
+          && (!before || Date.parse(p.created_at) < Date.parse(before)))
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, Math.min(limit, 50)).map((p) => postView(db, p));
+    },
+    async socialPost(id) {
+      await wait();
+      const db = load();
+      const p = (db.posts || []).find((x) => x.id === id);
+      return p && (!p.hidden_at || p.author === user?.id) && !blockedWith(db, p.author) ? postView(db, p) : null;
+    },
+    async createPost({ body = '', image = null, artworkId = null }) {
+      needUser(); await wait();
+      const db = load();
+      body = body.trim();
+      if (!body && !image) throw new Error('Write something or add a photo');
+      if (body.length > 2000) throw new Error('Posts can be up to 2000 characters');
+      if (image && profileOf(db, user.id).role !== 'artist') throw new Error('Only artists can add photos');
+      if (artworkId && !db.uploads.some((u) => u.id === artworkId && u.owner === user.id)) throw new Error('You can only attach your own works');
+      db.posts ||= [];
+      if (db.posts.filter((p) => p.author === user.id && Date.parse(p.created_at) > Date.now() - 86400e3).length >= 10) throw new Error('That’s 10 posts today. Try again tomorrow.');
+      const p = { id: crypto.randomUUID(), author: user.id, body, image_path: image ? await toDataURL(image) : null, artwork_id: artworkId || null, created_at: new Date().toISOString(), hidden_at: null };
+      db.posts.push(p);
+      save(db);
+      return p.id;
+    },
+    async deletePost(id) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.posts || []).some((p) => p.id === id && p.author === user.id)) throw new Error('Post not found');
+      db.posts = db.posts.filter((p) => p.id !== id);
+      db.postLikes = (db.postLikes || []).filter((l) => l.post !== id);
+      db.comments = (db.comments || []).filter((c) => c.post !== id);
+      save(db);
+    },
+    async setPostLike(id, on) {
+      needUser(); await wait();
+      const db = load();
+      const p = (db.posts || []).find((x) => x.id === id);
+      if (!p || (p.hidden_at && p.author !== user.id) || blockedWith(db, p.author)) throw new Error('Post not found');
+      db.postLikes = (db.postLikes || []).filter((l) => !(l.post === id && l.user === user.id));
+      if (on) db.postLikes.push({ post: id, user: user.id });
+      save(db);
+      return db.postLikes.filter((l) => l.post === id).length;
+    },
+    async comments({ postId = null, artworkId = null }) {
+      await wait();
+      const db = load();
+      const target = postId ? (db.posts || []).find((p) => p.id === postId) : db.uploads.find((u) => u.id === artworkId);
+      const owner = postId ? target?.author : target?.owner;
+      return (db.comments || []).filter((c) => (postId ? c.post === postId : c.artwork === artworkId) && (!c.hidden_at || c.author === user?.id) && !blockedWith(db, c.author))
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+        .map((c) => ({ id: c.id, body: c.body, created_at: c.created_at, author: authorOf(db, c.author), mine: c.author === user?.id, hidden: Boolean(c.hidden_at),
+          can_delete: Boolean(user) && (c.author === user.id || owner === user.id || (db.admins || []).includes(user.id)) }));
+    },
+    async addComment({ postId = null, artworkId = null, body = '' }) {
+      needUser(); await wait();
+      const db = load();
+      body = body.trim();
+      if (!body || body.length > 1000) throw new Error('Comments are 1 to 1000 characters');
+      const target = postId ? (db.posts || []).find((p) => p.id === postId && !p.hidden_at) : db.uploads.find((u) => u.id === artworkId);
+      if (!target) throw new Error(postId ? 'Post not found' : 'Artwork not found');
+      const owner = postId ? target.author : target.owner;
+      if (blockedWith(db, owner)) throw new Error('You can’t comment here');
+      const c = { id: crypto.randomUUID(), author: user.id, post: postId, artwork: artworkId, body, created_at: new Date().toISOString(), hidden_at: null };
+      (db.comments ||= []).push(c);
+      if (owner !== user.id) (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: owner, kind: 'comment', title: `${profileOf(db, user.id).name} commented on your ${postId ? 'post' : `work “${target.title}”`}`, link: postId ? `post/${postId}` : `art/${artworkId}`, created_at: new Date().toISOString(), read_at: null });
+      save(db);
+      return c.id;
+    },
+    async deleteComment(id) {
+      needUser(); await wait();
+      const db = load();
+      const c = (db.comments || []).find((x) => x.id === id);
+      const owner = c?.post ? db.posts.find((p) => p.id === c.post)?.author : db.uploads.find((u) => u.id === c?.artwork)?.owner;
+      if (!c || !(c.author === user.id || owner === user.id || (db.admins || []).includes(user.id))) throw new Error('Comment not found');
+      db.comments = db.comments.filter((x) => x.id !== id);
+      save(db);
+    },
+    async reportContent(kind, id, reason) {
+      needUser(); await wait();
+      const db = load();
+      const list = kind === 'post' ? db.posts || [] : db.comments || [];
+      const item = list.find((x) => x.id === id);
+      if (!item) throw new Error('Not found');
+      if (item.author === user.id) throw new Error('You can’t report your own post');
+      db.contentReports ||= [];
+      if (db.contentReports.some((r) => r.kind === kind && r.target === id && r.reporter === user.id)) throw new Error('You already reported this');
+      db.contentReports.push({ kind, target: id, reporter: user.id, reason: reason.trim(), status: 'open' });
+      if (db.contentReports.filter((r) => r.kind === kind && r.target === id && r.status === 'open').length >= 3) item.hidden_at ||= new Date().toISOString();
+      save(db);
+    },
+    async contentReports() {
+      const db = load();
+      if (!(db.admins || []).includes(user?.id)) throw new Error('Admins only');
+      const open = (db.contentReports || []).filter((r) => r.status === 'open');
+      const keys = [...new Set(open.map((r) => `${r.kind}|${r.target}`))];
+      return keys.map((k) => {
+        const [kind, target] = k.split('|');
+        const item = (kind === 'post' ? db.posts || [] : db.comments || []).find((x) => x.id === target);
+        const rs = open.filter((r) => r.kind === kind && r.target === target);
+        return { kind, target_id: target, reports: rs.length, reasons: rs.map((r) => r.reason),
+          content: item ? { body: item.body, image_path: item.image_path || null, hidden: Boolean(item.hidden_at), author: authorOf(db, item.author) } : null };
+      });
+    },
+    async resolveContentReport(kind, id, hide) {
+      const db = load();
+      if (!(db.admins || []).includes(user?.id)) throw new Error('Admins only');
+      const item = (kind === 'post' ? db.posts || [] : db.comments || []).find((x) => x.id === id);
+      if (item) item.hidden_at = hide ? item.hidden_at || new Date().toISOString() : null;
+      for (const r of db.contentReports || []) if (r.kind === kind && r.target === id && r.status === 'open') r.status = hide ? 'hidden' : 'dismissed';
+      save(db);
+    },
     async collectorInterest() {
       await wait();
       const db = load();

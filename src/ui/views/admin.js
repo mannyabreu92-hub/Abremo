@@ -16,16 +16,16 @@ const planName = (code) => PLANS.find((p) => p.code === code)?.name || code;
 
 /**
  * @param {any} data everything loadAdmin() fetched
- * @param {{ roleLabel: (role: string) => string, competitionSection: string, planSearch?: { query: string, results: any[] | null } }} o
+ * @param {{ roleLabel: (role: string) => string, competitionSection: string, contentSection?: string, planSearch?: { query: string, results: any[] | null } }} o
  */
-export function adminPage(data, { roleLabel, competitionSection, planSearch = { query: '', results: null } }) {
+export function adminPage(data, { roleLabel, competitionSection, contentSection = '', planSearch = { query: '', results: null } }) {
   const { queue, verified } = data;
   const stat = (n, label) => `<div><dt>${label}</dt><dd>${fmt(n)}</dd></div>`;
   return `<div class="shell admin">
     <header class="page-head page-head-row"><div><p class="eyebrow">Moderation</p><h1 class="display-lg">Applications</h1>
       <p class="muted">${queue.length} pending · ${verified.length} verified members</p></div>
       ${PremiumButton('Refresh', { act: 'admin-reload', variant: 'secondary' })}</header>
-    <nav class="chip-row chip-row-wrap admin-jump" aria-label="Jump to">${[['admin-plans', 'Plans'], ['admin-galleries', 'Galleries'], ['admin-beta', 'Beta'], ['admin-guide', 'Guide'], ['integrity', 'Integrity']]
+    <nav class="chip-row chip-row-wrap admin-jump" aria-label="Jump to">${[['admin-posts', 'Posts'], ['admin-plans', 'Plans'], ['admin-galleries', 'Galleries'], ['admin-beta', 'Beta'], ['admin-guide', 'Guide'], ['integrity', 'Integrity']]
       .map(([id, label]) => `<a class="chip" href="#admin" data-act="admin-jump" data-v="${id}">${label}</a>`).join('')}</nav>
     ${queue.length ? queue.map((a) => `<article class="app-card">
       <header><div><p class="eyebrow">${esc(roleLabel(a.role))} · ${new Date(a.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</p>
@@ -44,6 +44,7 @@ export function adminPage(data, { roleLabel, competitionSection, planSearch = { 
         <span class="rank-text"><b>${esc(v.name)} <span class="flag">${flag(v.country)}</span></b><small>${esc(roleLabel(v.role))} · ${esc(v.email || '')}${v.approved_at ? ` · since ${new Date(v.approved_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</small></span>
         ${PremiumButton('Remove role', { act: 'admin-revoke', variant: 'ghost', attrs: `data-id="${v.user_id}" data-name="${esc(v.name)}" data-danger` })}</div></li>`).join('')}</ol>` : '<p class="muted">Nobody yet.</p>'}
     </section>
+    ${contentSection}
     ${competitionSection}
     ${reviewQueuesHTML({ exhibitions: data.exQueue || [], opportunities: data.oppQueue || [] })}
     ${galleriesHTML(data.galleries || [])}

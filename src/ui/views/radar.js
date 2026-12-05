@@ -16,13 +16,15 @@ export const INQUIRY_KINDS = {
   question: { label: 'A question' },
   commission: { label: 'Commission a work' },
   sponsorship: { label: 'Sponsorship or support' },
+  collaboration: { label: 'Artist to artist', artistOnly: true },
 };
 const ROLE_LABEL = { fan: 'Fan', artist: 'Artist', critic: 'Verified critic', collector: 'Verified collector' };
 const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-/** Start a conversation. ctx: { artwork?: { id, title, available }, artist: { id, name }, kind, html (thumb) } */
-export function inquirySheet({ artwork = null, artist, kind = 'question', thumb = '' }) {
-  const kinds = Object.entries(INQUIRY_KINDS).filter(([k, v]) => (artwork ? k !== 'purchase' || artwork.available : !v.needsWork));
+/** Start a conversation. ctx: { artwork?: { id, title, available }, artist: { id, name }, kind, html (thumb), asArtist (artist to artist) } */
+export function inquirySheet({ artwork = null, artist, kind = 'question', thumb = '', asArtist = false }) {
+  const kinds = Object.entries(INQUIRY_KINDS).filter(([k, v]) => (v.artistOnly ? asArtist && !artwork
+    : artwork ? k !== 'purchase' || artwork.available : !v.needsWork));
   return `<form class="auth inquiry-form" id="inquiry-form" novalidate data-artwork="${esc(artwork?.id || '')}" data-artist="${esc(artist.id)}">
     <p class="eyebrow">${t('Write to the artist')}</p>
     <h2 class="display-sm" id="modal-title">${artwork ? esc(artwork.title) : esc(artist.name)}</h2>
