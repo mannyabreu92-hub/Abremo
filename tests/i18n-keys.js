@@ -24,7 +24,7 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',
   'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'streakCardHTML', 'renderNotifications',
   // Community (posts, comments).
-  'renderCommunity', 'renderPost', 'artistPostsHTML', 'homePostsHTML'];
+  'renderCommunity', 'renderPost', 'artistPostsHTML', 'homePostsHTML', 'discoverSection'];
 /** View files that are translated in full. */
 export const VIEW_FILES = ['src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js'];
 
@@ -79,7 +79,7 @@ export function collectKeys() {
   const forMembers = social.slice(0, social.indexOf('export function contentReportsHTML'));
   add(tKeys(forMembers));
   add(autoKeys(forMembers));
-  add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts']);
+  add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts', 'Discover artists']);
   // Text from data, translated where it is shown.
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);

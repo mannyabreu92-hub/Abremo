@@ -23,7 +23,8 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
 import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
-import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML } from './views/social.js';
+import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
+import { interestsOf, suggestArtists, freshWorks } from '../core/discover.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
@@ -1170,7 +1171,8 @@ function renderBattle(root) {
 
 // ——— Community (0022): posts, comments, likes and reports. Never part of the rankings. ———
 const social = { scope: 'all', list: null, more: false, at: 0, loading: false, home: null, homeAt: 0, homeLoading: false,
-  posts: new Map(), artist: new Map(), comments: new Map(), report: null, photo: null, posting: false };
+  posts: new Map(), artist: new Map(), comments: new Map(), report: null, photo: null, posting: false,
+  discover: { category: '', country: '', limit: 12 } };
 /** The person shown next to a post or comment: their artist (with portrait) when they have a page. */
 const personOf = (author) => (author?.artist_id && world.artistById[author.artist_id])
   || { name: author?.name || '?', palette: hashString(author?.name || '?') % PALETTES.length };
@@ -1288,13 +1290,37 @@ function dropPost(id) {
 }
 
 function renderCommunity(root) {
-  if (COMMUNITY && (social.list == null || Date.now() - social.at > 30_000)) setTimeout(() => loadFeed(), 0);
+  const scope = route().param === 'artists' ? 'discover' : social.scope;
+  if (COMMUNITY && scope !== 'discover' && (social.list == null || Date.now() - social.at > 30_000)) setTimeout(() => loadFeed(), 0);
   const myWorks = world.artworks.filter(isMine).map((w) => ({ id: w.id, title: w.title }));
   keepFields(root, () => {
-    root.innerHTML = feedPage({ scope: social.scope, list: social.list, more: social.more, signedIn: Boolean(me), demo: !COMMUNITY,
-      composer: composerHTML({ artist: state.user.role === 'artist', works: myWorks }), card: (p) => postHTML(p) });
+    root.innerHTML = feedPage({ scope, list: social.list, more: social.more, signedIn: Boolean(me), demo: !COMMUNITY,
+      composer: composerHTML({ artist: state.user.role === 'artist', works: myWorks }), card: (p) => postHTML(p),
+      discover: scope === 'discover' ? discoverSection() : '' });
   });
   wireComposer(root);
+  $('#find-country', root)?.addEventListener('change', (e) => { social.discover.country = e.target.value; social.discover.limit = 12; renderView(); });
+}
+
+/** Discover artists (step 2): relevance to you only, never popularity or plans. See src/core/discover.js. */
+function discoverSection() {
+  const f = social.discover;
+  const filter = { category: f.category || null, country: f.country || null };
+  const mineId = myArtistId();
+  const memberArtists = world.artists.filter((a) => a.member && a.id !== mineId);
+  const reasonText = (r) => (r.kind === 'category' ? t(CATEGORIES.find((c) => c.id === r.value)?.label || r.value)
+    : r.kind === 'style' ? t(r.value) : t('In {country}', { country: countryName(r.value) }));
+  const suggestions = suggestArtists({ artists: memberArtists, artworks: world.artworks, follows: state.follows, filter,
+    interests: interestsOf({ mine: world.artworks.filter(isMine), taste: state.taste }), country: state.user.country, limit: 6 })
+    .map((s) => ArtistCard(s.artist, { cover: s.cover, following: false,
+      signals: s.reasons.map((r) => `<span class="tag">${esc(reasonText(r))}</span>`).join('') }));
+  const fresh = freshWorks({ artworks: world.artworks, artists: memberArtists, follows: state.follows, filter, limit: f.limit + 1 });
+  const countries = [...new Set(memberArtists.map((a) => a.country).filter(Boolean))].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  return discoverHTML({
+    filters: `<div class="discover-filters">${CategoryFilter(CATEGORIES, f.category, { act: 'find-cat', allLabel: t('All disciplines') })}
+      ${Select('find-country', [{ value: '', label: t('All countries') }, ...countries.map((c) => ({ value: c, label: countryName(c) }))], f.country, t('Country'))}</div>`,
+    suggestions, fresh: fresh.slice(0, f.limit).map((w) => card(w)), more: fresh.length > f.limit,
+  });
 }
 
 function wireComposer(root) {
@@ -2426,7 +2452,7 @@ function renderArtists(root) {
   const shown = list.slice(0, artistsView.limit);
   root.innerHTML = `<div class="shell artists">
     <header class="page-head page-head-row">
-      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1><p class="muted">${artistsView.country ? t('{n} artists in {country}', { n: list.length, country: esc(countryName(artistsView.country)) }) : t('{n} artists worldwide', { n: list.length })}</p></div>
+      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1>${COMMUNITY ? `<p><a class="link-arrow" href="#community/artists">${t('Find artists like you')} ${Icon('arrow', { size: 16 })}</a></p>` : ''}<p class="muted">${artistsView.country ? t('{n} artists in {country}', { n: list.length, country: esc(countryName(artistsView.country)) }) : t('{n} artists worldwide', { n: list.length })}</p></div>
       ${Select('artists-country', [{ value: '', label: t('All countries') }, ...COUNTRIES.map((c) => ({ value: c.code, label: countryName(c.code) || c.name }))], artistsView.country, t('Country'))}
     </header>
     ${CategoryFilter(CATEGORIES, artistsView.category, { act: 'artists-cat', allLabel: t('All disciplines') })}
@@ -3512,7 +3538,13 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 // ——— Actions ———
 const ACTIONS = {
   // Community (0022)
-  'feed-scope': (el) => { social.scope = el.dataset.v; social.list = null; social.more = false; renderView(); },
+  'feed-scope': (el) => {
+    if (el.dataset.v === 'discover') { location.hash = 'community/artists'; return; }
+    if (social.scope !== el.dataset.v) { social.scope = el.dataset.v; social.list = null; social.more = false; }
+    if (route().param) location.hash = 'community'; else renderView();
+  },
+  'find-cat': (el) => { social.discover.category = el.dataset.v; social.discover.limit = 12; renderView(); },
+  'find-more': () => { social.discover.limit += 12; renderView(); },
   'feed-more': () => loadFeed({ more: true }),
   'post-submit': async (el) => {
     if (!me) return openSignIn();

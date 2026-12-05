@@ -74,17 +74,17 @@ export function composerHTML({ artist = false, works = [] } = {}) {
 /**
  * The Community page. ctx: { scope, list (null while loading), more, signedIn, composer (HTML), card(post) }
  */
-export function feedPage({ scope, list, more, signedIn, composer, card, demo }) {
+export function feedPage({ scope, list, more, signedIn, composer, card, demo, discover = '' }) {
   if (demo) {
     return `<div class="shell community">${EmptyState({ icon: 'user', title: 'Community posts run with accounts', body: 'Studio updates, comments and conversations between artists need the shared database.' })}</div>`;
   }
-  return `<div class="shell community">
+  return `<div class="shell community${scope === 'discover' ? ' community-wide' : ''}">
     <header class="page-head"><p class="eyebrow">${t('Community')}</p><h1 class="display-lg">${t('From the studios')}</h1>
       <p class="muted">${t('Work in progress, studio days and conversations between artists and the people who love their work.')}</p></header>
-    ${signedIn ? composer : `<p class="board-note">${t('{b}Sign in{/b} to post and comment.').replace('{b}', '<button class="link" data-act="sign-in">').replace('{/b}', '</button>')}</p>`}
-    <div class="seg seg-gold" role="tablist">${[['all', 'Everyone'], ['following', 'Following']].map(([k, v]) =>
+    ${scope === 'discover' ? '' : signedIn ? composer : `<p class="board-note">${t('{b}Sign in{/b} to post and comment.').replace('{b}', '<button class="link" data-act="sign-in">').replace('{/b}', '</button>')}</p>`}
+    <div class="seg seg-gold" role="tablist">${[['all', 'Everyone'], ['following', 'Following'], ['discover', 'Discover artists']].map(([k, v]) =>
       `<button role="tab" aria-selected="${scope === k}" class="${scope === k ? 'is-on' : ''}" data-act="feed-scope" data-v="${k}">${t(v)}</button>`).join('')}</div>
-    ${list == null ? '<div class="skel skel-line"></div><div class="skel skel-line"></div>'
+    ${scope === 'discover' ? discover : list == null ? '<div class="skel skel-line"></div><div class="skel skel-line"></div>'
       : list.length ? `<div class="post-list">${list.map(card).join('')}</div>${more ? `<div class="center">${PremiumButton('Show more', { act: 'feed-more', variant: 'secondary' })}</div>` : ''}`
       : scope === 'following'
         ? EmptyState({ icon: 'user', title: 'Nothing from artists you follow yet', body: 'Follow artists to see their studio updates here.' })
@@ -113,6 +113,27 @@ export function commentsHTML(key, list, { avatar, signedIn, canComment = true })
         ${PremiumButton('Comment', { act: 'comment-submit', variant: 'secondary', attrs: `data-key="${esc(key)}"` })}
       </form>` : `<p class="board-note">${t('{b}Sign in{/b} to comment.').replace('{b}', '<button class="link" data-act="sign-in">').replace('{/b}', '</button>')}</p>`}
   </section>`;
+}
+
+/**
+ * Discover artists: suggestions for you, then the newest work from artists you don't follow.
+ * ctx: { filters (HTML), suggestions: [HTML], fresh: [HTML], more (fresh has more), signedIn }
+ */
+export function discoverHTML({ filters, suggestions, fresh, more }) {
+  return `<div class="discover-artists">
+    ${filters}
+    <section class="section section-tight">
+      <h2 class="sub-head">${t('Suggested for you')}</h2>
+      <p class="muted discover-note">${t('Chosen by the mediums and styles you make and admire, and by your country. Never by popularity or paid plans.')}</p>
+      ${suggestions.length ? `<div class="artist-grid">${suggestions.join('')}</div>`
+        : EmptyState({ icon: 'user', title: 'No suggestions right now', body: 'You may already follow everyone who fits. Try another medium or country.' })}
+    </section>
+    <section class="section section-tight">
+      <h2 class="sub-head">${t('New work from artists you don’t follow yet')}</h2>
+      ${fresh.length ? `<div class="art-grid">${fresh.join('')}</div>${more ? `<div class="center">${PremiumButton('Show more', { act: 'find-more', variant: 'secondary' })}</div>` : ''}`
+        : `<p class="muted">${t('Nothing new here yet.')}</p>`}
+    </section>
+  </div>`;
 }
 
 /** Report a post or comment. */

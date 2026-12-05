@@ -1672,3 +1672,9 @@ a.post-count:hover { color: var(--text); }
 .comment-form { display: grid; gap: 8px; justify-items: start; }
 .comment-form .field { width: 100%; }
 .comment-form textarea { width: 100%; resize: vertical; }
+.community.community-wide { max-width: 1120px; }
+.community-wide .page-head, .community-wide > .seg { max-width: 680px; }
+.discover-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+.discover-filters .chip-row { flex: 1 1 100%; min-width: 0; }
+.discover-note { margin: 4px 0 16px; font-size: 14px; }
+.artist-card-signals .tag { font-size: 12px; }
