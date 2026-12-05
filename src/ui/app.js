@@ -23,6 +23,7 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
 import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
+import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML } from './views/social.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
@@ -210,6 +211,7 @@ const VIEWS = {
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, certificate: renderCertificate,
+  community: renderCommunity, post: renderPost,
 };
 /** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
 function route() {
@@ -217,7 +219,7 @@ function route() {
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
-const NAV_SECTION = { artist: 'artists', art: 'explore', collection: 'collections', competition: 'battle', studio: 'profile', inbox: 'profile', inquiry: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists' };
+const NAV_SECTION = { artist: 'artists', art: 'explore', collection: 'collections', competition: 'battle', studio: 'profile', inbox: 'profile', inquiry: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'home', post: 'home' };
 
 function renderView() {
   const name = currentView();
@@ -700,6 +702,7 @@ function renderHome(root) {
           : EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
         <div class="section-foot"><a class="link-arrow" href="#explore">${t('Explore all works')} ${Icon('arrow', { size: 16 })}</a></div>
       </section>
+      ${homePostsHTML()}
 
       <section class="section battle-section">
         ${SectionHeader({ eyebrow: 'Art Battle', title: 'Vote for your favourite masterpiece', action: `<a class="link-arrow" href="#battle">${t('Open the arena')} ${Icon('arrow', { size: 16 })}</a>` })}
@@ -972,6 +975,7 @@ function artworkSheet(id) {
         ${rows.map((x) => `<div class="meter-row"><span>${esc(t(x.label))}</span><div class="meter"><i style="width:${(x.points / max) * 100}%"></i></div><span class="num">${fmt(x.points)}</span></div>
           <p class="meter-sub">${x.role === 'review' ? t('{n} reviews · average {avg}★', { n: x.likes, avg }) : t('{likes} admirations · {saves} treasures · weight ×{w}', { likes: fmt(x.likes), saves: fmt(x.saves), w: ROLE_WEIGHTS[x.role] })}</p>`).join('')}
       </div>
+      ${COMMUNITY && w.member ? commentsSection(`art:${id}`) : ''}
     </div>
   </div>`;
 }
@@ -987,7 +991,7 @@ function renderArtworkPage(root) {
     return;
   }
   trackArtwork('artwork_view', id);
-  root.innerHTML = `<div class="shell artwork-page"><button class="link-arrow back-link" data-act="back">${Icon('back', { size: 14 })} ${t('Back')}</button>${artworkSheet(id)}</div>`;
+  keepFields(root, () => { root.innerHTML = `<div class="shell artwork-page"><button class="link-arrow back-link" data-act="back">${Icon('back', { size: 14 })} ${t('Back')}</button>${artworkSheet(id)}</div>`; });
 }
 
 /** Artists have their own page (#artist/<id>), so links and search results navigate there. */
@@ -1164,6 +1168,194 @@ function renderBattle(root) {
   </div>`;
 }
 
+// ——— Community (0022): posts, comments, likes and reports. Never part of the rankings. ———
+const social = { scope: 'all', list: null, more: false, at: 0, loading: false, home: null, homeAt: 0, homeLoading: false,
+  posts: new Map(), artist: new Map(), comments: new Map(), report: null, photo: null, posting: false };
+/** The person shown next to a post or comment: their artist (with portrait) when they have a page. */
+const personOf = (author) => (author?.artist_id && world.artistById[author.artist_id])
+  || { name: author?.name || '?', palette: hashString(author?.name || '?') % PALETTES.length };
+const socialAvatar = (author) => Avatar(personOf(author), 'sm');
+const postHTML = (p, extra = {}) => postCard(p, {
+  avatar: socialAvatar, image: storageImage, signedIn: Boolean(me),
+  artwork: (id) => (world.artworkById[id] ? { title: world.artworkById[id].title, thumb: ArtImage(world.artworkById[id]) } : null), ...extra });
+
+/** Redraw a page without losing what someone is typing in it (a post, a comment). */
+function keepFields(root, draw) {
+  const typed = [...root.querySelectorAll('textarea[id], select[id], input[id]:not([type=file])')]
+    .map((el) => [el.id, /** @type {HTMLInputElement} */ (el).value]).filter(([, v]) => v);
+  const active = /** @type {HTMLInputElement | null} */ (root.contains(document.activeElement) ? document.activeElement : null);
+  const caret = active?.id ? [active.id, active.selectionStart, active.selectionEnd] : null;
+  draw();
+  for (const [id, value] of typed) {
+    const el = /** @type {HTMLInputElement | null} */ (root.querySelector(`#${CSS.escape(id)}`));
+    if (el && !el.value) el.value = value;
+  }
+  if (caret) {
+    const el = /** @type {HTMLInputElement | null} */ (root.querySelector(`#${CSS.escape(caret[0])}`));
+    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(caret[1], caret[2]); } catch { /* selects */ } }
+  }
+}
+
+/** After comments arrive or change: redraw only what shows them (never an unrelated open form). */
+function redrawSocial(key) {
+  const sel = `.comments[data-key="${CSS.escape(key)}"]`;
+  if (sheetRenderer && $('#sheet-body')?.querySelector(sel)) refreshSheet();
+  else if ($('#view')?.querySelector(sel)) renderView();
+}
+
+async function loadFeed({ more = false } = {}) {
+  if (!cloud?.socialFeed || social.loading) return;
+  social.loading = true;
+  const scope = social.scope;
+  try {
+    const before = more && social.list?.length ? social.list[social.list.length - 1].created_at : null;
+    const page = await cloud.socialFeed({ scope, before, limit: 20 });
+    if (scope === social.scope) {
+      social.list = more ? [...(social.list || []), ...page] : page;
+      social.more = page.length === 20;
+      social.at = Date.now();
+    }
+  } catch (e) {
+    social.list ||= [];
+    social.at = Date.now();
+    toast(e?.message || t('Posts couldn’t load. Try again.'), { force: true });
+  } finally {
+    social.loading = false;
+  }
+  if (currentView() === 'community' && !sheetRenderer) renderView();
+}
+
+async function loadHomePosts() {
+  if (!cloud?.socialFeed || social.homeLoading) return;
+  social.homeLoading = true;
+  try { social.home = await cloud.socialFeed({ scope: 'all', limit: 3 }); } catch { social.home ||= []; }
+  social.homeAt = Date.now();
+  social.homeLoading = false;
+  if (currentView() === 'home' && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
+}
+
+async function loadPost(id) {
+  const prev = social.posts.get(id);
+  if (!cloud?.socialPost || prev?.loading) return;
+  social.posts.set(id, { ...prev, loading: true, at: prev?.at || 0 });
+  let post = prev?.post;
+  try { post = await cloud.socialPost(id); } catch { /* keep what we had */ }
+  social.posts.set(id, { post: post ?? null, at: Date.now(), loading: false });
+  if (route().name === 'post' && route().param === id && !sheetRenderer) renderView();
+}
+
+async function loadArtistPosts(artistId) {
+  const prev = social.artist.get(artistId);
+  if (!cloud?.socialFeed || prev?.loading) return;
+  social.artist.set(artistId, { ...prev, loading: true, at: prev?.at || 0 });
+  let list = prev?.list || [];
+  try { list = await cloud.socialFeed({ scope: 'all', artistId, limit: 50 }); } catch { /* keep */ }
+  social.artist.set(artistId, { list, at: Date.now(), loading: false });
+  if (route().name === 'artist' && route().param === artistId && !sheetRenderer) renderView();
+}
+
+/** Comments for 'post:<id>' or 'art:<id>'; null until they arrive. */
+function commentsFor(key) {
+  const entry = social.comments.get(key);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 30_000)) loadComments(key);
+  return entry?.list ?? null;
+}
+async function loadComments(key) {
+  const prev = social.comments.get(key);
+  if (!cloud?.comments || prev?.loading) return;
+  social.comments.set(key, { ...prev, loading: true, at: prev?.at || 0 });
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  let list = prev?.list || [];
+  try { list = await cloud.comments(kind === 'post' ? { postId: id } : { artworkId: id }); } catch { /* keep */ }
+  social.comments.set(key, { list, at: Date.now(), loading: false });
+  redrawSocial(key);
+}
+const commentsSection = (key, opts = {}) => commentsHTML(key, commentsFor(key), { avatar: socialAvatar, signedIn: Boolean(me), ...opts });
+
+/** Every copy of a post we hold (feed, home, its page, the artist's page) gets the same change. */
+function patchPost(id, patch) {
+  const lists = [social.list, social.home, ...[...social.artist.values()].map((e) => e.list)];
+  for (const list of lists) for (const p of list || []) if (p.id === id) Object.assign(p, patch);
+  const one = social.posts.get(id)?.post;
+  if (one) Object.assign(one, patch);
+}
+function dropPost(id) {
+  if (social.list) social.list = social.list.filter((p) => p.id !== id);
+  if (social.home) social.home = social.home.filter((p) => p.id !== id);
+  for (const e of social.artist.values()) if (e.list) e.list = e.list.filter((p) => p.id !== id);
+  social.posts.delete(id);
+  social.comments.delete(`post:${id}`);
+}
+
+function renderCommunity(root) {
+  if (COMMUNITY && (social.list == null || Date.now() - social.at > 30_000)) setTimeout(() => loadFeed(), 0);
+  const myWorks = world.artworks.filter(isMine).map((w) => ({ id: w.id, title: w.title }));
+  keepFields(root, () => {
+    root.innerHTML = feedPage({ scope: social.scope, list: social.list, more: social.more, signedIn: Boolean(me), demo: !COMMUNITY,
+      composer: composerHTML({ artist: state.user.role === 'artist', works: myWorks }), card: (p) => postHTML(p) });
+  });
+  wireComposer(root);
+}
+
+function wireComposer(root) {
+  const input = /** @type {HTMLInputElement | null} */ ($('#post-photo', root));
+  if (!input) return;
+  if (social.photo) {
+    const preview = /** @type {HTMLImageElement} */ ($('#post-photo-preview', root));
+    preview.src = social.photo.previewURL;
+    preview.hidden = false;
+    $('#post-photo-name', root).textContent = t('Change photo');
+  }
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const err = $('#post-error');
+    try {
+      social.photo = await prepareImage(file);
+      if (err) err.hidden = true;
+    } catch (e) {
+      if (err) { err.textContent = e?.message || t('That photo couldn’t be read. Try another.'); err.hidden = false; }
+      return;
+    }
+    renderView();
+  });
+}
+
+function renderPost(root) {
+  const id = route().param;
+  if (!COMMUNITY) { root.innerHTML = feedPage({ demo: true }); return; }
+  const entry = social.posts.get(id);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 30_000)) setTimeout(() => loadPost(id), 0);
+  const p = entry?.post;
+  keepFields(root, () => {
+    root.innerHTML = `<div class="shell post-page">
+      <a class="link-arrow back-link" href="#community">${Icon('back', { size: 14 })} ${t('Community')}</a>
+      ${p === undefined ? LoadingSkeleton({ cards: 2, variant: 'list' }) : p
+        ? `${postHTML(p, { full: true })}${commentsSection(`post:${id}`, { canComment: !p.hidden })}`
+        : EmptyState({ icon: 'user', title: 'Post not found', body: 'It may have been deleted or hidden.', action: `<a class="btn btn-secondary" href="#community"><span>${t('Community')}</span></a>` })}
+    </div>`;
+  });
+}
+
+function artistPostsHTML(artistId) {
+  const entry = social.artist.get(artistId);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 30_000)) setTimeout(() => loadArtistPosts(artistId), 0);
+  if (!entry?.list) return LoadingSkeleton({ cards: 2, variant: 'list' });
+  return entry.list.length ? `<div class="post-list">${entry.list.map((p) => postHTML(p)).join('')}</div>`
+    : EmptyState({ icon: 'user', title: 'No posts yet', body: 'Studio updates from this artist appear here.' });
+}
+
+function homePostsHTML() {
+  if (!COMMUNITY) return '';
+  if (!social.home || Date.now() - social.homeAt > 60_000) setTimeout(loadHomePosts, 0);
+  const list = (social.home || []).slice(0, 3);
+  return `<section class="section home-community">
+    ${SectionHeader({ eyebrow: 'Community', title: 'From the studios', action: `<a class="link-arrow" href="#community">${t('See all')} ${Icon('arrow', { size: 16 })}</a>` })}
+    ${list.length ? `<div class="post-list post-list-home">${list.map((p) => postHTML(p)).join('')}</div>`
+      : social.home ? `<p class="muted">${t('No posts yet.')} <a href="#community">${t('Be the first to share what you’re working on.')}</a></p>` : ''}
+  </section>`;
+}
+
 // ——— Collector Radar and Drops (community mode) ———
 const radar = { list: null, tab: 'received', drops: null, dropsAt: 0, scheduled: [], inquiryFor: null };
 async function loadInbox() {
@@ -1274,6 +1466,7 @@ function openInquiry({ artworkId = null, artistId = null, kind }) {
   if (a.isMe) return toast('That’s your own work.');
   radar.inquiryFor = { artworkId: w?.id || null, artistId: a.id };
   openSheet(() => inquirySheet({ artwork: w ? { id: w.id, title: w.title, available: forSale(w) } : null, artist: { id: a.id, name: a.name },
+    asArtist: !w && a.member && state.user.role === 'artist',
     kind: kind || (w && forSale(w) ? 'purchase' : w ? 'question' : 'commission'), thumb: w ? `<span class="rank-thumb">${ArtImage(w)}</span>` : '' }));
 }
 
@@ -1566,7 +1759,7 @@ function interestsSheet() {
   const topRegions = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c]) => c);
   if (state.user.country && !topRegions.includes(state.user.country)) topRegions.unshift(state.user.country);
   const chip = (act, v, label, on) => `<button type="button" class="chip${on ? ' is-on' : ''}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
-  return `<form class="sheet-form" id="interests-form" onsubmit="return false">
+  return `<form class="sheet-form" id="interests-form">
     <p class="eyebrow">Your taste</p><h2 class="display-md" id="modal-title">What would you like to see more of?</h2>
     <p class="muted">Optional. It shapes your own Discover and the Guide’s suggestions, never the rankings, and you can change it any time from Profile.</p>
     <h3 class="sub-head">Mediums</h3>
@@ -2158,7 +2351,7 @@ function renderArtistPage(root) {
   const ins = artistInsights();
   const badges = world.badgesOf(a);
   const cred = ins.cred[id];
-  root.innerHTML = `<div class="artist-page">
+  keepFields(root, () => { root.innerHTML = `<div class="artist-page">
     <div class="artist-banner">${cover ? ArtImage(cover, { full: true }) : ''}
       <div class="artist-banner-bar shell"><button class="icon-btn glass" data-act="back" aria-label="${t('Back')}">${Icon('back')}</button>
         <button class="icon-btn glass" data-act="share-artist" data-id="${id}" aria-label="${t('Share')}">${Icon('share')}</button></div>
@@ -2169,6 +2362,7 @@ function renderArtistPage(root) {
         <div class="artist-header-actions">
           ${a.isMe ? `<span class="tag tag-gold">${t('This is you')}</span>` : `<button class="btn ${following ? 'btn-secondary' : 'btn-primary'}" data-act="follow" data-id="${id}" aria-pressed="${following}"><span>${following ? t('Following') : t('Follow')}</span></button>
             ${a.sample ? '' : `${state.user.role === 'collector' ? PremiumButton('Sponsor', { act: 'sponsor', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
+            ${COMMUNITY && a.member && state.user.role === 'artist' ? PremiumButton('Message', { act: 'artist-message', variant: 'secondary', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
             ${IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'contact', attrs: `data-id="${id}"` })}`}`}
         </div>
         <h1 class="display-md">${esc(a.name)}${verifiedBadge(id)}${member.badges[id] ? ` <span class="plan-badge" title="${esc(t('Artist {plan} member (a plan; it doesn’t affect rankings)', { plan: member.badges[id] }))}">${esc(member.badges[id])}</span>` : ''}</h1>
@@ -2192,9 +2386,9 @@ function renderArtistPage(root) {
         </dl>
       </header>
       <div class="tabs" role="tablist">
-        ${[['artwork', 'Artwork'], ['about', 'About'], ...(COMMUNITY && a.member ? [['passport', 'Passport']] : [])].map(([k, v]) => `<button role="tab" class="${artistTab === k ? 'is-on' : ''}" aria-selected="${artistTab === k}" data-act="artist-tab" data-v="${k}">${t(v)}</button>`).join('')}
+        ${[['artwork', 'Artwork'], ...(COMMUNITY && a.member ? [['posts', 'Posts']] : []), ['about', 'About'], ...(COMMUNITY && a.member ? [['passport', 'Passport']] : [])].map(([k, v]) => `<button role="tab" class="${artistTab === k ? 'is-on' : ''}" aria-selected="${artistTab === k}" data-act="artist-tab" data-v="${k}">${t(v)}</button>`).join('')}
       </div>
-      ${artistTab === 'passport' && COMMUNITY && a.member ? passportTabHTML(id) : artistTab === 'artwork'
+      ${artistTab === 'posts' && COMMUNITY && a.member ? artistPostsHTML(id) : artistTab === 'passport' && COMMUNITY && a.member ? passportTabHTML(id) : artistTab === 'artwork'
         ? (works.length ? ArtworkGrid(works.map((r) => card(r.item, { rank: r.rank, details: true }))) : EmptyState({ title: 'No works yet' }))
         : `${a.statement ? `<section class="artist-statement"><h2 class="eyebrow">${t('Artist statement')}</h2><p>${esc(a.statement)}</p></section>` : ''}
           ${a.website || a.instagram ? `<p class="artist-links">${a.website ? `<a href="${esc(a.website)}" target="_blank" rel="noopener noreferrer nofollow">${Icon('globe', { size: 14 })} ${esc(a.website.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a>` : ''}
@@ -2208,7 +2402,7 @@ function renderArtistPage(root) {
             ${a.member ? `<div><dt>${t('Profile')}</dt><dd>${t('Member artist on Abremi')}</dd></div>` : ''}
           </dl>`}
     </div>
-  </div>`;
+  </div>`; });
 }
 
 // An artist's achievements, earned on the server (community mode), fetched when their page opens.
@@ -2978,7 +3172,8 @@ async function loadAdmin() {
       cloud.guideMetrics ? cloud.guideMetrics(30).catch(() => null) : null,
       cloud.disputes ? cloud.disputes().catch(() => []) : [],
     ]);
-    adminData = { queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, at: Date.now() };
+    const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
+    adminData = { queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -3000,7 +3195,9 @@ function renderAdmin(root) {
     </section>`;
   const v = lazyPage(root, 'admin');
   if (!v) return;
-  root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, planSearch: member.planSearch });
+  const contentSection = `<section class="section section-tight" id="admin-posts">${SectionHeader({ eyebrow: 'Community', title: 'Reported posts and comments' })}
+      ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>`;
+  root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, contentSection, planSearch: member.planSearch });
 }
 
 // ——— Install as an app ———
@@ -3314,6 +3511,118 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 
 // ——— Actions ———
 const ACTIONS = {
+  // Community (0022)
+  'feed-scope': (el) => { social.scope = el.dataset.v; social.list = null; social.more = false; renderView(); },
+  'feed-more': () => loadFeed({ more: true }),
+  'post-submit': async (el) => {
+    if (!me) return openSignIn();
+    if (social.posting) return;
+    const bodyEl = /** @type {HTMLTextAreaElement} */ ($('#post-body'));
+    const workEl = /** @type {HTMLSelectElement | null} */ ($('#post-artwork'));
+    const body = bodyEl.value.trim();
+    const err = $('#post-error');
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    if (!body && !social.photo) return fail(t('Write something or add a photo'));
+    social.posting = true;
+    /** @type {HTMLButtonElement} */ (el).disabled = true;
+    try {
+      await cloud.createPost({ body, image: social.photo?.image || null, artworkId: workEl?.value || null });
+      bodyEl.value = '';
+      if (workEl) workEl.value = '';
+      social.photo = null;
+      social.list = null;
+      social.home = null;
+      toast(t('Posted'), { force: true });
+      renderView();
+    } catch (e) {
+      fail(e?.message || t('That didn’t post. Try again.'));
+    } finally {
+      social.posting = false;
+      /** @type {HTMLButtonElement} */ (el).disabled = false;
+    }
+  },
+  'post-like': async (el) => {
+    if (!me) return openSignIn();
+    const id = el.dataset.id;
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    try {
+      const likes = await cloud.setPostLike(id, on);
+      patchPost(id, { liked: on, likes });
+      for (const b of $$(`[data-act=post-like][data-id="${CSS.escape(id)}"]`)) {
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-label', on ? t('Unlike') : t('Like'));
+        b.querySelector('span').textContent = String(likes);
+      }
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'post-delete': async (el) => {
+    if (!confirm(t('Delete this post? This can’t be undone.'))) return;
+    try {
+      await cloud.deletePost(el.dataset.id);
+      dropPost(el.dataset.id);
+      toast(t('Post deleted'), { force: true });
+      if (currentView() === 'post') location.hash = 'community'; else renderView();
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'content-report': (el) => {
+    if (!me) return openSignIn();
+    social.report = { kind: el.dataset.kind, id: el.dataset.id, key: el.dataset.key || '' };
+    openSheet(reportSheet);
+  },
+  'report-send': async () => {
+    const r = social.report;
+    const reason = (/** @type {HTMLTextAreaElement} */ ($('#report-reason'))?.value || '').trim();
+    const err = $('#report-error');
+    if (reason.length < 3) { err.textContent = t('Say briefly what’s wrong (at least 3 characters).'); err.hidden = false; return; }
+    try {
+      await cloud.reportContent(r.kind, r.id, reason);
+      closeSheet();
+      toast(t('Thanks. A moderator will review it.'), { force: true });
+    } catch (e) { err.textContent = e?.message || t('That didn’t work. Try again.'); err.hidden = false; }
+  },
+  'comment-submit': async (el) => {
+    if (!me) return openSignIn();
+    const key = el.dataset.key;
+    const fid = key.replace(/[^a-zA-Z0-9_-]/g, '-');
+    const box = /** @type {HTMLTextAreaElement} */ ($(`#comment-body-${fid}`));
+    const err = $(`#comment-error-${fid}`);
+    const body = (box?.value || '').trim();
+    if (!body) { err.textContent = t('Write a comment first.'); err.hidden = false; return; }
+    const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    /** @type {HTMLButtonElement} */ (el).disabled = true;
+    try {
+      await cloud.addComment(kind === 'post' ? { postId: id, body } : { artworkId: id, body });
+      box.value = '';
+      err.hidden = true;
+      if (kind === 'post') { const p = social.posts.get(id)?.post; patchPost(id, { comments: (p?.comments || 0) + 1 }); }
+      social.comments.delete(key);
+      redrawSocial(key);
+    } catch (e) {
+      err.textContent = e?.message || t('That didn’t work. Try again.');
+      err.hidden = false;
+    } finally { /** @type {HTMLButtonElement} */ (el).disabled = false; }
+  },
+  'comment-delete': async (el) => {
+    if (!confirm(t('Delete this comment?'))) return;
+    try {
+      await cloud.deleteComment(el.dataset.id);
+      const key = el.dataset.key;
+      if (key.startsWith('post:')) { const id = key.slice(5); const p = social.posts.get(id)?.post; if (p) patchPost(id, { comments: Math.max(0, (p.comments || 1) - 1) }); }
+      social.comments.delete(key);
+      redrawSocial(key);
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'content-resolve': async (el) => {
+    try {
+      await cloud.resolveContentReport(el.dataset.kind, el.dataset.id, el.dataset.v === 'hide');
+      toast(el.dataset.v === 'hide' ? 'Kept hidden' : 'Shown again; reports dismissed', { force: true });
+      social.list = null; social.home = null;
+      loadAdmin();
+    } catch (e) { toast(e?.message || 'That didn’t work.', { force: true }); }
+  },
+  'artist-message': (el) => (COMMUNITY ? openInquiry({ artistId: el.dataset.id, kind: 'collaboration' }) : null),
+
   swipe: (el) => decide(el.dataset.dir),
   react: (el) => react(world.artworkById[el.dataset.id], el.dataset.v),
   artwork: (el) => { closePopovers(); trackArtwork('artwork_view', el.dataset.id); openSheet(() => artworkSheet(el.dataset.id), { wide: true }); },
@@ -3516,7 +3825,7 @@ const ACTIONS = {
   'offer-open': (el) => {
     if (!me) return openSignIn();
     const w = world.artworkById[el.dataset.id];
-    openSheet(() => `<form class="sheet-form" id="offer-form" onsubmit="return false">
+    openSheet(() => `<form class="sheet-form" id="offer-form">
       <p class="eyebrow">Make an offer</p><h2 class="display-md" id="modal-title">${esc(w.title)}</h2>
       <p class="muted">${w.availability === 'on_request' ? 'Price on request.' : `Listed at ${esc(money(w.price))}.`} Your offer goes to the artist as a message. Nothing is charged; you agree the details together.</p>
       <div class="field-row"><label class="field"><span>Your offer</span><input id="offer-amount" type="number" min="1" step="1" inputmode="numeric" value="${w.price > 0 ? Math.round(w.price) : ''}"></label>
@@ -4240,6 +4549,10 @@ const ACTIONS = {
   'toggle-menu': (el) => togglePopover('menu', el),
   'toggle-lang': (el) => togglePopover('lang-menu', el),
 };
+
+// Forms here are driven by their buttons' actions; pressing Enter must never reload the page.
+// (Inline onsubmit handlers are blocked by the Content-Security-Policy, so this lives here.)
+document.addEventListener('submit', (e) => e.preventDefault());
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');

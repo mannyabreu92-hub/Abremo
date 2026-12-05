@@ -1627,3 +1627,48 @@ div.rank-row:hover { background: transparent; }
   /* Narrow phones: the logo alone, so the top bar's buttons fit. */
   .nav .brand .brand-word { display: none; }
 }
+
+/* ——— Community: posts and comments ——— */
+.community, .post-page { max-width: 680px; margin-inline: auto; }
+.community .seg { margin: 20px 0 16px; }
+.post-list { display: grid; gap: 16px; }
+.post-list-home { max-width: 680px; }
+.post { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.post.is-hidden { opacity: 0.7; border-style: dashed; }
+.post-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.post-by { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.post-who { display: grid; min-width: 0; }
+.post-who b { overflow-wrap: anywhere; }
+.post-who a { color: inherit; text-decoration: none; }
+.post-who a:hover b { color: var(--gold-hi); }
+.post-who small { color: var(--muted); font-size: 12.5px; }
+.post-tools, .comment-tools { display: flex; gap: 12px; font-size: 13px; flex-shrink: 0; }
+.post-body, .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 0; }
+.post-image { width: 100%; max-height: 560px; object-fit: contain; border-radius: 12px; background: rgba(255, 255, 255, 0.03); display: block; }
+.post-artwork { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.post-artwork:hover { border-color: var(--gold-line); }
+.post-artwork > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.post-artwork small { color: var(--muted); font-size: 12px; }
+.post-artwork-thumb { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; flex-shrink: 0; display: block; }
+.post-artwork-thumb > * { width: 100%; height: 100%; object-fit: cover; }
+.post-foot { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 14px; }
+.post-like { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 6px 0; min-height: 36px; }
+.post-like.is-on { color: var(--gold-hi); }
+.post-count { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+a.post-count:hover { color: var(--text); }
+.post-hidden-note { font-size: 13px; color: var(--muted); margin: 0; display: flex; gap: 6px; align-items: center; }
+.composer { display: grid; gap: 12px; margin-top: 20px; }
+.composer textarea { width: 100%; resize: vertical; }
+.composer-extras { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.composer-photo { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 14px; }
+.composer-photo:hover { border-color: var(--gold-line); }
+.composer-work select { max-width: 100%; }
+.composer-preview { max-height: 240px; max-width: 100%; border-radius: 12px; object-fit: contain; justify-self: start; }
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.comments { display: grid; gap: 12px; margin-top: 24px; }
+.comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.comment { display: grid; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.comment.is-hidden { opacity: 0.7; }
+.comment-form { display: grid; gap: 8px; justify-items: start; }
+.comment-form .field { width: 100%; }
+.comment-form textarea { width: 100%; resize: vertical; }

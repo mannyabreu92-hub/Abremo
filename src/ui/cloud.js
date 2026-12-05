@@ -334,7 +334,56 @@ export async function createSupabaseCloud(url, key) {
     },
     // ——— Phase 4: Collector Radar ———
     async sendInquiry({ artworkId = null, artistId = null, kind, message }) {
+      if (kind === 'collaboration') return check(await sb.rpc('send_artist_message', { p_artist: artistId, p_message: message }));
       return check(await sb.rpc('send_inquiry', { p_artwork: artworkId, p_artist: artistId, p_kind: kind, p_message: message }));
+    },
+    // ——— Community (0022): posts, comments, likes, reports ———
+    async socialFeed({ scope = 'all', artistId = null, before = null, limit = 20 } = {}) {
+      return check(await sb.rpc('social_feed', { p_scope: scope, p_artist: artistId, p_before: before, p_limit: limit }));
+    },
+    async socialPost(id) {
+      return check(await sb.rpc('social_post', { p_id: id }));
+    },
+    /** A photo (artists only) goes into the member's own folder first; it is removed again if posting fails. */
+    async createPost({ body = '', image = null, artworkId = null }) {
+      if (!user) throw new Error('Sign in first');
+      let path = null;
+      const bucket = sb.storage.from('artworks');
+      if (image) {
+        path = `${user.id}/post-${crypto.randomUUID()}.${image.type === 'image/webp' ? 'webp' : 'jpg'}`;
+        check(await bucket.upload(path, image, { contentType: image.type, cacheControl: '31536000', upsert: false }));
+      }
+      try {
+        return check(await sb.rpc('create_post', { p_body: body, p_image_path: path, p_artwork: artworkId || null }));
+      } catch (e) {
+        if (path) await bucket.remove([path]).catch(() => {});
+        throw e;
+      }
+    },
+    async deletePost(id) {
+      const image = check(await sb.rpc('delete_post', { p_id: id }));
+      if (image) await sb.storage.from('artworks').remove([image]).catch(() => {});
+    },
+    async setPostLike(id, on) {
+      return check(await sb.rpc('set_post_like', { p_id: id, p_on: on }));
+    },
+    async comments({ postId = null, artworkId = null }) {
+      return check(await sb.rpc('social_comments', { p_post: postId, p_artwork: artworkId }));
+    },
+    async addComment({ postId = null, artworkId = null, body }) {
+      return check(await sb.rpc('add_comment', { p_post: postId, p_artwork: artworkId, p_body: body }));
+    },
+    async deleteComment(id) {
+      check(await sb.rpc('delete_comment', { p_id: id }));
+    },
+    async reportContent(kind, id, reason) {
+      check(await sb.rpc('report_content', { p_kind: kind, p_id: id, p_reason: reason }));
+    },
+    async contentReports() {
+      return check(await sb.rpc('admin_content_reports'));
+    },
+    async resolveContentReport(kind, id, hide) {
+      check(await sb.rpc('resolve_content_report', { p_kind: kind, p_id: id, p_hide: hide }));
     },
     async replyInquiry(id, body) {
       check(await sb.rpc('reply_inquiry', { p_id: id, p_body: body }));

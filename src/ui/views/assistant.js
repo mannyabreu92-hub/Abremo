@@ -114,7 +114,7 @@ export function guidePanelHTML(g, { signedIn, isArtist, page, renderRef, inlineR
       </div>
       ${!g.busy && prompts.length && thread.length < 2 ? `<div class="guide-prompts" aria-label="Suggested questions">${prompts.map((p) => `<button class="chip" data-act="guide-prompt" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
     </div>
-    <form class="guide-compose" id="guide-form" onsubmit="return false">
+    <form class="guide-compose" id="guide-form">
       <label class="sr-only" for="guide-input">${esc(GUIDE_COPY.placeholder)}</label>
       <textarea id="guide-input" rows="1" maxlength="2000" placeholder="${esc(GUIDE_COPY.placeholder)}" ${left === 0 ? 'disabled' : ''}>${esc(g.input || '')}</textarea>
       <button class="guide-send" data-act="guide-send" aria-label="${esc(g.busy ? GUIDE_COPY.sending : GUIDE_COPY.send)}" ${g.busy || left === 0 ? 'disabled' : ''}>${Icon('arrow')}</button>

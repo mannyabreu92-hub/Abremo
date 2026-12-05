@@ -22,7 +22,9 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode',
   // Phase 2: Arena, Rankings, Collections, Profile and notifications.
   'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',
-  'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'streakCardHTML', 'renderNotifications'];
+  'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'streakCardHTML', 'renderNotifications',
+  // Community (posts, comments).
+  'renderCommunity', 'renderPost', 'artistPostsHTML', 'homePostsHTML'];
 /** View files that are translated in full. */
 export const VIEW_FILES = ['src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js'];
 
@@ -72,6 +74,12 @@ export function collectKeys() {
   add(autoKeys(account.slice(account.indexOf('export function signInHTML'), account.indexOf('export function accountCardHTML') + 900)));
   const radar = read('src/ui/views/radar.js');
   add(autoKeys(radar.slice(radar.indexOf('export function inquirySheet'), radar.indexOf('export function inboxPage'))));
+  // Community: everything but the moderators' list (admin stays English).
+  const social = read('src/ui/views/social.js');
+  const forMembers = social.slice(0, social.indexOf('export function contentReportsHTML'));
+  add(tKeys(forMembers));
+  add(autoKeys(forMembers));
+  add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts']);
   // Text from data, translated where it is shown.
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);

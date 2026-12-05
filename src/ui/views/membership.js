@@ -65,7 +65,7 @@ export function gallerySummaryHTML(gallery) {
 /** Sheet: apply as a gallery, or edit the details (a new name goes back for review). */
 export function galleryForm(g, { busy = false, error = '' } = {}) {
   const v = (k) => esc(g?.[k] || '');
-  return `<form class="sheet-form" id="gallery-form" onsubmit="return false">
+  return `<form class="sheet-form" id="gallery-form">
     <p class="eyebrow">Gallery account</p><h2 class="display-md" id="modal-title">${g ? 'Gallery details' : 'Apply as a gallery'}</h2>
     <p class="muted">A moderator checks the website before the gallery is verified.${g?.status === 'verified' ? ' Changing the name sends it back for review.' : ''}</p>
     <label class="field"><span>Gallery name</span><input id="gal-name" maxlength="120" required value="${v('name')}"></label>
@@ -99,7 +99,7 @@ export const FEEDBACK_KINDS = { bug: 'Something’s broken', idea: 'An idea', ot
 
 /** Sheet: send feedback to the Abremi team. */
 export function feedbackSheet({ kind = 'bug', busy = false, error = '' } = {}) {
-  return `<form class="sheet-form" id="feedback-form" onsubmit="return false">
+  return `<form class="sheet-form" id="feedback-form">
     <p class="eyebrow">Beta</p><h2 class="display-md" id="modal-title">Send feedback</h2>
     <p class="muted">It goes straight to the people building Abremi.</p>
     <div class="chip-row chip-row-wrap" role="radiogroup" aria-label="Kind of feedback">${Object.entries(FEEDBACK_KINDS).map(([k, v]) => `<button type="button" class="chip${k === kind ? ' is-on' : ''}" role="radio" aria-checked="${k === kind}" data-act="feedback-kind" data-v="${k}">${esc(v)}</button>`).join('')}</div>
