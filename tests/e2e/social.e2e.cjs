@@ -160,6 +160,27 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   assert.ok(d.inquiries.some((q) => q.kind === 'collaboration' && q.sender === 'u-cleo@example.com'));
   step('artists message other artists from their page, through the private inbox');
 
+  // ——— Discover artists (step 2): suggestions by medium and country, never popularity ———
+  await publish(cleo, 'Salt Flats');
+  await ana.goto(BASE + '#artists');
+  await ana.reload();
+  await ana.waitForSelector('a[href="#community/artists"]');
+  await ana.click('a[href="#community/artists"]');
+  await ana.waitForSelector('.discover-artists');
+  assert.equal(await ana.locator('#composer').count(), 0, 'no composer on the discovery tab');
+  assert.match(await ana.locator('.discover-artists').textContent(), /Suggested for you.*Never by popularity or paid plans/s);
+  const cleoCard = ana.locator('.discover-artists .artist-card', { hasText: 'Cleo Marsh' });
+  await cleoCard.waitFor();
+  assert.ok(await cleoCard.locator('.artist-card-signals .tag').count() >= 1, 'each suggestion says why');
+  assert.match(await ana.locator('.discover-artists .art-grid').textContent(), /Salt Flats/, 'new work from artists you don’t follow');
+  assert.doesNotMatch(await ana.locator('.discover-artists').textContent(), /Harbour/, 'never your own work');
+  await cleoCard.locator('[data-act=follow]').click();
+  await ana.waitForFunction(() => !/Cleo Marsh/.test(document.querySelector('.discover-artists')?.textContent || ''));
+  await ana.waitForFunction(() => window.__mockdb.load().follows.some((f) => f.user_id === 'u-ana@example.com' && f.artist_id === 'm_u-cleo@example.com'));
+  await ana.click('[data-act=feed-scope][data-v=all]');
+  await ana.waitForSelector('#composer');
+  step('artists find other artists by medium and country, with reasons, and follow them from the list');
+
   // ——— Deleting ———
   await ana.goto(BASE + '#community');
   await ana.reload();
