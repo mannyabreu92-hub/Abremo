@@ -1193,7 +1193,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
-      'social_feed', 'social_post', 'social_comments'];
+      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction'];
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1783,6 +1783,104 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     noRowsFor(A, `select count(*) from inquiries where id = '${q}'`);
   });
 
+  // ——— 0023: auctions (test mode only) ———
+  let auc;
+  const inDays = (d) => `now() + interval '${d} days'`;
+  await t.test('auctions: only the artist auctions their own published work, within sensible limits', () => {
+    psql(`update profiles set created_at = now() - interval '30 days' where id in ('${A}', '${B}', '${C}')`);
+    psql(`update artworks set availability = 'available' where id = '${eArt}'`);
+    fails('anon', `select create_auction('${eArt}', 10000, null, ${inDays(3)})`, /permission denied|Sign in first/);
+    fails(B, `select create_auction('${eArt}', 10000, null, ${inDays(3)})`, /your own published works/);
+    fails(E, `select create_auction('${eArt}', 50, null, ${inDays(3)})`, /starting price/);
+    fails(E, `select create_auction('${eArt}', 10000, 5000, ${inDays(3)})`, /reserve must be at least/);
+    fails(E, `select create_auction('${eArt}', 10000, null, now() + interval '10 minutes')`, /1 hour and 14 days/);
+    fails(E, `select create_auction('${eArt}', 10000, null, ${inDays(20)})`, /1 hour and 14 days/);
+    auc = as(E, `select create_auction('${eArt}', 10000, 30000, ${inDays(3)})`);
+    fails(E, `select create_auction('${eArt}', 10000, null, ${inDays(3)})`, /already in an auction/);
+    const pub = JSON.parse(as('anon', `select auctions_list()`)).find((x) => x.id === auc);
+    assert.equal(pub.test_mode, true);
+    assert.equal(pub.reserve, true, 'guests see that there is a reserve');
+    assert.equal(pub.reserve_cents, null, 'but never its amount');
+    assert.equal(pub.next_cents, 10000);
+    assert.equal(JSON.parse(as(E, `select auction('${auc}')`)).reserve_cents, 30000, 'the artist sees their reserve');
+    for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from auctions`);
+    noRowsFor(A, `with u as (insert into auction_bids (auction_id, bidder_id, amount_cents) values ('${auc}', '${A}', 999999) returning 1) select count(*) from u`);
+    assert.throws(() => psql(`update auctions set test_mode = false where id = '${auc}'`), /check constraint/, 'test mode cannot be switched off without a new migration');
+  });
+
+  await t.test('bids: rules, minimum raises, anonymous bidders, outbid notices, anti-sniping', () => {
+    fails('anon', `select place_bid('${auc}', 10000)`, /permission denied|Sign in to bid/);
+    fails(E, `select place_bid('${auc}', 10000)`, /your own work/);
+    psql(`update profiles set created_at = now() where id = '${C}'`);
+    fails(C, `select place_bid('${auc}', 10000)`, /after 3 days/);
+    psql(`update profiles set created_at = now() - interval '30 days' where id = '${C}'`);
+    fails(A, `select place_bid('${auc}', 9999)`, /Bid at least 100\.00/);
+    as(A, `select place_bid('${auc}', 10000)`);
+    fails(B, `select place_bid('${auc}', 10200)`, /Bid at least 105\.00/);
+    const after = JSON.parse(as(B, `select place_bid('${auc}', 20000)`));
+    assert.equal(after.leading, true);
+    assert.equal(after.high_cents, 20000);
+    assert.equal(after.reserve_met, false);
+    assert.match(as(A, `select title from notifications where user_id = '${A}' and kind = 'auction' order by created_at desc limit 1`), /outbid/);
+    const seenByA = JSON.parse(as(A, `select auction('${auc}')`));
+    assert.deepEqual(seenByA.history.map((h) => h.who), ['Bidder 2', 'you']);
+    assert.equal(seenByA.my_bid, 10000);
+    const guest = as('anon', `select auction('${auc}')`);
+    for (const id of [A, B, C]) assert.ok(!guest.includes(id), 'bidders are never identified');
+    assert.ok(!/email|bidder_id|owner_id/.test(guest));
+    psql(`update auctions set ends_at = now() + interval '1 minute' where id = '${auc}'`);
+    as(C, `select place_bid('${auc}', 31000)`);
+    assert.equal(psql(`select ends_at > now() + interval '4 minutes' from auctions where id = '${auc}'`), 't', 'a late bid extends the end by 5 minutes');
+    fails(E, `select cancel_auction('${auc}')`, /runs to its end/);
+  });
+
+  await t.test('closing: the highest bid at or above the reserve wins; 48 hours to confirm; then the next bidder', () => {
+    psql(`update auctions set starts_at = now() - interval '2 days', ends_at = now() - interval '1 second' where id = '${auc}'`);
+    const ended = JSON.parse(as('anon', `select auction('${auc}')`));
+    assert.equal(ended.status, 'ended');
+    assert.equal(ended.has_winner, true);
+    assert.equal(ended.winning_cents, 31000);
+    assert.equal(JSON.parse(as(C, `select auction('${auc}')`)).won, true);
+    assert.match(as(C, `select title from notifications where user_id = '${C}' and kind = 'auction' order by created_at desc limit 1`), /You won .*nothing is charged/);
+    fails(B, `select place_bid('${auc}', 50000)`, /has ended/);
+    fails(A, `select confirm_auction_win('${auc}')`, /not found/);
+    fails(E, `select offer_next_bidder('${auc}')`, /48 hours/);
+    psql(`update auctions set respond_by = now() - interval '1 second' where id = '${auc}'`);
+    fails(C, `select confirm_auction_win('${auc}')`, /48 hours to confirm have passed/);
+    assert.equal(as(E, `select offer_next_bidder('${auc}')`), 'f', 'nobody else bid at or above the reserve');
+    // A second auction: the winner lets it lapse, the next bidder is offered it and confirms.
+    const two = as(E, `select create_auction('${eArt}', 10000, null, ${inDays(1)})`);
+    as(A, `select place_bid('${two}', 10000)`);
+    as(B, `select place_bid('${two}', 12000)`);
+    psql(`update auctions set starts_at = now() - interval '2 days', ends_at = now() - interval '1 second' where id = '${two}'`);
+    assert.equal(JSON.parse(as(B, `select auction('${two}')`)).won, true);
+    psql(`update auctions set respond_by = now() - interval '1 second' where id = '${two}'`);
+    assert.equal(as(E, `select offer_next_bidder('${two}')`), 't');
+    const offered = JSON.parse(as(A, `select auction('${two}')`));
+    assert.equal(offered.won, true);
+    assert.equal(offered.winning_cents, 10000, 'at their own bid');
+    as(A, `select confirm_auction_win('${two}')`);
+    assert.equal(JSON.parse(as(A, `select auction('${two}')`)).confirmed, true);
+    assert.match(as(E, `select title from notifications where user_id = '${E}' and kind = 'auction' order by created_at desc limit 1`), /No payment was taken/);
+    assert.equal(psql(`select availability from artworks where id = '${eArt}'`), 'available', 'a test auction never marks a work sold');
+    // A third: no bids, the artist may cancel; a moderator's cancel is audited.
+    const three = as(E, `select create_auction('${eArt}', 10000, null, ${inDays(1)})`);
+    as(E, `select cancel_auction('${three}')`);
+    assert.equal(as('anon', `select auction('${three}') is null`), 't');
+    const four = as(E, `select create_auction('${eArt}', 10000, null, ${inDays(1)})`);
+    as(A, `select place_bid('${four}', 10000)`);
+    psql(`insert into admins (user_id) values ('${B}') on conflict do nothing`);
+    as(B, `select cancel_auction('${four}')`);
+    assert.equal(psql(`select count(*) from audit_events where action = 'auction.cancelled' and target_id = '${four}'`), '1');
+    psql(`delete from admins where user_id = '${B}'`);
+  });
+
+  await t.test('auctions never touch the rankings', () => {
+    const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
+    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder/.test(f)), []);
+  });
+
   await t.test('0022 can be undone, and setup.sql re-applies it', () => {
     psql(file('supabase/migrations/down/0022_down.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '0');
@@ -1790,6 +1888,13 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
+  });
+
+  await t.test('0023 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0023_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('auctions', 'auction_bids')`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('auctions', 'auction_bids')`), '2');
   });
 
   await t.test('0021 can be undone, and setup.sql re-applies it', () => {

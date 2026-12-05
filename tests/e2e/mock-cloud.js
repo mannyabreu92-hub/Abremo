@@ -125,8 +125,120 @@ window.__abremiCloud = async () => {
     mine: p.author === user?.id, hidden: Boolean(p.hidden_at), likes: (db.postLikes || []).filter((l) => l.post === p.id).length,
     liked: (db.postLikes || []).some((l) => l.post === p.id && l.user === user?.id), comments: (db.comments || []).filter((c) => c.post === p.id && !c.hidden_at).length });
 
+  // ——— Auctions (same rules as supabase/migrations/0023_auctions.sql; test mode only) ———
+  const inc = (c) => Math.max(100, Math.round((c * 0.05) / 100) * 100);
+  const notify = (db, user_id, title, link) => (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id, kind: 'auction', title, link, created_at: new Date().toISOString(), read_at: null });
+  const bidsOf = (db, id) => (db.bids || []).filter((b) => b.auction === id).sort((x, y) => y.amount - x.amount || Date.parse(x.at) - Date.parse(y.at));
+  const closeDueAuctions = (db) => {
+    for (const a of db.auctions || []) {
+      if (a.status !== 'live' || Date.parse(a.ends_at) > Date.now()) continue;
+      const top = bidsOf(db, a.id)[0];
+      const title = db.uploads.find((u) => u.id === a.artwork)?.title;
+      a.status = 'ended';
+      if (top && top.amount >= (a.reserve ?? a.start)) {
+        Object.assign(a, { winner: top.bidder, winning: top.amount, respond_by: new Date(Date.now() + 48 * 3600e3).toISOString() });
+        notify(db, top.bidder, `You won “${title}” (test auction: nothing is charged). Confirm within 48 hours.`, `auction/${a.id}`);
+        notify(db, a.owner, `Your test auction for “${title}” ended with a winning bid.`, `auction/${a.id}`);
+      } else notify(db, a.owner, `Your test auction for “${title}” ended ${top ? 'below your reserve.' : 'without bids.'}`, `auction/${a.id}`);
+    }
+  };
+  const auctionView = (db, a) => {
+    const w = db.uploads.find((u) => u.id === a.artwork);
+    const bids = bidsOf(db, a.id);
+    const order = [...new Set([...bids].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((b) => b.bidder))];
+    const top = bids[0];
+    return { id: a.id, artwork_id: a.artwork, artist_id: w?.artist_id, title: w?.title, thumb_path: w?.thumb_path, currency: a.currency,
+      start_cents: a.start, status: a.status, starts_at: a.starts_at, ends_at: a.ends_at, test_mode: true, mine: a.owner === user?.id,
+      reserve: a.reserve != null, reserve_cents: a.owner === user?.id ? a.reserve : null, reserve_met: Boolean(top) && top.amount >= (a.reserve ?? a.start),
+      high_cents: top?.amount ?? null, next_cents: top ? top.amount + inc(top.amount) : a.start, bids: bids.length, bidders: order.length,
+      leading: Boolean(user) && top?.bidder === user.id, my_bid: Math.max(0, ...bids.filter((b) => b.bidder === user?.id).map((b) => b.amount)) || null,
+      won: Boolean(user) && a.winner === user.id, has_winner: Boolean(a.winner), winning_cents: a.winning ?? null, respond_by: a.respond_by || null, confirmed: Boolean(a.confirmed_at),
+      history: bids.slice(0, 30).map((b) => ({ amount_cents: b.amount, at: b.at, who: b.bidder === user?.id ? 'you' : `Bidder ${order.indexOf(b.bidder) + 1}` })) };
+  };
+
   const api = {
     kind: 'mock',
+    async auctions({ status = 'live', artistId = null } = {}) {
+      await wait();
+      const db = load(); closeDueAuctions(db); save(db);
+      return (db.auctions || []).filter((a) => a.status === (status === 'ended' ? 'ended' : 'live') && !blockedWith(db, a.owner))
+        .map((a) => auctionView(db, a)).filter((a) => !artistId || a.artist_id === artistId)
+        .sort((x, y) => (status === 'ended' ? Date.parse(y.ends_at) - Date.parse(x.ends_at) : Date.parse(x.ends_at) - Date.parse(y.ends_at)));
+    },
+    async auction(id) {
+      await wait();
+      const db = load(); closeDueAuctions(db); save(db);
+      const a = (db.auctions || []).find((x) => x.id === id);
+      if (!a || (a.status === 'cancelled' && a.owner !== user?.id) || blockedWith(db, a.owner)) return null;
+      return auctionView(db, a);
+    },
+    async createAuction({ artworkId, startCents, reserveCents = null, endsAt, currency = 'USD' }) {
+      needUser(); await wait();
+      const db = load();
+      const w = db.uploads.find((u) => u.id === artworkId && u.owner === user.id);
+      if (!w) throw new Error('You can only auction one of your own published works');
+      if (['sold', 'not_for_sale'].includes(w.availability)) throw new Error('This work is marked sold or not for sale');
+      if ((db.auctions || []).some((a) => a.artwork === artworkId && a.status === 'live')) throw new Error('This work is already in an auction');
+      if (!(startCents >= 100)) throw new Error('Set a starting price between 1 and 1,000,000');
+      if (reserveCents != null && reserveCents < startCents) throw new Error('The reserve must be at least the starting price');
+      const ms = Date.parse(endsAt) - Date.now();
+      if (!(ms >= 3600e3 - 60e3 && ms <= 14 * 864e5)) throw new Error('Auctions run between 1 hour and 14 days');
+      const a = { id: crypto.randomUUID(), artwork: artworkId, owner: user.id, currency, start: startCents, reserve: reserveCents, starts_at: new Date().toISOString(), ends_at: new Date(endsAt).toISOString(), status: 'live' };
+      (db.auctions ||= []).push(a);
+      save(db);
+      return a.id;
+    },
+    async cancelAuction(id) {
+      needUser(); await wait();
+      const db = load();
+      const a = (db.auctions || []).find((x) => x.id === id && x.status === 'live' && x.owner === user.id);
+      if (!a) throw new Error('Auction not found');
+      if (bidsOf(db, id).length) throw new Error('Once someone has bid, the auction runs to its end');
+      a.status = 'cancelled';
+      save(db);
+    },
+    async placeBid(id, amount) {
+      needUser(); await wait();
+      const db = load(); closeDueAuctions(db);
+      const a = (db.auctions || []).find((x) => x.id === id);
+      if (!a || a.status === 'cancelled' || blockedWith(db, a.owner)) throw new Error('Auction not found');
+      if (a.status !== 'live') { save(db); throw new Error('This auction has ended'); }
+      if (a.owner === user.id) throw new Error('You can’t bid on your own work');
+      if (Date.parse(profileOf(db, user.id).created_at) > Date.now() - 3 * 864e5) throw new Error('New accounts can bid after 3 days');
+      const top = bidsOf(db, id)[0];
+      const min = top ? top.amount + inc(top.amount) : a.start;
+      if (!(amount >= min)) throw new Error(`Bid at least ${(min / 100).toFixed(2)}`);
+      (db.bids ||= []).push({ auction: id, bidder: user.id, amount, at: new Date().toISOString() });
+      if (Date.parse(a.ends_at) < Date.now() + 5 * 60e3) a.ends_at = new Date(Date.now() + 5 * 60e3).toISOString();
+      const title = db.uploads.find((u) => u.id === a.artwork)?.title;
+      if (top && top.bidder !== user.id) notify(db, top.bidder, `You’ve been outbid on “${title}”.`, `auction/${id}`);
+      notify(db, a.owner, `New bid on “${title}” (test auction).`, `auction/${id}`);
+      save(db);
+      return auctionView(db, a);
+    },
+    async confirmAuctionWin(id) {
+      needUser(); await wait();
+      const db = load();
+      const a = (db.auctions || []).find((x) => x.id === id && x.winner === user.id && x.status === 'ended');
+      if (!a) throw new Error('Auction not found');
+      if (Date.parse(a.respond_by) <= Date.now()) throw new Error('Your 48 hours to confirm have passed');
+      a.confirmed_at ||= new Date().toISOString();
+      notify(db, a.owner, 'The winner confirmed your test auction. No payment was taken: auctions are in test mode.', `auction/${id}`);
+      save(db);
+    },
+    async offerNextBidder(id) {
+      needUser(); await wait();
+      const db = load();
+      const a = (db.auctions || []).find((x) => x.id === id && x.owner === user.id && x.status === 'ended' && x.winner);
+      if (!a) throw new Error('Auction not found');
+      if (a.confirmed_at) throw new Error('The winner already confirmed');
+      if (Date.parse(a.respond_by) > Date.now()) throw new Error('The winner has until their 48 hours are up');
+      a.passed = [...(a.passed || []), a.winner];
+      const nxt = bidsOf(db, id).find((b) => !a.passed.includes(b.bidder) && b.amount >= (a.reserve ?? a.start));
+      Object.assign(a, nxt ? { winner: nxt.bidder, winning: nxt.amount, respond_by: new Date(Date.now() + 48 * 3600e3).toISOString() } : { winner: null, winning: null, respond_by: null });
+      save(db);
+      return Boolean(nxt);
+    },
     async init() { await wait(); return user; },
     onAuth(cb) { listener = cb; },
     async sendLink(email, invite = '') {

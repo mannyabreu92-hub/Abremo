@@ -25,6 +25,7 @@ import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks } from '../core/discover.js';
+import { auctionsPage, auctionPage, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
@@ -212,7 +213,7 @@ const VIEWS = {
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, certificate: renderCertificate,
-  community: renderCommunity, post: renderPost,
+  community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction,
 };
 /** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
 function route() {
@@ -220,7 +221,7 @@ function route() {
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
-const NAV_SECTION = { artist: 'artists', art: 'explore', collection: 'collections', competition: 'battle', studio: 'profile', inbox: 'profile', inquiry: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'home', post: 'home' };
+const NAV_SECTION = { artist: 'artists', art: 'explore', collection: 'collections', competition: 'battle', studio: 'profile', inbox: 'profile', inquiry: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'home', post: 'home', auctions: 'home', auction: 'home' };
 
 function renderView() {
   const name = currentView();
@@ -958,6 +959,7 @@ function artworkSheet(id) {
         ${COMMUNITY && w.member && !isMine(w) && !forSale(w) ? PremiumButton(loop.watches.has(id) ? 'On your waitlist' : 'Notify me if available', { act: 'watch-toggle', variant: 'secondary', icon: 'bell', attrs: `data-id="${id}" aria-pressed="${loop.watches.has(id)}"` }) : ''}
         ${PremiumButton('Add to collection', { act: 'add-to-collection', variant: 'secondary', icon: 'folderPlus', attrs: `data-id="${id}"` })}
         ${state.user.role === 'critic' && !myReview ? PremiumButton('Review', { act: 'review', variant: 'secondary', icon: 'pen', attrs: `data-id="${id}"` }) : ''}
+        ${COMMUNITY && w.member ? `<span class="auction-slot" data-auction-slot="${id}">${auctionSlotHTML(w)}</span>` : ''}
         ${isMine(w) && COMMUNITY ? PremiumButton('Edit', { act: 'edit-artwork', variant: 'secondary', icon: 'pen', attrs: `data-id="${id}"` }) : ''}
         ${isMine(w) ? PremiumButton('Delete', { act: 'delete-artwork', variant: 'ghost', attrs: `data-id="${id}" data-danger` }) : ''}
         ${IconButton('share', 'Share this artwork', { act: 'share-artwork', attrs: `data-id="${id}"` })}
@@ -1346,6 +1348,74 @@ function wireComposer(root) {
     renderView();
   });
 }
+
+// ——— Auctions (0023), TEST MODE ONLY: nobody is charged, a win creates no sale ———
+const auctionsState = { tab: 'live', list: { live: null, ended: null }, at: { live: 0, ended: 0 }, loading: {}, one: new Map(), sheetWork: '', bidError: null };
+
+async function loadAuctions(tab) {
+  if (!cloud?.auctions || auctionsState.loading[tab]) return;
+  auctionsState.loading[tab] = true;
+  try { auctionsState.list[tab] = await cloud.auctions({ status: tab }); } catch { auctionsState.list[tab] ||= []; }
+  auctionsState.at[tab] = Date.now();
+  auctionsState.loading[tab] = false;
+  if (tab === 'live') fillAuctionSlots();
+  if (currentView() === 'auctions' && auctionsState.tab === tab && !sheetRenderer) renderView();
+}
+
+async function loadAuction(id) {
+  const prev = auctionsState.one.get(id);
+  if (!cloud?.auction || prev?.loading) return;
+  auctionsState.one.set(id, { ...prev, loading: true, at: prev?.at || 0 });
+  let a = prev?.a;
+  try { a = await cloud.auction(id); } catch { /* keep */ }
+  auctionsState.one.set(id, { a: a ?? null, at: Date.now(), loading: false });
+  if (route().name === 'auction' && route().param === id && !sheetRenderer) renderView();
+}
+
+/** On an artwork: "In a test auction" for visitors, "Start a test auction" for its artist. Filled without redrawing. */
+function auctionSlotHTML(w) {
+  if (!COMMUNITY || !w?.member) return '';
+  if (auctionsState.list.live == null || Date.now() - auctionsState.at.live > 60_000) setTimeout(() => loadAuctions('live'), 0);
+  const live = (auctionsState.list.live || []).find((a) => a.artwork_id === w.id);
+  if (live) return `<a class="btn btn-secondary" href="#auction/${encodeURIComponent(live.id)}"><span>${t('In a test auction')} · ${esc(timeLeft(live.ends_at))}</span></a>`;
+  return isMine(w) && forSale(w) ? PremiumButton('Start a test auction', { act: 'auction-new', variant: 'secondary', attrs: `data-id="${w.id}"` }) : '';
+}
+function fillAuctionSlots() {
+  for (const el of $$('[data-auction-slot]')) el.innerHTML = auctionSlotHTML(world.artworkById[el.dataset.auctionSlot]);
+}
+
+function renderAuctions(root) {
+  const tab = auctionsState.tab;
+  if (COMMUNITY && (auctionsState.list[tab] == null || Date.now() - auctionsState.at[tab] > 20_000)) setTimeout(() => loadAuctions(tab), 0);
+  root.innerHTML = auctionsPage({ tab, list: auctionsState.list[tab], demo: !COMMUNITY, image: storageImage,
+    artist: Boolean(me) && world.artworks.some(isMine) });
+}
+
+function renderAuction(root) {
+  const id = route().param;
+  if (!COMMUNITY) { root.innerHTML = auctionsPage({ demo: true }); return; }
+  const entry = auctionsState.one.get(id);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 15_000)) setTimeout(() => loadAuction(id), 0);
+  const a = entry?.a;
+  keepFields(root, () => {
+    root.innerHTML = a === undefined ? `<div class="shell">${LoadingSkeleton({ cards: 2, variant: 'list' })}</div>`
+      : a ? auctionPage(a, { image: storageImage, artistName: world.artistById[a.artist_id]?.name || '', signedIn: Boolean(me),
+        bidError: auctionsState.bidError?.id === id ? auctionsState.bidError.msg : '' })
+      : `<div class="shell">${EmptyState({ icon: 'clock', title: 'Auction not found', body: 'It may have been cancelled.', action: `<a class="btn btn-secondary" href="#auctions"><span>${t('Auctions')}</span></a>` })}</div>`;
+  });
+}
+
+// Countdowns tick every second; when one reaches zero on its own page, fetch the result.
+setInterval(() => {
+  for (const el of $$('[data-ends]')) {
+    const text = timeLeft(el.dataset.ends);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  if (route().name === 'auction') {
+    const e = auctionsState.one.get(route().param);
+    if (e?.a?.status === 'live' && Date.parse(e.a.ends_at) <= Date.now() && !e.loading && Date.now() - e.at > 2000) loadAuction(route().param);
+  }
+}, 1000);
 
 function renderPost(root) {
   const id = route().param;
@@ -3537,6 +3607,85 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 
 // ——— Actions ———
 const ACTIONS = {
+  // Auctions (0023), test mode only
+  'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
+  'auction-new': (el) => {
+    if (!me) return openSignIn();
+    auctionsState.sheetWork = el.dataset.id || '';
+    openSheet(() => createAuctionSheet({ works: world.artworks.filter((w) => isMine(w) && forSale(w)).map((w) => ({ id: w.id, title: w.title })), workId: auctionsState.sheetWork }));
+  },
+  'auction-create': async (el) => {
+    const err = $('#auction-error');
+    const fail = (m) => { err.textContent = m; err.hidden = false; };
+    const start = Math.round(Number($('#auction-start').value) * 100);
+    const reserveRaw = $('#auction-reserve').value.trim();
+    const reserve = reserveRaw ? Math.round(Number(reserveRaw) * 100) : null;
+    const currency = ($('#auction-currency').value || 'USD').trim().toUpperCase();
+    if (!(start >= 100)) return fail(t('Set a starting price of at least 1.'));
+    if (reserve != null && !(reserve >= start)) return fail(t('The reserve must be at least the starting price.'));
+    if (!/^[A-Z]{3}$/.test(currency)) return fail(t('Use a three-letter currency code, like USD.'));
+    const endsAt = new Date(Date.now() + Number($('#auction-days').value) * 864e5).toISOString();
+    /** @type {HTMLButtonElement} */ (el).disabled = true;
+    try {
+      const id = await cloud.createAuction({ artworkId: $('#auction-work').value, startCents: start, reserveCents: reserve, endsAt, currency });
+      auctionsState.list.live = null;
+      closeSheet();
+      toast(t('Test auction started'), { force: true });
+      location.hash = `auction/${id}`;
+    } catch (e) {
+      fail(e?.message || t('That didn’t work. Try again.'));
+    } finally { /** @type {HTMLButtonElement} */ (el).disabled = false; }
+  },
+  'bid-place': async (el) => {
+    if (!me) return openSignIn();
+    const id = el.dataset.id;
+    const a = auctionsState.one.get(id)?.a;
+    const err = $('#bid-error');
+    const amount = Math.round(Number($('#bid-amount').value) * 100);
+    if (!(amount > 0) || (a && amount < a.next_cents)) { err.textContent = t('Bid at least {amount}.', { amount: cents(a?.next_cents || 100, a?.currency) }); err.hidden = false; return; }
+    if (!confirm(t('Place a test bid of {amount}? Nobody is charged in test mode.', { amount: cents(amount, a?.currency) }))) return;
+    /** @type {HTMLButtonElement} */ (el).disabled = true;
+    try {
+      const next = await cloud.placeBid(id, amount);
+      auctionsState.one.set(id, { a: next, at: Date.now(), loading: false });
+      auctionsState.bidError = null;
+      auctionsState.list.live = null;
+      toast(t('Bid placed'), { force: true });
+      renderView();
+    } catch (e) {
+      err.textContent = e?.message || t('That didn’t work. Try again.');
+      err.hidden = false;
+      auctionsState.bidError = { id, msg: err.textContent };
+      loadAuction(id); // someone may have bid first, or it ended: show the fresh state, message kept
+    } finally { /** @type {HTMLButtonElement} */ (el).disabled = false; }
+  },
+  'auction-cancel': async (el) => {
+    if (!confirm(t('Cancel this auction?'))) return;
+    try {
+      await cloud.cancelAuction(el.dataset.id);
+      auctionsState.list.live = null;
+      auctionsState.one.delete(el.dataset.id);
+      toast(t('Auction cancelled'), { force: true });
+      location.hash = 'auctions';
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'auction-confirm': async (el) => {
+    try {
+      await cloud.confirmAuctionWin(el.dataset.id);
+      auctionsState.one.delete(el.dataset.id);
+      toast(t('Confirmed. No payment was taken.'), { force: true });
+      renderView();
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'auction-next': async (el) => {
+    try {
+      const offered = await cloud.offerNextBidder(el.dataset.id);
+      auctionsState.one.delete(el.dataset.id);
+      toast(offered ? t('Offered to the next bidder') : t('No other bid met your reserve'), { force: true });
+      renderView();
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+
   // Community (0022)
   'feed-scope': (el) => {
     if (el.dataset.v === 'discover') { location.hash = 'community/artists'; return; }
