@@ -25,7 +25,7 @@ import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks } from '../core/discover.js';
-import { auctionsPage, auctionPage, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
+import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
@@ -213,7 +213,7 @@ const VIEWS = {
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, certificate: renderCertificate,
-  community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction,
+  community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop,
 };
 /** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
 function route() {
@@ -221,7 +221,9 @@ function route() {
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
-const NAV_SECTION = { artist: 'artists', art: 'explore', collection: 'collections', competition: 'battle', studio: 'profile', inbox: 'profile', inquiry: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'home', post: 'home', auctions: 'home', auction: 'home' };
+const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
+  inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
+  auctions: 'auctions', auction: 'auctions', plans: 'shop' };
 
 function renderView() {
   const name = currentView();
@@ -674,7 +676,7 @@ function renderHome(root) {
         <p class="lede">${t('Swipe. Collect. Support.')}<br>${t('The global art discovery platform.')}</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#discover"><span>${t('Start Exploring')}</span>${Icon('arrow', { size: 18 })}</a>
-          <a class="text-link" href="#charts">${t('Explore Rankings')}</a>
+          <a class="text-link" href="#shop">${t('Shop original art')}</a>
         </div>
         ${proof ? `<p class="landing-proof">${esc(proof)}</p>` : ''}
         ${pwa?.status().available ? `<button class="link-arrow get-app" data-act="pwa-install">${Icon('download', { size: 16 })} ${t('Get the Abremi app')}</button>` : ''}
@@ -682,6 +684,8 @@ function renderHome(root) {
     </section>
 
     <div class="shell">
+      ${quickLinksHTML([['#shop', 'collection', 'Shop original art', true], ['#auctions', 'clock', 'Live auctions', true], ['#discover', 'compass', 'Discover', false],
+        ['#community', 'user', 'Community', false], ['#battle', 'swords', 'Arena', false], ['#charts', 'chart', 'Rankings', false]])}
       ${welcomed() ? '' : welcomeCardHTML()}
       ${masterpieceHTML(mp)}
       ${foundingHTML()}
@@ -1359,7 +1363,7 @@ async function loadAuctions(tab) {
   auctionsState.at[tab] = Date.now();
   auctionsState.loading[tab] = false;
   if (tab === 'live') fillAuctionSlots();
-  if (currentView() === 'auctions' && auctionsState.tab === tab && !sheetRenderer) renderView();
+  if (((currentView() === 'auctions' && auctionsState.tab === tab) || (currentView() === 'shop' && tab === 'live')) && !sheetRenderer) renderView();
 }
 
 async function loadAuction(id) {
@@ -1384,11 +1388,47 @@ function fillAuctionSlots() {
   for (const el of $$('[data-auction-slot]')) el.innerHTML = auctionSlotHTML(world.artworkById[el.dataset.auctionSlot]);
 }
 
+// ——— Shop: original work for sale, plus auctions ending soon ———
+const shop = { category: '', sort: 'new', limit: 24 };
+const shopSorts = () => ({ new: SORTS.new, priceLow: SORTS.priceLow, priceHigh: SORTS.priceHigh });
+const shopSwitch = (on) => `<div class="seg seg-gold shop-switch" role="tablist">${[['shop', 'Buy now'], ['auctions', 'Auctions']].map(([k, v]) =>
+  `<a role="tab" href="#${k}" aria-selected="${on === k}" class="${on === k ? 'is-on' : ''}">${t(v)}</a>`).join('')}</div>`;
+
+/** Quick ways in: the money pages first, then the rest. Shown on Home and Me. */
+function quickLinksHTML(items) {
+  return `<nav class="quick-links" aria-label="${esc(t('Quick links'))}">${items.map(([href, icon, label, money]) =>
+    `<a class="quick-link${money ? ' is-money' : ''}" href="${href}">${Icon(icon, { size: 18 })}<span>${t(label)}</span></a>`).join('')}</nav>`;
+}
+
+function renderShop(root) {
+  if (COMMUNITY && (auctionsState.list.live == null || Date.now() - auctionsState.at.live > 60_000)) setTimeout(() => loadAuctions('live'), 0);
+  const all = world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null
+    && (!shop.category || w.category === shop.category)).sort(shopSorts()[shop.sort].fn);
+  const shown = all.slice(0, shop.limit);
+  const ending = (auctionsState.list.live || []).slice(0, 4);
+  root.innerHTML = `<div class="shell shop">
+    <header class="page-head page-head-row">
+      <div><p class="eyebrow">${t('Shop')}</p><h1 class="display-lg">${t('Original art for sale')}</h1>
+        <p class="muted">${t('Buy directly from the artist, make an offer, or bid in an auction.')}</p></div>
+      ${Select('shop-sort', Object.entries(shopSorts()).map(([k, v]) => ({ value: k, label: t(v.label) })), shop.sort, t('Sort'))}
+    </header>
+    ${shopSwitch('shop')}
+    ${ending.length ? `<section class="shop-ending">${SectionHeader({ eyebrow: 'Auctions', title: 'Ending soon', action: `<a class="link-arrow" href="#auctions">${t('See all')} ${Icon('arrow', { size: 16 })}</a>` })}
+      <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
+    ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
+    <p class="muted">${tn(all.length, '{n} work for sale', '{n} works for sale')}</p>
+    ${shown.length ? ArtworkGrid(shown.map((w) => card(w)))
+      : EmptyState({ icon: 'collection', title: 'Nothing for sale yet', body: 'When artists list original work with a price, it appears here.', action: `<a class="btn btn-secondary" href="#join"><span>${t('Sell your art on Abremi')}</span></a>` })}
+    ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'shop-more', variant: 'secondary' })}</div>` : ''}
+  </div>`;
+  $('#shop-sort', root).addEventListener('change', (e) => { shop.sort = e.target.value; shop.limit = 24; renderView(); });
+}
+
 function renderAuctions(root) {
   const tab = auctionsState.tab;
   if (COMMUNITY && (auctionsState.list[tab] == null || Date.now() - auctionsState.at[tab] > 20_000)) setTimeout(() => loadAuctions(tab), 0);
   root.innerHTML = auctionsPage({ tab, list: auctionsState.list[tab], demo: !COMMUNITY, image: storageImage,
-    artist: Boolean(me) && world.artworks.some(isMine) });
+    artist: Boolean(me) && world.artworks.some(isMine), switchHTML: shopSwitch('auctions') });
 }
 
 function renderAuction(root) {
@@ -2729,6 +2769,8 @@ function renderProfile(root) {
   const draft = draftForm ? { file: $('input[type=file]', draftForm)?.files?.[0] || null,
     values: [...draftForm.querySelectorAll('input[name]:not([type=file]), select[name], textarea[name]')].map((el) => [el.name, el.value]) } : null;
   root.innerHTML = `<div class="shell profile">
+    ${quickLinksHTML([['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
+      ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
     ${accountCard()}
     ${installCard()}
     <header class="profile-hero">
@@ -3607,6 +3649,8 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 
 // ——— Actions ———
 const ACTIONS = {
+  'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
+  'shop-more': () => { shop.limit += 24; renderView(); },
   // Auctions (0023), test mode only
   'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
   'auction-new': (el) => {

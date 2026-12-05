@@ -164,8 +164,8 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await publish(cleo, 'Salt Flats');
   await ana.goto(BASE + '#artists');
   await ana.reload();
-  await ana.waitForSelector('a[href="#community/artists"]');
-  await ana.click('a[href="#community/artists"]');
+  await ana.waitForSelector('.artists a[href="#community/artists"]');
+  await ana.click('.artists a[href="#community/artists"]');
   await ana.waitForSelector('.discover-artists');
   assert.equal(await ana.locator('#composer').count(), 0, 'no composer on the discovery tab');
   assert.match(await ana.locator('.discover-artists').textContent(), /Suggested for you.*Never by popularity or paid plans/s);
