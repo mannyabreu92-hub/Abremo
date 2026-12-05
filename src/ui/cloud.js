@@ -376,6 +376,28 @@ export async function createSupabaseCloud(url, key) {
     async deleteComment(id) {
       check(await sb.rpc('delete_comment', { p_id: id }));
     },
+    // ——— Auctions (0023), test mode only: nothing is charged ———
+    async auctions({ status = 'live', artistId = null, limit = 30 } = {}) {
+      return check(await sb.rpc('auctions_list', { p_status: status, p_artist: artistId, p_limit: limit }));
+    },
+    async auction(id) {
+      return check(await sb.rpc('auction', { p_id: id }));
+    },
+    async createAuction({ artworkId, startCents, reserveCents = null, endsAt, currency = 'USD' }) {
+      return check(await sb.rpc('create_auction', { p_artwork: artworkId, p_start_cents: startCents, p_reserve_cents: reserveCents, p_ends_at: endsAt, p_currency: currency }));
+    },
+    async cancelAuction(id) {
+      check(await sb.rpc('cancel_auction', { p_id: id }));
+    },
+    async placeBid(id, amountCents) {
+      return check(await sb.rpc('place_bid', { p_id: id, p_amount_cents: amountCents }));
+    },
+    async confirmAuctionWin(id) {
+      check(await sb.rpc('confirm_auction_win', { p_id: id }));
+    },
+    async offerNextBidder(id) {
+      return check(await sb.rpc('offer_next_bidder', { p_id: id }));
+    },
     async reportContent(kind, id, reason) {
       check(await sb.rpc('report_content', { p_kind: kind, p_id: id, p_reason: reason }));
     },
