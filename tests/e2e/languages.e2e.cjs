@@ -70,6 +70,25 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.equal(await es.evaluate(() => document.documentElement.scrollWidth), 390);
   step('the footer switches language (French, Portuguese): #join and certificates are translated');
 
+  // Arena, Rankings, Collections and Profile, still in Portuguese.
+  await es.goto(BASE + '#battle');
+  await es.waitForSelector('.battle-head');
+  assert.match(await text(es, '.battle-head'), /Duelo de Arte.*Seus votos/s);
+  await es.click('.arena-tabs [data-v=competitions]');
+  await es.waitForSelector('.arena-view');
+  assert.match(await text(es, '.arena-view'), /Arena de Artistas.*Competições/s);
+  await es.goto(BASE + '#charts');
+  await es.waitForSelector('.rank-head');
+  assert.match(await text(es, '.charts'), /Rankings.*Global.*Países.*Melhores obras do mundo/s);
+  await es.goto(BASE + '#collections');
+  await es.waitForSelector('.collector-head');
+  assert.match(await text(es, '.collections'), /Influência cultural.*Minhas coleções/s);
+  await es.goto(BASE + '#profile');
+  await es.waitForSelector('.profile-hero');
+  assert.match(await text(es, '.profile'), /Pontuação de gosto.*Conquistas.*Selos/s);
+  assert.equal(await es.evaluate(() => document.documentElement.scrollWidth), 390);
+  step('Arena, Rankings, Collections and Profile are translated (Portuguese)');
+
   // Back to English.
   await es.goto(BASE + '#home');
   await es.waitForSelector('#footer-lang');

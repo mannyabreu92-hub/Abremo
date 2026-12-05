@@ -31,5 +31,6 @@ export function seasonWindow(date) {
   return { from: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), to: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) };
 }
 
-/** "November 2026" for a season (any date in the month). */
-export const seasonName = (date) => new Date(date).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** "November 2026" for a season (any date in the month), in English unless a locale is given.
+ * @param {string | number | Date} date @param {string} [loc] @param {Intl.DateTimeFormatOptions} [opts] */
+export const seasonName = (date, loc = 'en-US', opts = { month: 'long', year: 'numeric' }) => new Date(date).toLocaleDateString(loc, { ...opts, timeZone: 'UTC' });

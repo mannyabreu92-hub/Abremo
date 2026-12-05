@@ -26,7 +26,7 @@ import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDrop
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
-import { t, tn, setLang, detectLang, getLang, LANGS, formatDate } from './i18n.js';
+import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
 import {
@@ -200,7 +200,7 @@ function closeSheet() {
 function refresh() {
   renderView();
   // A sheet holding a form (inquiry, profile, drop…) keeps what's being typed; other sheets redraw.
-  if (sheetRenderer && !$('#sheet-body form')) $('#sheet-body').innerHTML = sheetRenderer();
+  if (!$('#sheet-body form')) refreshSheet();
 }
 
 // ——— Router ———
@@ -457,12 +457,12 @@ function streakCardHTML() {
   if (!COMMUNITY || !me || !myStreak) return '';
   const s = myStreak;
   const next = STREAK_MILESTONES.find((n) => n > s.best);
-  const note = s.current && !s.today ? 'Vote today to keep it going.' : s.today ? 'You’ve voted today.' : 'Vote in the Art Battle to start one.';
+  const note = s.current && !s.today ? t('Vote today to keep it going.') : s.today ? t('You’ve voted today.') : t('Vote in the Art Battle to start one.');
   return `<section class="panel streak-panel">
-    <p class="eyebrow">Art Battle streak</p>
-    <p class="influence-total">${s.current}<small> day${s.current === 1 ? '' : 's'}</small></p>
-    <p class="muted">${esc(note)} Best: ${s.best} day${s.best === 1 ? '' : 's'}.${next ? ` Next milestone: ${next} days.` : ''}</p>
-    <p class="fine">One vote a day (UTC) keeps it going; one missed day a week is forgiven${s.grace_used ? ', and you’ve used this week’s' : ''}.</p>
+    <p class="eyebrow">${t('Art Battle streak')}</p>
+    <p class="influence-total">${s.current}<small> ${s.current === 1 ? t('day') : t('days')}</small></p>
+    <p class="muted">${esc(note)} ${tn(s.best, 'Best: {n} day.', 'Best: {n} days.')}${next ? ` ${t('Next milestone: {n} days.', { n: next })}` : ''}</p>
+    <p class="fine">${s.grace_used ? t('One vote a day (UTC) keeps it going; one missed day a week is forgiven, and you’ve used this week’s.') : t('One vote a day (UTC) keeps it going; one missed day a week is forgiven.')}</p>
   </section>`;
 }
 
@@ -544,7 +544,7 @@ function syncReactionButtons(id) {
     }
   });
   if (['collections', 'profile'].includes(currentView())) renderView();
-  if (sheetRenderer) $('#sheet-body').innerHTML = sheetRenderer();
+  refreshSheet();
 }
 
 // ——— Home ———
@@ -1130,8 +1130,8 @@ function renderBattle(root) {
   if (arena.tab !== 'battles') {
     if (COMMUNITY && !arena.list) loadArena(true);
     root.innerHTML = `<div class="shell battle arena-view">
-      <header class="battle-head"><h1 class="display-md">${Icon('trophy', { size: 26 })} Artist Arena</h1>
-        <p class="lede">${arena.tab === 'history' ? 'Past competitions and their winners.' : 'Daily, weekly and themed competitions. One entry per artist, one vote per member.'}</p></header>
+      <header class="battle-head"><h1 class="display-md">${Icon('trophy', { size: 26 })} ${t('Artist Arena')}</h1>
+        <p class="lede">${arena.tab === 'history' ? t('Past competitions and their winners.') : t('Daily, weekly and themed competitions. One entry per artist, one vote per member.')}</p></header>
       ${arenaTabs(arena.tab)}
       ${arena.tab === 'history' ? historyHTML(arena.list, { cover: coverThumb }) : competitionsHTML(arena.list, { cover: coverThumb, signedIn: Boolean(me), demo: !COMMUNITY })}
     </div>`;
@@ -1141,23 +1141,23 @@ function renderBattle(root) {
   const history = (state.battles.history || []).slice(0, 6).filter((h) => world.artworkById[h.w] && world.artworkById[h.l]);
   root.innerHTML = `<div class="shell battle">
     <header class="battle-head">
-      <h1 class="display-md">${Icon('trophy', { size: 26 })} Art Battle</h1>
-      <p class="lede">Vote for your favourite masterpiece.</p>
+      <h1 class="display-md">${Icon('trophy', { size: 26 })} ${t('Art Battle')}</h1>
+      <p class="lede">${t('Vote for your favourite masterpiece.')}</p>
       ${arenaTabs('battles')}
       <dl class="inline-stats">
-        <div><dt>Your votes</dt><dd>${state.battles.voted}</dd></div>
-        <div><dt>Crowd streak</dt><dd>${state.battles.streak}</dd></div>
-        <div><dt>Vote weight</dt><dd>K ${kFactor(state.user.role)}</dd></div>
+        <div><dt>${t('Your votes')}</dt><dd>${state.battles.voted}</dd></div>
+        <div><dt>${t('Crowd streak')}</dt><dd>${state.battles.streak}</dd></div>
+        <div><dt>${t('Vote weight')}</dt><dd>K ${kFactor(state.user.role)}</dd></div>
       </dl>
     </header>
     ${battleArenaHTML()}
-    <p class="fine center">Winners gain rating; losers drop only ${LOSS_FACTOR * 100}% as much. Keys: ← and →.</p>
+    <p class="fine center">${t('Winners gain rating; losers drop only {pct}% as much. Keys: ← and →.', { pct: LOSS_FACTOR * 100 })}</p>
     ${history.length ? `<section class="section section-tight battle-history">
       ${SectionHeader({ eyebrow: 'Your votes', title: 'Recent battles' })}
       <ol class="rank-list">${history.map((h) => {
         const w = world.artworkById[h.w], l = world.artworkById[h.l];
         return `<li><button class="rank-row" data-act="artwork" data-id="${w.id}"><span class="rank-thumb">${ArtImage(w)}</span>
-          <span class="rank-text"><b>${esc(w.title)}</b><small>beat ${esc(l.title)} · ${new Date(h.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></span>
+          <span class="rank-text"><b>${esc(w.title)}</b><small>${esc(t('beat {title}', { title: l.title }))} · ${new Date(h.t).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></span>
           <span class="rank-score"><span class="move move-up">+${h.gain}</span></span></button></li>`;
       }).join('')}</ol>
     </section>` : ''}
@@ -1918,19 +1918,19 @@ function chartSnapshot() {
 
 function rankRow(r, kind, previous, { elo = false } = {}) {
   const move = previous === undefined ? '' : Movement(previous ? movement(r.item.id, r.rank, previous[kind]) : null);
-  const crown = r.rank === 1 ? `<span class="crown" aria-label="Number one">${Icon('crown', { size: 14 })}</span>` : '';
+  const crown = r.rank === 1 ? `<span class="crown" aria-label="${t('Number one')}">${Icon('crown', { size: 14 })}</span>` : '';
   if (kind === 'artist') {
     const a = r.item;
     return `<li class="${r.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="artist" data-id="${a.id}">
       <span class="rank-num">${crown}${r.rank}</span>${previous !== undefined ? move : ''}
-      ${Avatar(a, 'md')}<span class="rank-text"><b>${esc(a.name)} <span class="flag">${flag(a.country)}</span>${a.isMe ? ' <em>you</em>' : ''}</b><small>${esc(categoryById[a.category]?.label || '')} ${signalChips(a.id, { compact: true })}</small></span>
+      ${Avatar(a, 'md')}<span class="rank-text"><b>${esc(a.name)} <span class="flag">${flag(a.country)}</span>${a.isMe ? ` <em>${t('you')}</em>` : ''}</b><small>${esc(t(categoryById[a.category]?.label || ''))} ${signalChips(a.id, { compact: true })}</small></span>
       <span class="rank-score">${fmt(r.score)}</span></button></li>`;
   }
   const w = r.item, a = artistOf(w);
-  const cred = elo ? '' : `<small>${Math.round(credOf(w) * 100)}% credible</small>`;
+  const cred = elo ? '' : `<small>${t('{pct}% credible', { pct: Math.round(credOf(w) * 100) })}</small>`;
   return `<li class="${r.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="artwork" data-id="${w.id}">
     <span class="rank-num">${crown}${r.rank}</span>${previous !== undefined ? move : ''}
-    <span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b class="serif-title">${esc(w.title)}</b><small>${esc(a.name)} · ${esc(categoryById[w.category].label)}</small></span>
+    <span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b class="serif-title">${esc(w.title)}</b><small>${esc(a.name)} · ${esc(t(categoryById[w.category].label))}</small></span>
     <span class="rank-score">${elo ? Math.round(r.score) : fmt(r.score)}${cred}</span></button></li>`;
 }
 
@@ -1948,15 +1948,15 @@ async function loadMembers(key) {
     const data = await cloud.leaderboards(scope === 'world' ? null : scope, { season: season || null, medium: medium || null });
     memberCache.set(key, { at: Date.now(), data, loading: false });
   } catch (e) {
-    memberCache.set(key, { ...prev, at: Date.now(), loading: false, error: e?.message || 'Leaderboards are unavailable right now.' });
+    memberCache.set(key, { ...prev, at: Date.now(), loading: false, error: e?.message || t('Leaderboards are unavailable right now.') });
   }
   if (currentView() === 'charts' && charts.tab === 'members' && !sheetRenderer) renderView();
 }
 
 const MEMBER_BOARDS = {
-  collectors: { title: 'Top Collectors', detail: (n) => `${fmt(n)} influence added as a collector`, qualify: 'Collector status is granted after verification.' },
-  critics: { title: 'Top Critics', detail: (n) => `${n} review${n === 1 ? '' : 's'}`, qualify: 'Critic status is granted after verification.' },
-  discoverers: { title: 'Top Discoverers', detail: (n) => `${n} discoveries`, qualify: 'Like works before others do: three discoveries put you on the board.' },
+  collectors: { title: () => t('Top Collectors'), short: () => t('Collectors'), detail: (n) => t('{n} influence added as a collector', { n: fmt(n) }), qualify: () => t('Collector status is granted after verification.') },
+  critics: { title: () => t('Top Critics'), short: () => t('Critics'), detail: (n) => tn(n, '{n} review', '{n} reviews'), qualify: () => t('Critic status is granted after verification.') },
+  discoverers: { title: () => t('Top Discoverers'), short: () => t('Discoverers'), detail: (n) => tn(n, '{n} discovery', '{n} discoveries'), qualify: () => t('Like works before others do: three discoveries put you on the board.') },
 };
 
 function memberRow(row) {
@@ -1964,7 +1964,7 @@ function memberRow(row) {
   const person = { name: row.name, palette: hashString(row.name) % PALETTES.length };
   return `<li class="${row.rank <= 3 ? 'is-podium' : ''}${row.me ? ' is-me' : ''}"><div class="rank-row">
     <span class="rank-num">${crown}${row.rank}</span>${Avatar(person, 'md')}
-    <span class="rank-text"><b>${esc(row.name)} <span class="flag">${flag(row.country)}</span>${row.me ? ' <em>you</em>' : ''}</b><small>${esc(MEMBER_BOARDS[row.board].detail(row.detail))}</small></span>
+    <span class="rank-text"><b>${esc(row.name)} <span class="flag">${flag(row.country)}</span>${row.me ? ` <em>${t('you')}</em>` : ''}</b><small>${esc(MEMBER_BOARDS[row.board].detail(row.detail))}</small></span>
     <span class="rank-score">${row.board === 'discoverers' ? `${row.score}<small>/ 100</small>` : fmt(row.score)}</span></div></li>`;
 }
 
@@ -1972,7 +1972,7 @@ function membersBoardsHTML() {
   if (!COMMUNITY) {
     return `<section class="board">${EmptyState({ icon: 'user', title: 'Member leaderboards go live with accounts',
       body: 'Top Collectors, Top Critics and Top Discoverers rank real members. This site is in demo mode, so there is nobody to rank yet. Your own Taste Score is on your profile.',
-      action: '<a class="btn btn-secondary" href="#profile"><span>See your Taste Score</span></a>' })}</section>`;
+      action: `<a class="btn btn-secondary" href="#profile"><span>${t('See your Taste Score')}</span></a>` })}</section>`;
   }
   const scope = charts.memberCountry || 'world';
   const season = charts.memberSeason || '';
@@ -1981,35 +1981,36 @@ function membersBoardsHTML() {
   const entry = memberCache.get(key);
   if (!entry || (!entry.loading && Date.now() - entry.at > 60_000)) setTimeout(() => loadMembers(key), 0);
   const country = state.user.country;
-  const seasons = [['', 'All time'], [monthStart(0), seasonName(monthStart(0)).split(' ')[0]], [monthStart(-1), seasonName(monthStart(-1)).split(' ')[0]]];
-  const pills = `<div class="chip-row pill-row" role="tablist" aria-label="Region">
-    <button class="chip${scope === 'world' ? ' is-on' : ''}" role="tab" aria-selected="${scope === 'world'}" data-act="members-scope" data-v="">Worldwide</button>
+  const month = (s) => seasonName(s, locale(), { month: 'long' });
+  const seasons = [['', t('All time')], [monthStart(0), month(monthStart(0))], [monthStart(-1), month(monthStart(-1))]];
+  const pills = `<div class="chip-row pill-row" role="tablist" aria-label="${t('Region')}">
+    <button class="chip${scope === 'world' ? ' is-on' : ''}" role="tab" aria-selected="${scope === 'world'}" data-act="members-scope" data-v="">${t('Worldwide')}</button>
     <button class="chip${scope === country ? ' is-on' : ''}" role="tab" aria-selected="${scope === country}" data-act="members-scope" data-v="${country}">${flag(country)} ${esc(countryName(country))}</button></div>
     <div class="league-row">
-      <div class="chip-row pill-row" role="tablist" aria-label="Season">${seasons.map(([v, label]) => `<button class="chip${season === v ? ' is-on' : ''}" role="tab" aria-selected="${season === v}" data-act="members-season" data-v="${v}">${esc(label)}</button>`).join('')}</div>
-      <label class="league-medium"><span class="sr-only">Medium</span><select id="members-medium" aria-label="Medium league">
-        <option value="">All media</option>${CATEGORIES.map((c) => `<option value="${c.id}"${medium === c.id ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
+      <div class="chip-row pill-row" role="tablist" aria-label="${t('Season')}">${seasons.map(([v, label]) => `<button class="chip${season === v ? ' is-on' : ''}" role="tab" aria-selected="${season === v}" data-act="members-season" data-v="${v}">${esc(label)}</button>`).join('')}</div>
+      <label class="league-medium"><span class="sr-only">${t('Medium')}</span><select id="members-medium" aria-label="${t('Medium league')}">
+        <option value="">${t('All media')}</option>${CATEGORIES.map((c) => `<option value="${c.id}"${medium === c.id ? ' selected' : ''}>${esc(t(c.label))}</option>`).join('')}</select></label>
     </div>`;
   if (!entry?.data) {
     return `${pills}${entry?.error ? EmptyState({ title: 'Leaderboards are unavailable', body: entry.error, action: PremiumButton('Try again', { act: 'members-retry', variant: 'secondary' }) }) : LoadingSkeleton({ cards: 5, variant: 'list' })}`;
   }
   const d = entry.data;
   const standing = me ? `<section class="standing">
-      <p class="eyebrow">Your standing${scope === 'world' ? ' worldwide' : ` in ${esc(countryName(scope))}`}${medium ? ` · ${esc(categoryById[medium]?.label || medium)}` : ''}${season ? ` · ${esc(seasonName(season))}` : ''}</p>
+      <p class="eyebrow">${scope === 'world' ? t('Your standing worldwide') : esc(t('Your standing in {country}', { country: countryName(scope) }))}${medium ? ` · ${esc(t(categoryById[medium]?.label || medium))}` : ''}${season ? ` · ${esc(seasonName(season, locale()))}` : ''}</p>
       <div class="standing-grid">${['discoverers', 'collectors', 'critics'].map((k) => [k, MEMBER_BOARDS[k]]).map(([k, b]) => {
         const s = d.me?.[k];
-        return `<div class="standing-item${s ? ' is-ranked' : ''}"><small>${b.title.replace('Top ', '')}</small>
-          ${s ? `<b>No. ${s.rank}</b><span>${k === 'discoverers' ? `${s.score} / 100` : fmt(s.score)}</span>` : `<span class="muted">${esc(b.qualify)}</span>`}</div>`;
+        return `<div class="standing-item${s ? ' is-ranked' : ''}"><small>${b.short()}</small>
+          ${s ? `<b>${t('No. {n}', { n: s.rank })}</b><span>${k === 'discoverers' ? `${s.score} / 100` : fmt(s.score)}</span>` : `<span class="muted">${esc(b.qualify())}</span>`}</div>`;
       }).join('')}</div>
-      ${state.user.publicLeaderboards === false ? '<p class="fine">You have chosen not to appear publicly; only you can see your position.</p>' : ''}
-    </section>` : `<p class="board-note"><button class="link" data-act="sign-in">Sign in</button> to see where you stand.</p>`;
+      ${state.user.publicLeaderboards === false ? `<p class="fine">${t('You have chosen not to appear publicly; only you can see your position.')}</p>` : ''}
+    </section>` : `<p class="board-note">${t('{b}Sign in{/b} to see where you stand.').replace('{b}', '<button class="link" data-act="sign-in">').replace('{/b}', '</button>')}</p>`;
   const board = (k) => {
     const rows = (d[k] || []).map((r) => ({ ...r, board: k }));
-    return `<section class="board"><header class="board-head"><h2>${MEMBER_BOARDS[k].title}</h2></header>
-      ${rows.length ? `<ol class="rank-list">${rows.map(memberRow).join('')}</ol>` : `<p class="board-note">Nobody here yet. ${esc(MEMBER_BOARDS[k].qualify)}</p>`}</section>`;
+    return `<section class="board"><header class="board-head"><h2>${MEMBER_BOARDS[k].title()}</h2></header>
+      ${rows.length ? `<ol class="rank-list">${rows.map(memberRow).join('')}</ol>` : `<p class="board-note">${t('Nobody here yet.')} ${esc(MEMBER_BOARDS[k].qualify())}</p>`}</section>`;
   };
   return `${pills}${standing}${board('discoverers')}${board('collectors')}${board('critics')}
-    <p class="fine explainer"><b>Seasons</b> run for a calendar month (UTC) and count only what members did that month; on the 1st, each board’s top 10 is frozen and becomes a permanent achievement. <b>Leagues</b> narrow the boards to a country or a medium. <b>Discovery Score</b> rewards liking work before others do: the more weight (Fan 1 … Collector 9) that arrives after you, and the earlier you were, the higher it climbs. <b>Collectors</b> and <b>critics</b> are ranked by the influence they have added in that role; critics’ reviews count too. Members appear by display name only and can opt out in their profile.${shownMembers(d.members || 0) ? ` ${fmt(d.members)} members on the boards.` : ''}</p>`;
+    <p class="fine explainer">${t('<b>Seasons</b> run for a calendar month (UTC) and count only what members did that month; on the 1st, each board’s top 10 is frozen and becomes a permanent achievement. <b>Leagues</b> narrow the boards to a country or a medium. <b>Discovery Score</b> rewards liking work before others do: the more weight (Fan 1 … Collector 9) that arrives after you, and the earlier you were, the higher it climbs. <b>Collectors</b> and <b>critics</b> are ranked by the influence they have added in that role; critics’ reviews count too. Members appear by display name only and can opt out in their profile.')}${shownMembers(d.members || 0) ? ` ${t('{n} members on the boards.', { n: fmt(d.members) })}` : ''}</p>`;
 }
 
 /** Cultural Influence by Country. Community mode lists only countries with real activity. */
@@ -2023,17 +2024,17 @@ function countryRow(row) {
   const crown = row.rank === 1 ? `<span class="crown">${Icon('crown', { size: 14 })}</span>` : '';
   return `<li class="${row.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="chart-country" data-v="${row.country}">
     <span class="rank-num">${crown}${row.rank}</span><span class="country-flag">${c?.flag || ''}</span>
-    <span class="rank-text"><b>${esc(c?.name || row.country)}</b><small>${row.artists} artists · led by ${esc(row.topArtist?.name || '—')}</small></span>
+    <span class="rank-text"><b>${esc(c?.name || row.country)}</b><small>${tn(row.artists, '{n} artist', '{n} artists')} · ${esc(t('led by {name}', { name: row.topArtist?.name || '—' }))}</small></span>
     <span class="rank-score">${fmt(row.score)}</span></button></li>`;
 }
 
-const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clock = (at) => new Date(at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 function chartStatusHTML(hour) {
-  if (!COMMUNITY) return `<p class="muted">Updated hourly · ${hour.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>`;
-  const since = chartBase?.at ? ` · <span class="chart-since">Movement since ${clock(chartBase.at)}</span>` : '';
+  if (!COMMUNITY) return `<p class="muted">${t('Updated hourly · {time}', { time: hour.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</p>`;
+  const since = chartBase?.at ? ` · <span class="chart-since">${t('Movement since {time}', { time: clock(chartBase.at) })}</span>` : '';
   const status = live
-    ? '<span class="live-badge is-live"><span class="live-dot" aria-hidden="true"></span>Live</span>'
-    : `<span class="live-badge">Updated ${clock(state.community?.fetchedAt || Date.now())}</span>`;
+    ? `<span class="live-badge is-live"><span class="live-dot" aria-hidden="true"></span>${t('Live')}</span>`
+    : `<span class="live-badge">${t('Updated {time}', { time: clock(state.community?.fetchedAt || Date.now()) })}</span>`;
   return `<p class="muted chart-status" id="chart-status">${status}${since}</p>`;
 }
 
@@ -2046,37 +2047,38 @@ function renderCharts(root) {
     list = list.filter((r) => r.rank != null);
     const rows = list.slice(0, open ? 100 : 5);
     return `<section class="board" data-board="${key}">
-      <header class="board-head"><h2>${title}</h2>${list.length > 5 ? `<button class="link-arrow" data-act="chart-expand" data-v="${key}">${open ? 'Show top 5' : 'See all'} ${Icon('arrow', { size: 14 })}</button>` : ''}</header>
+      <header class="board-head"><h2>${title}</h2>${list.length > 5 ? `<button class="link-arrow" data-act="chart-expand" data-v="${key}">${open ? t('Show top 5') : t('See all')} ${Icon('arrow', { size: 14 })}</button>` : ''}</header>
       ${rows.length ? `<ol class="rank-list">${rows.map((r) => rankRow(r, kind, opts.previous || undefined, opts)).join('')}</ol>` : EmptyState({ title: 'Nothing ranked here yet', body: COMMUNITY ? 'Rankings come only from real members’ likes, saves, follows and battle votes.' : '' })}
     </section>`;
   };
-  const tabs = Object.entries({ global: 'Global', countries: 'Countries', categories: 'Categories', members: 'Members' })
+  const tabs = Object.entries({ global: t('Global'), countries: t('Countries'), categories: t('Categories'), members: t('Members') })
     .map(([k, v]) => `<button role="tab" aria-selected="${charts.tab === k}" class="${charts.tab === k ? 'is-on' : ''}" data-act="chart-tab" data-v="${k}">${v}</button>`).join('');
   let body;
   if (charts.tab === 'global') {
     const standings = countryBoard();
-    body = `${COMMUNITY && state.community?.scores ? section('trending', 'Trending This Week', world.topTrending(), 'art', { trending: true }) : ''}
-      ${section('artworks', COMMUNITY ? 'Top Artworks · All Time' : 'Top Artworks Worldwide', world.topArtworks(), 'art', { previous })}
-      ${section('artists', 'Top Artists Worldwide', world.topArtists(), 'artist', { previous })}
-      ${COMMUNITY && state.community?.scores ? section('collected', 'Collectors’ Picks', world.topCollected(), 'art', { collector: true }) : ''}
-      ${section('battles', 'Art Battle Champions', world.topElo(), 'art', { elo: true })}
+    body = `${COMMUNITY && state.community?.scores ? section('trending', t('Trending This Week'), world.topTrending(), 'art', { trending: true }) : ''}
+      ${section('artworks', COMMUNITY ? t('Top Artworks · All Time') : t('Top Artworks Worldwide'), world.topArtworks(), 'art', { previous })}
+      ${section('artists', t('Top Artists Worldwide'), world.topArtists(), 'artist', { previous })}
+      ${COMMUNITY && state.community?.scores ? section('collected', t('Collectors’ Picks'), world.topCollected(), 'art', { collector: true }) : ''}
+      ${section('battles', t('Art Battle Champions'), world.topElo(), 'art', { elo: true })}
       <section class="board">
-        <header class="board-head"><h2>Cultural Influence by Country</h2><button class="link-arrow" data-act="chart-tab" data-v="countries">All countries ${Icon('arrow', { size: 14 })}</button></header>
+        <header class="board-head"><h2>${t('Cultural Influence by Country')}</h2><button class="link-arrow" data-act="chart-tab" data-v="countries">${t('All countries')} ${Icon('arrow', { size: 14 })}</button></header>
         <ol class="rank-list">${standings.slice(0, 5).map(countryRow).join('')}</ol>
       </section>`;
   } else if (charts.tab === 'countries') {
     if (charts.country) {
       const c = countryByCode[charts.country];
-      body = `<button class="link-arrow back-link" data-act="chart-country" data-v="">${Icon('back', { size: 14 })} All countries</button>
-        <h2 class="display-sm board-title">${c.flag} ${esc(c.name)}</h2>
-        ${section('c-artworks', `Top Artworks · ${esc(c.name)}`, world.topArtworks({ country: c.code }), 'art')}
-        ${section('c-artists', `Top Artists · ${esc(c.name)}`, world.topArtists({ country: c.code }), 'artist')}`;
+      const cname = countryName(c.code) || c.name;
+      body = `<button class="link-arrow back-link" data-act="chart-country" data-v="">${Icon('back', { size: 14 })} ${t('All countries')}</button>
+        <h2 class="display-sm board-title">${c.flag} ${esc(cname)}</h2>
+        ${section('c-artworks', esc(t('Top Artworks · {place}', { place: cname })), world.topArtworks({ country: c.code }), 'art')}
+        ${section('c-artists', esc(t('Top Artists · {place}', { place: cname })), world.topArtists({ country: c.code }), 'artist')}`;
     } else {
       const standings = countryBoard();
       const mine = standings.find((r) => r.country === state.user.country);
       body = `<section class="board">
-        <header class="board-head"><h2>Cultural Influence by Country</h2></header>
-        ${mine ? `<p class="board-note">${flag(mine.country)} ${esc(countryName(mine.country))}, your country, is <b>No. ${mine.rank}</b>. Every like you give its artists counts.</p>` : ''}
+        <header class="board-head"><h2>${t('Cultural Influence by Country')}</h2></header>
+        ${mine ? `<p class="board-note">${flag(mine.country)} ${t('{country}, your country, is <b>No. {n}</b>. Every like you give its artists counts.', { country: esc(countryName(mine.country)), n: mine.rank })}</p>` : ''}
         <ol class="rank-list">${standings.map(countryRow).join('')}</ol>
       </section>`;
     }
@@ -2085,18 +2087,18 @@ function renderCharts(root) {
   } else {
     const cat = charts.category || 'oil';
     body = `${CategoryFilter(CATEGORIES, cat, { act: 'chart-cat', pills: true, noAll: true })}
-      ${section('k-artworks', `Top ${esc(categoryById[cat].label)}`, world.topArtworks({ category: cat }), 'art')}
-      ${section('k-artists', `Top ${esc(categoryById[cat].label)} Artists`, world.topArtists({ category: cat }), 'artist')}`;
+      ${section('k-artworks', esc(t('Top {medium}', { medium: t(categoryById[cat].label) })), world.topArtworks({ category: cat }), 'art')}
+      ${section('k-artists', esc(t('Top {medium} artists', { medium: t(categoryById[cat].label) })), world.topArtists({ category: cat }), 'artist')}`;
   }
   root.innerHTML = `<div class="shell charts">
     <header class="rank-head">
-      <div><h1 class="display-lg">Rankings</h1>${chartStatusHTML(hour)}</div>
-      ${Icon('globe', { size: 26, label: 'Worldwide' })}
+      <div><h1 class="display-lg">${t('Rankings')}</h1>${chartStatusHTML(hour)}</div>
+      ${Icon('globe', { size: 26, label: t('Worldwide') })}
     </header>
     <div class="seg seg-gold" role="tablist">${tabs}</div>
     ${body}
-    ${COMMUNITY ? `<button class="link-arrow how-ranked" data-act="how-ranked">${Icon('info', { size: 14 })} How rankings work</button>` : ''}
-    <p class="fine explainer"><b>Score</b> is popularity: every like weighted by who gave it (Fan 1, Artist 3, Critic 5, Collector 9; Treasures count ×${SAVE_MULTIPLIER}). <b>Credible</b> is the share of that score from critics and collectors. Rankings are organic: nobody can pay to move them.</p>
+    ${COMMUNITY ? `<button class="link-arrow how-ranked" data-act="how-ranked">${Icon('info', { size: 14 })} ${t('How rankings work')}</button>` : ''}
+    <p class="fine explainer">${t('<b>Score</b> is popularity: every like weighted by who gave it (Fan 1, Artist 3, Critic 5, Collector 9; Treasures count ×{x}). <b>Credible</b> is the share of that score from critics and collectors. Rankings are organic: nobody can pay to move them.', { x: SAVE_MULTIPLIER })}</p>
   </div>`;
   $('#members-medium', root)?.addEventListener('change', (e) => { charts.memberMedium = e.target.value; renderView(); });
 }
@@ -2250,13 +2252,13 @@ function renderCollections(root) {
   const thisWeek = series.slice(7).reduce((a, b) => a + b, 0), lastWeek = series.slice(0, 7).reduce((a, b) => a + b, 0);
   const trend = lastWeek > 0 ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null;
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
   const collectorElite = userBadges({ role: state.user.role, collectedCount: saved.length + state.purchases.length, reviewCount: state.reviews.length }).includes('collectorElite');
   const followed = Object.keys(state.follows).map((id) => world.artistById[id]).filter(Boolean);
   const mineCards = [
-    { k: 'saved', title: 'Treasures', ids: saved, icon: 'treasure', empty: 'The works you treasure' },
-    { k: 'liked', title: 'Admired', ids: liked, icon: 'admire', empty: 'Start from Discover' },
-    { k: 'purchased', title: 'Acquired', ids: purchased, icon: 'collection', empty: 'Works you acquire appear here' },
+    { k: 'saved', title: t('Treasures'), ids: saved, icon: 'treasure', empty: t('The works you treasure') },
+    { k: 'liked', title: t('Admired'), ids: liked, icon: 'admire', empty: t('Start from Discover') },
+    { k: 'purchased', title: t('Acquired'), ids: purchased, icon: 'collection', empty: t('Works you acquire appear here') },
   ];
   const top = world.topArtworks().map((r) => r.item).filter((w) => !isMine(w));
   const editions = STYLES.map((s) => ({ s, works: top.filter((w) => w.style === s) })).filter((x) => x.works.length >= 4);
@@ -2265,14 +2267,14 @@ function renderCollections(root) {
     <header class="collector-head">
       <span class="avatar avatar-lg avatar-me">${esc(initials(state.user.name))}</span>
       <div><p class="muted">${greeting},</p><h1 class="display-sm">${esc(state.user.name)}</h1>
-        <p class="collector-tags"><span class="tag">${role().label} ×${role().weight}</span>${collectorElite ? `<span class="tag tag-gold">${Icon('crown', { size: 14 })} Collector Elite</span>` : ''}${taste.score != null ? `<span class="tag tag-gold">${esc(taste.tier)}</span>` : ''}</p></div>
+        <p class="collector-tags"><span class="tag">${t(role().label)} ×${role().weight}</span>${collectorElite ? `<span class="tag tag-gold">${Icon('crown', { size: 14 })} ${t('Collector Elite')}</span>` : ''}${taste.score != null ? `<span class="tag tag-gold">${esc(t(taste.tier))}</span>` : ''}</p></div>
     </header>
 
     <div class="dash-grid">
       <section class="influence-card">
-        <div><p class="eyebrow">Cultural Influence</p><p class="influence-total">${fmt(total)}</p><p class="muted">Weight you have added to the rankings</p></div>
+        <div><p class="eyebrow">${t('Cultural Influence')}</p><p class="influence-total">${fmt(total)}</p><p class="muted">${t('Weight you have added to the rankings')}</p></div>
         <div class="influence-trend">
-          ${trend !== null ? `<span class="move ${trend >= 0 ? 'move-up' : 'move-down'}">${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend)}%</span>` : thisWeek ? `<span class="move move-up">+${fmt(thisWeek)} this week</span>` : ''}
+          ${trend !== null ? `<span class="move ${trend >= 0 ? 'move-up' : 'move-down'}">${trend >= 0 ? '↑' : '↓'} ${Math.abs(trend)}%</span>` : thisWeek ? `<span class="move move-up">${t('+{n} this week', { n: fmt(thisWeek) })}</span>` : ''}
           ${sparkline(series.slice(7))}
         </div>
       </section>
@@ -2283,19 +2285,19 @@ function renderCollections(root) {
       ${SectionHeader({ eyebrow: 'Private · on this device', title: 'My Collections', action: PremiumButton('New collection', { act: 'new-collection', variant: 'secondary', icon: 'plus' }) })}
       <div class="collection-grid">
         ${mineCards.map(({ k, title, ids, icon, empty }) => ids.length
-          ? CollectionCard({ title, subtitle: `${ids.length} work${ids.length === 1 ? '' : 's'}`, works: ids.map((id) => world.artworkById[id]), act: 'open-collection', attrs: `data-v="${k}"` })
+          ? CollectionCard({ title, subtitle: tn(ids.length, '{n} work', '{n} works'), works: ids.map((id) => world.artworkById[id]), act: 'open-collection', attrs: `data-v="${k}"` })
           : `<div class="collection-card is-empty"><div class="mosaic mosaic-empty">${Icon(icon, { size: 26 })}</div><span class="collection-text"><b>${title}</b><small>${empty}</small></span></div>`).join('')}
         ${state.collections.map((c) => {
           const works = c.ids.map((id) => world.artworkById[id]).filter(Boolean);
           return works.length
-            ? CollectionCard({ title: c.name, subtitle: `${works.length} work${works.length === 1 ? '' : 's'}${c.private ? ' · private' : ''}`, works, act: 'open-user-collection', attrs: `data-v="${c.id}"` })
-            : `<button class="collection-card is-empty" data-act="open-user-collection" data-v="${c.id}"><div class="mosaic mosaic-empty">${Icon('folderPlus', { size: 26 })}</div><span class="collection-text"><b>${esc(c.name)}</b><small>Add works from any artwork’s details</small></span></button>`;
+            ? CollectionCard({ title: c.name, subtitle: `${tn(works.length, '{n} work', '{n} works')}${c.private ? ` · ${t('private')}` : ''}`, works, act: 'open-user-collection', attrs: `data-v="${c.id}"` })
+            : `<button class="collection-card is-empty" data-act="open-user-collection" data-v="${c.id}"><div class="mosaic mosaic-empty">${Icon('folderPlus', { size: 26 })}</div><span class="collection-text"><b>${esc(c.name)}</b><small>${t('Add works from any artwork’s details')}</small></span></button>`;
         }).join('')}
       </div>
     </section>
 
-    ${earned.length ? `<section class="section section-tight">${SectionHeader({ eyebrow: 'Recognition', title: 'Achievements', action: `<a class="link-arrow" href="#profile">All achievements ${Icon('arrow', { size: 16 })}</a>` })}
-      <div class="achievement-row">${earned.map((id) => `<span class="achievement is-earned" title="${esc(achievementCatalog()[id]?.desc || '')}">${AbremiSymbol(16)} ${esc(achievementCatalog()[id]?.label || id)}</span>`).join('')}</div></section>` : ''}
+    ${earned.length ? `<section class="section section-tight">${SectionHeader({ eyebrow: 'Recognition', title: 'Achievements', action: `<a class="link-arrow" href="#profile">${t('All achievements')} ${Icon('arrow', { size: 16 })}</a>` })}
+      <div class="achievement-row">${earned.map((id) => `<span class="achievement is-earned" title="${esc(t(achievementCatalog()[id]?.desc || ''))}">${AbremiSymbol(16)} ${esc(t(achievementCatalog()[id]?.label || id))}</span>`).join('')}</div></section>` : ''}
 
     <section class="section section-tight">
       ${SectionHeader({ eyebrow: 'Following', title: 'Artists you follow' })}
@@ -2304,7 +2306,7 @@ function renderCollections(root) {
 
     <section class="section section-tight">
       ${SectionHeader({ eyebrow: 'Curated', title: 'Movements' })}
-      <div class="collection-grid">${editions.map(({ s, works }) => CollectionCard({ title: `The ${s} edit`, subtitle: `${works.length} works`, works, act: 'open-style', attrs: `data-v="${esc(s)}"` })).join('')}</div>
+      <div class="collection-grid">${editions.map(({ s, works }) => CollectionCard({ title: t('The {style} edit', { style: t(s) }), subtitle: tn(works.length, '{n} work', '{n} works'), works, act: 'open-style', attrs: `data-v="${esc(s)}"` })).join('')}</div>
     </section>
   </div>`;
 }
@@ -2312,7 +2314,7 @@ function renderCollections(root) {
 function sparkline(values) {
   const w = 120, h = 36, max = Math.max(1, ...values);
   const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * w},${h - 3 - (v / max) * (h - 6)}`).join(' ');
-  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="Influence added each day this week"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="${t('Influence added each day this week')}"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 function tasteCardHTML(taste, { compact = false } = {}) {
@@ -2320,18 +2322,18 @@ function tasteCardHTML(taste, { compact = false } = {}) {
     const have = MIN_DISCOVERIES - taste.needed;
     return `<section class="taste-card is-locked${compact ? ' is-compact' : ''}">
       <div class="taste-ring" style="--p:${(have / MIN_DISCOVERIES) * 100}%"><b>${have}/${MIN_DISCOVERIES}</b></div>
-      <div><p class="eyebrow">Taste Score</p><h3 class="display-sm">Discover ${taste.needed} more</h3>
-      <p class="muted">Admire or treasure ${taste.needed} more work${taste.needed === 1 ? '' : 's'} to reveal how early your eye is.</p></div>
+      <div><p class="eyebrow">${t('Taste Score')}</p><h3 class="display-sm">${t('Discover {n} more', { n: taste.needed })}</h3>
+      <p class="muted">${tn(taste.needed, 'Admire or treasure {n} more work to reveal how early your eye is.', 'Admire or treasure {n} more works to reveal how early your eye is.')}</p></div>
     </section>`;
   }
   const p = taste.parts;
   return `<section class="taste-card spotlight${compact ? ' is-compact' : ''}">
     <div class="taste-ring" style="--p:${taste.score}%"><b>${taste.score}</b></div>
-    <div><p class="eyebrow">Taste Score</p><h3 class="display-sm">${esc(taste.tier)}</h3>
-      ${compact ? `<p class="muted">From ${taste.count} discoveries</p>` : `<ul class="taste-parts">
-        <li><span>Hidden gems</span><b>${Math.round(p.gems * 100)}%</b><small>of your finds were outside the top quarter when you found them</small></li>
-        <li><span>Foresight</span><b>${Math.round(p.foresight * 100)}%</b><small>average climb of the works you found, since you found them</small></li>
-        <li><span>Range</span><b>${Math.round(p.range * 100)}%</b><small>movements explored (six or more is full range)</small></li>
+    <div><p class="eyebrow">${t('Taste Score')}</p><h3 class="display-sm">${esc(t(taste.tier))}</h3>
+      ${compact ? `<p class="muted">${tn(taste.count, 'From {n} discovery', 'From {n} discoveries')}</p>` : `<ul class="taste-parts">
+        <li><span>${t('Hidden gems')}</span><b>${Math.round(p.gems * 100)}%</b><small>${t('of your finds were outside the top quarter when you found them')}</small></li>
+        <li><span>${t('Foresight')}</span><b>${Math.round(p.foresight * 100)}%</b><small>${t('average climb of the works you found, since you found them')}</small></li>
+        <li><span>${t('Range')}</span><b>${Math.round(p.range * 100)}%</b><small>${t('movements explored (six or more is full range)')}</small></li>
       </ul>`}
     </div>
   </section>`;
@@ -2442,28 +2444,28 @@ function renderProfile(root) {
     <header class="profile-hero">
       <span class="avatar avatar-xl avatar-me">${esc(initials(state.user.name))}</span>
       <div class="profile-id">
-        <p class="eyebrow">${role().label} · vote weight ×${role().weight}</p>
-        <label class="field field-bare"><span class="sr-only">Display name</span><input id="name" value="${esc(state.user.name)}" maxlength="40"></label>
+        <p class="eyebrow">${t(role().label)} · ${t('vote weight ×{n}', { n: role().weight })}</p>
+        <label class="field field-bare"><span class="sr-only">${t('Display name')}</span><input id="name" value="${esc(state.user.name)}" maxlength="40"></label>
         ${Select('country', ALL_COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code) || code })).sort((a, b) => a.label.localeCompare(b.label)), state.user.country, t('Country'))}
       </div>
     </header>
 
     <dl class="stat-row stat-row-6">
-      <div><dt>Liked</dt><dd>${liked.length}</dd></div>
-      <div><dt>Saved</dt><dd>${collected.length}</dd></div>
-      <div><dt>Following</dt><dd>${followed.length}</dd></div>
-      <div><dt>Battles</dt><dd>${state.battles.voted}</dd></div>
-      <div><dt>Reviews</dt><dd>${state.reviews.length}</dd></div>
-      <div><dt>Acquired</dt><dd>${state.purchases.length}</dd></div>
+      <div><dt>${t('Liked')}</dt><dd>${liked.length}</dd></div>
+      <div><dt>${t('Saved')}</dt><dd>${collected.length}</dd></div>
+      <div><dt>${t('Following')}</dt><dd>${followed.length}</dd></div>
+      <div><dt>${t('Battles')}</dt><dd>${state.battles.voted}</dd></div>
+      <div><dt>${t('Reviews')}</dt><dd>${state.reviews.length}</dd></div>
+      <div><dt>${t('Acquired')}</dt><dd>${state.purchases.length}</dd></div>
     </dl>
 
     <div class="dash-grid profile-culture">
       ${tasteCardHTML(myTaste())}
       <div id="streak-slot" class="streak-slot">${streakCardHTML()}</div>
       <section class="panel influence-panel">
-        <p class="eyebrow">Cultural Influence</p>
+        <p class="eyebrow">${t('Cultural Influence')}</p>
         <p class="influence-total">${fmt(personalInfluence(state.interactions, state.interactionRoles, state.reviews))}</p>
-        <p class="muted">The weight your likes, Treasures and reviews add to the rankings. As a ${role().label.toLowerCase()}, each like adds ${role().weight}.</p>
+        <p class="muted">${t('The weight your likes, Treasures and reviews add to the rankings. As {role}, each like adds {n}.', { role: t(role().label), n: role().weight })}</p>
       </section>
     </div>
 
@@ -2473,32 +2475,32 @@ function renderProfile(root) {
         const earned = new Set(myAchievements());
         return Object.entries(achievementCatalog()).filter(([k, a]) => earned.has(k) || (!k.startsWith('season_') && (!COMMUNITY || a.audience === 'member' || state.user.role === 'artist'))).map(([k, a]) => `<div class="achievement-card${earned.has(k) ? ' is-earned' : ''}">
           <span class="achievement-mark">${earned.has(k) ? AbremiSymbol(18) : Icon('lock', { size: 16 })}</span>
-          <b>${esc(a.label)}</b><small>${esc(a.desc)}</small></div>`).join('');
+          <b>${esc(t(a.label))}</b><small>${esc(t(a.desc))}</small></div>`).join('');
       })()}</div>
     </section>
 
     <div class="profile-grid">
       <section class="panel">
-        <h3 class="sub-head">Role</h3>
+        <h3 class="sub-head">${t('Role')}</h3>
         <div class="role-grid">${ROLES.map((r) => `<button class="role-card${r.id === state.user.role ? ' is-on' : ''}" data-act="set-role" data-v="${r.id}" aria-pressed="${r.id === state.user.role}">
-          <span class="role-top"><b>${r.label}</b><span class="role-weight">×${r.weight}</span></span><small>${esc(r.blurb)}</small>
+          <span class="role-top"><b>${t(r.label)}</b><span class="role-weight">×${r.weight}</span></span><small>${esc(t(r.blurb))}</small>
           ${COMMUNITY && (r.id === 'critic' || r.id === 'collector') && r.id !== state.user.role ? roleStatusLabel(r.id) : ''}</button>`).join('')}</div>
-        <p class="fine">${COMMUNITY ? 'Fan and Artist are open to everyone. Critic and Collector carry more weight, so they are granted after verification.' : 'Demo: switch roles freely. In production, Critic and Collector status requires verification.'}</p>
+        <p class="fine">${COMMUNITY ? t('Fan and Artist are open to everyone. Critic and Collector carry more weight, so they are granted after verification.') : t('Demo: switch roles freely. In production, Critic and Collector status requires verification.')}</p>
       </section>
 
       <section class="panel">
-        <h3 class="sub-head">Badges</h3>
-        <div class="badge-row">${allBadges.length ? allBadges.map((b) => `<span class="badge" title="${esc(BADGES[b].desc)}">${BADGES[b].emoji} ${BADGES[b].label}</span>`).join('') : '<span class="muted">None yet. Keep discovering.</span>'}</div>
-        <details class="disclosure"><summary>How to earn badges ${Icon('chevron', { size: 16 })}</summary>${Object.values(BADGES).map((b) => `<p><b>${b.emoji} ${b.label}</b> ${esc(b.desc)}</p>`).join('')}</details>
-        <h3 class="sub-head">Your taste</h3>
-        ${tasteTop.length ? `<div class="meters">${tasteTop.map((k) => `<div class="meter-row"><span>${esc(k)}</span><div class="meter"><i style="width:${(state.taste.styles[k] / tasteTotal) * 100}%"></i></div><span class="num">${Math.round((state.taste.styles[k] / tasteTotal) * 100)}%</span></div>`).join('')}</div>
-          <p class="fine">About ${Math.round(EXPLOIT_RATIO * 100)}% of your feed now comes from these movements. The rest keeps exploring.</p>` : '<p class="muted">Swipe a few works and your feed starts learning.</p>'}
+        <h3 class="sub-head">${t('Badges')}</h3>
+        <div class="badge-row">${allBadges.length ? allBadges.map((b) => `<span class="badge" title="${esc(t(BADGES[b].desc))}">${BADGES[b].emoji} ${t(BADGES[b].label)}</span>`).join('') : `<span class="muted">${t('None yet. Keep discovering.')}</span>`}</div>
+        <details class="disclosure"><summary>${t('How to earn badges')} ${Icon('chevron', { size: 16 })}</summary>${Object.values(BADGES).map((b) => `<p><b>${b.emoji} ${t(b.label)}</b> ${esc(t(b.desc))}</p>`).join('')}</details>
+        <h3 class="sub-head">${t('Your taste')}</h3>
+        ${tasteTop.length ? `<div class="meters">${tasteTop.map((k) => `<div class="meter-row"><span>${esc(t(k))}</span><div class="meter"><i style="width:${(state.taste.styles[k] / tasteTotal) * 100}%"></i></div><span class="num">${Math.round((state.taste.styles[k] / tasteTotal) * 100)}%</span></div>`).join('')}</div>
+          <p class="fine">${t('About {pct}% of your feed now comes from these movements. The rest keeps exploring.', { pct: Math.round(EXPLOIT_RATIO * 100) })}</p>` : `<p class="muted">${t('Swipe a few works and your feed starts learning.')}</p>`}
       </section>
     </div>
 
     <section class="section section-tight">
-      ${SectionHeader({ eyebrow: 'Collection', title: 'Saved works', action: collected.length ? `<a class="link-arrow" href="#collections">All collections ${Icon('arrow', { size: 16 })}</a>` : '' })}
-      ${collected.length ? ArtworkGrid(collected.slice(0, 8).map((id) => card(world.artworkById[id]))) : EmptyState({ icon: 'bookmark', title: 'Your collection is empty', body: 'Swipe up or tap Save on any work.', action: '<a class="btn btn-secondary" href="#discover"><span>Start discovering</span></a>' })}
+      ${SectionHeader({ eyebrow: 'Collection', title: 'Saved works', action: collected.length ? `<a class="link-arrow" href="#collections">${t('All collections')} ${Icon('arrow', { size: 16 })}</a>` : '' })}
+      ${collected.length ? ArtworkGrid(collected.slice(0, 8).map((id) => card(world.artworkById[id]))) : EmptyState({ icon: 'bookmark', title: 'Your collection is empty', body: 'Swipe up or tap Save on any work.', action: `<a class="btn btn-secondary" href="#discover"><span>${t('Start discovering')}</span></a>` })}
     </section>
 
     <section class="section section-tight">
@@ -2518,7 +2520,7 @@ function renderProfile(root) {
     commit();
     memberCache.clear();
     remote(() => cloud.updateProfile({ public_leaderboards: e.target.checked }));
-    toast(e.target.checked ? 'You appear on member leaderboards' : 'You no longer appear on member leaderboards', { force: true });
+    toast(e.target.checked ? t('You appear on member leaderboards') : t('You no longer appear on member leaderboards'), { force: true });
   });
   $('#name', root).addEventListener('change', (e) => {
     state.user.name = e.target.value.trim().slice(0, 40) || 'You';
@@ -2530,7 +2532,7 @@ function renderProfile(root) {
     state.user.country = e.target.value;
     commit();
     remote(() => cloud.updateProfile({ country: state.user.country }));
-    toast(`You’re now on the ${countryName(e.target.value)} leaderboard`);
+    toast(t('You’re now on the {country} leaderboard', { country: countryName(e.target.value) }));
     renderView();
   });
   const form = $('#upload', root);
@@ -2863,9 +2865,9 @@ function updateNotificationDot() {
 
 function renderNotifications() {
   const items = notifications();
-  $('#notifications').innerHTML = `<p class="popover-title">Notifications</p>${items.length
-    ? items.map((n) => `<button class="notif" role="menuitem" data-act="${n.act}" data-id="${n.id}"><span>${n.text}</span><small>${new Date(n.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></button>`).join('')
-    : `<div class="popover-empty">${Icon('bell', { size: 22 })}<p>Follow artists, review, or acquire a work. Updates appear here.</p></div>`}`;
+  $('#notifications').innerHTML = `<p class="popover-title">${t('Notifications')}</p>${items.length
+    ? items.map((n) => `<button class="notif" role="menuitem" data-act="${n.act}" data-id="${n.id}"><span>${n.text}</span><small>${new Date(n.at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></button>`).join('')
+    : `<div class="popover-empty">${Icon('bell', { size: 22 })}<p>${t('Follow artists, review, or acquire a work. Updates appear here.')}</p></div>`}`;
 }
 
 function togglePopover(id, btn) {
@@ -3006,8 +3008,19 @@ const installCard = () => installCardHTML(pwa?.status());
 const iosInstallSheet = () => iosInstallHTML(location.host);
 
 // ——— Accounts & community sync ———
+/** Redraws the open sheet. Text someone is typing (an email, a message) survives the redraw. */
 function refreshSheet() {
-  if (sheetRenderer) $('#sheet-body').innerHTML = sheetRenderer();
+  if (!sheetRenderer) return;
+  const body = $('#sheet-body');
+  const fields = 'input[id]:not([type=file]):not([type=checkbox]):not([type=radio]), textarea[id], select[id]';
+  const typed = [...body.querySelectorAll(fields)].map((el) => [el.id, /** @type {HTMLInputElement} */ (el).value]).filter(([, v]) => v);
+  const focused = body.contains(document.activeElement) ? document.activeElement?.id : '';
+  body.innerHTML = sheetRenderer();
+  for (const [id, value] of typed) {
+    const el = /** @type {HTMLInputElement | null} */ (body.querySelector(`#${CSS.escape(id)}`));
+    if (el && !el.value) el.value = value;
+  }
+  if (focused) /** @type {HTMLElement | null} */ (body.querySelector(`#${CSS.escape(focused)}`))?.focus({ preventScroll: true });
 }
 
 function openSignIn() {
