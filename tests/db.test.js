@@ -1192,7 +1192,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute')`).split(',');
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
-      'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since'];
+      'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
+      'social_feed', 'social_post', 'social_comments'];
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1647,6 +1648,148 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     as(E, 'select set_active_since(null)');
     assert.equal(JSON.parse(as('anon', 'select artists_active_since()')).some((x) => x.artist_id === `m_${E}`), false, 'can be cleared');
     as(E, 'select set_active_since(1994)');
+  });
+
+  // ——— 0022: social ———
+  let post;
+  await t.test('posts: members post text, a photo from their own folder, or one of their own works; rate-limited', () => {
+    fails('anon', `select create_post('Hello', null, null)`, /permission denied|Sign in first/);
+    fails(B, `select create_post('   ', null, null)`, /Write something or add a photo/);
+    fails(B, `select create_post('${'x'.repeat(2001)}', null, null)`, /2,000 characters/);
+    const photo = `${E}/post-11111111-2222-3333-4444-555555555555.webp`;
+    fails(E, `select create_post('', '${photo}', null)`, /Upload the photo/);
+    fails(B, `insert into storage.objects (bucket_id, name) values ('artworks', '${B}/post-11111111-2222-3333-4444-555555555555.webp')`, /row-level security/);
+    put(E, photo);
+    fails(B, `select create_post('', '${photo}', null)`, /Upload the photo/);
+    fails(E, `select create_post('', '${E}/a.webp', null)`, /Upload the photo/);
+    assert.ok(as(E, `select create_post('', '${photo}', null)`), 'photo only');
+    assert.ok(as(B, `select create_post('Text posts are open to every member.', null, null)`));
+    fails(B, `select create_post('My favourite', null, '${eArt}')`, /your own published works/);
+    post = as(E, `select create_post('In the studio today: a new series on harbour light.', null, '${eArt}')`);
+    const feed = JSON.parse(as('anon', 'select social_feed()'));
+    const p = feed.find((x) => x.id === post);
+    assert.equal(p.author.name, psql(`select name from profiles where id = '${E}'`));
+    assert.equal(p.author.artist_id, `m_${E}`);
+    assert.equal(p.artwork_id, eArt);
+    assert.ok(!/author_id|user_id/.test(JSON.stringify(feed)));
+    const fanPost = feed.find((x) => x.author.name === psql(`select name from profiles where id = '${B}'`));
+    assert.ok(fanPost && !JSON.stringify(fanPost).includes(B), 'a member without an artist page is shown by name only, never their id');
+    assert.ok(!/email/.test(JSON.stringify(feed)));
+    for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from posts`);
+    noRowsFor(A, `with u as (insert into posts (author_id, body) values ('${A}', 'forged') returning 1) select count(*) from u`);
+    noRowsFor(A, `with u as (update posts set body = 'edited' returning 1) select count(*) from u`);
+    psql(`insert into posts (author_id, body, created_at) select '${C}', 'filler ' || i, now() from generate_series(1, 10) i`);
+    fails(C, `select create_post('Eleventh today', null, null)`, /10 times a day/);
+    psql(`delete from posts where author_id = '${C}'`);
+  });
+
+  await t.test('feed: following shows artists you follow; an artist page shows theirs; paging; blocked members disappear', () => {
+    as(A, `insert into follows (artist_id) values ('m_${E}') on conflict do nothing`);
+    const following = JSON.parse(as(A, `select social_feed('following')`));
+    assert.ok(following.some((x) => x.id === post));
+    assert.ok(following.every((x) => x.author.artist_id === `m_${E}`), 'only followed artists (A has no posts)');
+    assert.deepEqual(JSON.parse(as(C, `select social_feed('following')`)).filter((x) => x.id === post), [], 'C follows nobody');
+    assert.ok(JSON.parse(as('anon', `select social_feed('all', 'm_${E}')`)).every((x) => x.author.artist_id === `m_${E}`));
+    const all = JSON.parse(as('anon', `select social_feed('all', null, null, 1)`));
+    assert.equal(all.length, 1);
+    const older = JSON.parse(as('anon', `select social_feed('all', null, '${all[0].created_at}', 50)`));
+    assert.ok(older.every((x) => Date.parse(x.created_at) < Date.parse(all[0].created_at)));
+    psql(`insert into member_blocks (user_id, blocked_id) values ('${E}', '${A}')`);
+    assert.equal(JSON.parse(as(A, 'select social_feed()')).some((x) => x.id === post), false, 'blocked both ways');
+    assert.equal(as(A, `select social_post('${post}') is null`), 't');
+    fails(A, `select set_post_like('${post}', true)`, /not found/);
+    fails(A, `select add_comment('${post}', null, 'Hello from a blocked member')`, /can’t comment here/);
+    psql(`delete from member_blocks where user_id = '${E}' and blocked_id = '${A}'`);
+  });
+
+  await t.test('likes and comments: never touch the rankings; owners are notified; who can delete', () => {
+    const before = psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(community_snapshot()::text)`);
+    assert.equal(as(A, `select set_post_like('${post}', true)`), '1');
+    assert.equal(as(A, `select set_post_like('${post}', true)`), '1', 'once per member');
+    assert.equal(as(B, `select set_post_like('${post}', true)`), '2');
+    assert.equal(as(B, `select set_post_like('${post}', false)`), '1');
+    assert.equal(JSON.parse(as(A, `select social_post('${post}')`)).liked, true);
+    fails(B, `select add_comment('${post}', '${eArt}', 'Both at once')`, /one post or one work/);
+    fails(B, `select add_comment('${post}', null, '  ')`, /1 to 1,000/);
+    const c1 = as(B, `select add_comment('${post}', null, 'Beautiful light. Which harbour?')`);
+    const c2 = as(A, `select add_comment(null, '${eArt}', 'This one stays with me.')`);
+    as(E, `select add_comment('${post}', null, 'Thank you! Marseille.')`);
+    assert.equal(as(E, `select count(*) from notifications where kind = 'comment'`), '2', 'not for their own comment');
+    assert.match(as(E, `select string_agg(link, ' ') from notifications where kind = 'comment'`), new RegExp(`post/${post}.*art/${eArt}|art/${eArt}.*post/${post}`));
+    assert.equal(JSON.parse(as('anon', `select social_post('${post}')`)).comments, 2);
+    const list = JSON.parse(as(B, `select social_comments('${post}')`));
+    assert.deepEqual(list.map((c) => [c.mine, c.can_delete]), [[true, true], [false, false]]);
+    assert.deepEqual(JSON.parse(as(E, `select social_comments('${post}')`)).map((c) => c.can_delete), [true, true], 'the post’s author moderates their post');
+    assert.equal(JSON.parse(as('anon', `select social_comments(null, '${eArt}')`))[0].body, 'This one stays with me.');
+    fails(B, `select delete_comment('${c2}')`, /not found/);
+    as(E, `select delete_comment('${c2}')`);
+    as(B, `select delete_comment('${c1}')`);
+    assert.equal(JSON.parse(as('anon', `select social_post('${post}')`)).comments, 1);
+    noRowsFor(B, `with u as (insert into comments (author_id, post_id, body) values ('${B}', '${post}', 'forged') returning 1) select count(*) from u`);
+    noRowsFor(B, `with u as (delete from post_likes returning 1) select count(*) from u`);
+    psql(`insert into comments (author_id, artwork_id, body) select '${C}', '${eArt}', 'filler' from generate_series(1, 30)`);
+    fails(C, `select add_comment(null, '${eArt}', 'One more')`, /Slow down/);
+    psql(`delete from comments where author_id = '${C}'`);
+    assert.equal(psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(community_snapshot()::text)`), before, 'no score moved');
+    assert.equal(psql(`select coalesce(string_agg(p.proname, ','), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prosrc ~* '\\m(post_likes|comments|posts)\\M' and p.proname !~ '^(create_post|delete_post|set_post_like|post_json|social_feed|social_post|add_comment|delete_comment|social_comments|report_content|admin_content_reports|resolve_content_report)$'`), '', 'nothing else reads posts, likes or comments');
+  });
+
+  await t.test('reports: three members hide a post until a moderator decides; moderators restore or keep it hidden', () => {
+    fails(E, `select report_content('post', '${post}', 'My own post')`, /delete your own/);
+    fails(A, `select report_content('post', '${post}', 'x')`, /check|violates/);
+    fails(A, 'select admin_content_reports()', /Moderators only|permission denied/);
+    for (const who of [A, B]) as(who, `select report_content('post', '${post}', 'Looks like spam to me')`);
+    as(A, `select report_content('post', '${post}', 'Still spam, reporting again')`);
+    assert.ok(JSON.parse(as('anon', 'select social_feed()')).some((x) => x.id === post), 'two members are not enough');
+    as(C, `select report_content('post', '${post}', 'Spam')`);
+    assert.equal(JSON.parse(as('anon', 'select social_feed()')).some((x) => x.id === post), false, 'hidden after three');
+    assert.equal(JSON.parse(as(E, `select social_post('${post}')`)).hidden, true, 'the author still sees it, marked hidden');
+    fails(B, `select add_comment('${post}', null, 'Hello?')`, /not found/);
+    const queue = JSON.parse(as(P[1], 'select admin_content_reports()'));
+    const item = queue.find((r) => r.target_id === post);
+    assert.equal(item.reports, 3);
+    assert.equal(item.content.hidden, true);
+    fails(B, `select resolve_content_report('post', '${post}', false)`, /Moderators only/);
+    as(P[1], `select resolve_content_report('post', '${post}', false)`);
+    assert.ok(JSON.parse(as('anon', 'select social_feed()')).some((x) => x.id === post), 'restored');
+    assert.equal(JSON.parse(as(P[1], 'select admin_content_reports()')).some((r) => r.target_id === post), false);
+    const bad = as(B, `select add_comment('${post}', null, 'Buy followers cheap at a sketchy site')`);
+    as(A, `select report_content('comment', '${bad}', 'Spam link')`);
+    as(P[1], `select resolve_content_report('comment', '${bad}', true)`);
+    assert.equal(JSON.parse(as('anon', `select social_comments('${post}')`)).some((c) => c.id === bad), false);
+    assert.equal(JSON.parse(as(B, `select social_comments('${post}')`)).find((c) => c.id === bad).hidden, true);
+    assert.match(as(P[1], `select string_agg(action, ',') from admin_audit_log()`), /post\.restored.*|comment\.hidden/);
+    as(E, `select delete_post('${post}')`);
+    assert.equal(psql(`select count(*) from comments where post_id = '${post}'`), '0', 'comments go with the post');
+    fails(B, `select delete_post('${post}')`, /not found/);
+  });
+
+  await t.test('artist messages: only artists start them, into the same private inbox; one open conversation per pair', () => {
+    psql(`update profiles set created_at = now() - interval '10 days' where id in ('${B}', '${C}', '${E}')`);
+    fails(B, `select send_artist_message('m_${E}', 'Hello, fellow artist! Want to collaborate?')`, /between artists/);
+    as(C, `update profiles set role = 'artist' where id = '${C}'`);
+    put(C, `${C}/c1.webp`); put(C, `${C}/c1-thumb.webp`);
+    assert.ok(publish(C, { image: `${C}/c1.webp`, thumb: `${C}/c1-thumb.webp`, title: 'Studio Wall' }));
+    fails(C, `select send_artist_message('m_${C}', 'Talking to myself here')`, /your own page/);
+    fails(C, `select send_artist_message('${seed.artists[0].id}', 'Hello, fellow artist!')`, /Sample artists/);
+    const q = as(C, `select send_artist_message('m_${E}', 'Hello! Would you like to do a joint show?')`);
+    fails(C, `select send_artist_message('m_${E}', 'Following up on the joint show idea')`, /already have an open conversation/);
+    fails(E, `select send_artist_message('m_${C}', 'Replying with a new thread instead')`, /already have an open conversation/);
+    const inbox = JSON.parse(as(E, 'select my_inquiries()')).find((x) => x.id === q);
+    assert.equal(inbox.kind, 'collaboration');
+    assert.match(as(E, `select title from notifications where link = 'inquiry/${q}'`), /a fellow artist, sent you a message/);
+    as(E, `select reply_inquiry('${q}', 'Yes! Let us talk dates.')`);
+    noRowsFor(A, `select count(*) from inquiries where id = '${q}'`);
+  });
+
+  await t.test('0022 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0022_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '0');
+    assert.equal(psql(`select count(*) from inquiries where kind = 'collaboration'`), '0');
+    assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
   });
 
   await t.test('0021 can be undone, and setup.sql re-applies it', () => {
