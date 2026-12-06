@@ -26,7 +26,9 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Community (posts, comments).
   'renderCommunity', 'renderPost', 'artistPostsHTML', 'homePostsHTML', 'discoverSection',
   // Auctions (test mode).
-  'renderAuctions', 'renderAuction', 'auctionSlotHTML'];
+  'renderAuctions', 'renderAuction', 'auctionSlotHTML',
+  // Navigation: Shop and quick links.
+  'renderShop'];
 /** View files that are translated in full. */
 export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js'];
 
@@ -81,7 +83,8 @@ export function collectKeys() {
   const forMembers = social.slice(0, social.indexOf('export function contentReportsHTML'));
   add(tKeys(forMembers));
   add(autoKeys(forMembers));
-  add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts', 'Discover artists', 'Live', 'Ended']);
+  add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts', 'Discover artists', 'Live', 'Ended',
+    'Buy now', 'Shop original art', 'Live auctions', 'Collections', 'Orders', 'Inbox', 'Studio', 'Plans', 'Arena', 'Rankings', 'Discover', 'Community', 'Auctions']);
   // Text from data, translated where it is shown.
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);

@@ -1706,3 +1706,21 @@ a.post-count:hover { color: var(--text); }
 .bid-list li { display: flex; gap: 12px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .bid-list li.is-mine b { color: var(--gold-hi); }
 .auction-slot:empty { display: none; }
+
+/* ——— Navigation: grouped menu, Shop, quick links ——— */
+.popover-menu { max-height: calc(100dvh - 88px); overflow-y: auto; overscroll-behavior: contain; }
+.popover-menu .menu-group { margin: 10px 12px 2px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.popover-menu .menu-group:first-of-type { margin-top: 6px; }
+.quick-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 24px 0 8px; }
+.quick-link { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none; font-size: 14.5px; min-height: 48px; }
+.quick-link:hover { border-color: var(--gold-line); }
+.quick-link svg { color: var(--gold); flex-shrink: 0; }
+.quick-link.is-money { border-color: var(--gold-line); }
+.shop-switch { margin: 4px 0 16px; }
+.shop-ending { margin-bottom: 28px; }
+.seg a { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 16px; border-radius: var(--r-pill); font-size: 13.5px; color: var(--text-2); text-decoration: none; }
+.seg a:hover { color: var(--text); }
+.seg-gold a { flex: 1; }
+.seg-gold a.is-on { background: var(--abremi-gold); color: var(--on-gold); font-weight: 500; }
+.popover-menu a, .popover-menu button { padding-block: 8px; }
+@media (max-width: 760px) { .popover-menu { max-height: calc(100dvh - 88px - 72px - env(safe-area-inset-bottom, 0px)); } }

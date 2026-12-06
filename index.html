@@ -66,11 +66,11 @@
       <a class="brand" href="#home" aria-label="Abremi home" data-i18n-aria-label="Abremi home"><span class="abremi-logo"><svg class="abremi-symbol" width="26" height="26" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M15.3 3.2 3.6 28.8h6.2L17.9 9.6z"/><path d="M16.4 3.2h2.1l10 25.6h-2.2z"/><path d="M10.6 20.3h13.4l.6 1.7H10z"/></svg><span class="brand-word">Abremi</span></span></a>
       <nav class="nav-links" aria-label="Primary" data-i18n-aria-label="Primary">
         <a href="#discover" data-view="discover" data-i18n>Discover</a>
-        <a href="#explore" data-view="explore" data-i18n>Explore</a>
-        <a href="#battle" data-view="battle" data-i18n>Arena</a>
-        <a href="#charts" data-view="charts" data-i18n>Rankings</a>
+        <a href="#shop" data-view="shop" data-i18n>Shop</a>
+        <a href="#auctions" data-view="auctions" data-i18n>Auctions</a>
+        <a href="#community" data-view="community" data-i18n>Community</a>
         <a href="#artists" data-view="artists" data-i18n>Artists</a>
-        <a href="#collections" data-view="collections" data-i18n>Collections</a>
+        <a href="#charts" data-view="charts" data-i18n>Rankings</a>
       </nav>
       <div class="nav-tools">
         <button class="nav-search" data-act="open-search" aria-label="Search (press /)" data-i18n-aria-label="Search (press /)">
@@ -101,21 +101,32 @@
           </button>
           <div class="popover popover-menu" id="menu" role="menu" hidden>
             <a href="#home" role="menuitem" data-i18n>Home</a>
-            <a href="#community" role="menuitem" data-i18n>Community</a>
+            <p class="menu-group" data-i18n>Buy and sell</p>
+            <a href="#shop" role="menuitem" data-i18n>Shop</a>
             <a href="#auctions" role="menuitem" data-i18n>Auctions</a>
-            <a href="#explore" role="menuitem" data-i18n>Explore</a>
-            <a href="#artists" role="menuitem" data-i18n>Artists</a>
-            <a href="#collections" role="menuitem" data-i18n>Collections</a>
-            <a href="#scan" role="menuitem" data-i18n>Scan artwork</a>
-            <a href="#profile" role="menuitem" data-i18n>Profile</a>
-            <a href="#opportunities" role="menuitem" data-i18n>Opportunities</a>
-            <a href="#join" role="menuitem" data-i18n>For artists</a>
-            <a href="#index" role="menuitem" data-i18n>The Abremi Index</a>
-            <a href="#plans" role="menuitem" data-i18n>Plans</a>
-            <button role="menuitem" data-act="feedback-open" data-i18n>Send feedback</button>
-            <a href="#inbox" role="menuitem" id="menu-inbox" hidden data-i18n>Inbox</a>
             <a href="#orders" role="menuitem" data-i18n>Orders</a>
+            <a href="#plans" role="menuitem" data-i18n>Plans</a>
+            <p class="menu-group" data-i18n>Discover</p>
+            <a href="#discover" role="menuitem" data-i18n>Discover</a>
+            <a href="#explore" role="menuitem" data-i18n>Explore</a>
+            <a href="#scan" role="menuitem" data-i18n>Scan artwork</a>
+            <p class="menu-group" data-i18n>Community</p>
+            <a href="#community" role="menuitem" data-i18n>Community</a>
+            <a href="#community/artists" role="menuitem" data-i18n>Discover artists</a>
+            <a href="#artists" role="menuitem" data-i18n>Artists</a>
+            <p class="menu-group" data-i18n>Rankings and games</p>
+            <a href="#battle" role="menuitem" data-i18n>Arena</a>
+            <a href="#charts" role="menuitem" data-i18n>Rankings</a>
+            <a href="#index" role="menuitem" data-i18n>The Abremi Index</a>
+            <p class="menu-group" data-i18n>For artists</p>
+            <a href="#join" role="menuitem" data-i18n>For artists</a>
+            <a href="#opportunities" role="menuitem" data-i18n>Opportunities</a>
+            <p class="menu-group" data-i18n>My account</p>
+            <a href="#profile" role="menuitem" data-i18n>Profile</a>
+            <a href="#collections" role="menuitem" data-i18n>Collections</a>
+            <a href="#inbox" role="menuitem" id="menu-inbox" hidden data-i18n>Inbox</a>
             <a href="#admin" role="menuitem" id="menu-admin" hidden data-i18n>Review applications</a>
+            <button role="menuitem" data-act="feedback-open" data-i18n>Send feedback</button>
             <button role="menuitem" data-act="pwa-install" id="menu-install" hidden data-i18n>Install the app</button>
           </div>
         </div>
@@ -130,11 +141,11 @@
   </main>
 
   <nav class="tabbar" aria-label="Primary mobile" data-i18n-aria-label="Primary mobile">
-    <a href="#discover" data-view="discover"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span data-i18n>Discover</span></a>
-    <a href="#battle" data-view="battle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20.5h8M12 16.5v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5a3 3 0 0 0 3 3M17 6h3v1.5a3 3 0 0 1-3 3"/></svg><span data-i18n>Arena</span></a>
-    <a href="#charts" data-view="charts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6M3.5 20.5h17"/></svg><span data-i18n>Rankings</span></a>
-    <a href="#collections" data-view="collections"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg><span data-i18n>Collections</span></a>
-    <a href="#profile" data-view="profile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span data-i18n>Profile</span></a>
+    <a href="#discover" data-view="discover"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span data-i18n>Discover</span></a>
+    <a href="#shop" data-view="shop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12.5H6.2zM9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span data-i18n>Shop</span></a>
+    <a href="#auctions" data-view="auctions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5l6 6M11 7l6 6M12.25 5.75l-4.5 4.5M17.75 11.25l-4.5 4.5M10 12l-6.5 6.5M4 20.5h9"/></svg><span data-i18n>Auctions</span></a>
+    <a href="#community" data-view="community"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="8" r="2.6"/><path d="M15.5 13.6a4.6 4.6 0 0 1 5 4.4"/></svg><span data-i18n>Community</span></a>
+    <a href="#profile" data-view="profile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span data-i18n>Me</span></a>
   </nav>
 
   <button class="guide-launcher" id="guide-launcher" data-act="guide-open" aria-haspopup="dialog" aria-controls="guide" hidden></button>
