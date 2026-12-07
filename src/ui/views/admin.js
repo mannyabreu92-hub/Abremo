@@ -156,26 +156,26 @@ export function guideMetricsHTML(m) {
   </section>`;
 }
 
-/** Integrity flags: bursts of likes from brand-new accounts, for a moderator to confirm or dismiss. */
+/** Integrity flags: bursts of admirations from brand-new accounts, for a moderator to confirm or dismiss. */
 export function integrityHTML(flags) {
   return `<section class="section section-tight" id="integrity">${SectionHeader({ eyebrow: 'Ranking integrity', title: 'Flags to review' })}
     ${flags.length ? flags.map((f) => `<article class="flag-card">
       <p class="eyebrow">Burst from new accounts · ${esc(when(f.created_at))}</p>
       <h3><button class="link" data-act="artwork" data-id="${esc(f.target_id)}">${esc(f.title || f.target_id)}</button></h3>
-      <p class="muted">${Number(f.details?.total) || 0} likes or saves in an hour, ${Number(f.details?.new_accounts) || 0} of them from accounts under 3 days old.</p>
+      <p class="muted">${Number(f.details?.total) || 0} admirations or treasures in an hour, ${Number(f.details?.new_accounts) || 0} of them from accounts under 3 days old.</p>
       <label class="field"><span>Note (recorded in the audit log)</span><input id="flag-note-${esc(f.id)}" maxlength="500"></label>
       <div class="detail-actions">
-        ${PremiumButton('Exclude those likes', { act: 'flag-resolve', attrs: `data-id="${esc(f.id)}" data-v="exclude" data-danger` })}
+        ${PremiumButton('Exclude those admirations', { act: 'flag-resolve', attrs: `data-id="${esc(f.id)}" data-v="exclude" data-danger` })}
         ${PremiumButton('Looks genuine', { act: 'flag-resolve', variant: 'secondary', attrs: `data-id="${esc(f.id)}" data-v="dismiss"` })}
       </div></article>`).join('') : '<p class="muted">Nothing to review. Abremi checks for bursts from new accounts every 10 minutes.</p>'}
-    <p class="fine">Excluding never deletes anything: the likes stop counting toward rankings, and the decision is recorded.</p>
+    <p class="fine">Excluding never deletes anything: the admirations stop counting toward rankings, and the decision is recorded.</p>
   </section>`;
 }
 
 const AUDIT_LABELS = {
   'role_application.approved': 'approved a role application', 'role_application.declined': 'declined a role application',
   'role.revoked': 'removed a verified role', 'artwork.deleted': 'deleted an artwork',
-  'integrity_flag.confirmed': 'excluded a burst of likes', 'integrity_flag.dismissed': 'dismissed an integrity flag',
+  'integrity_flag.confirmed': 'excluded a burst of admirations', 'integrity_flag.dismissed': 'dismissed an integrity flag',
   'plan.granted': 'granted a plan', 'plan.revoked': 'removed a granted plan',
   'gallery.verified': 'verified a gallery', 'gallery.rejected': 'declined a gallery',
   'invite.created': 'created an invite code', 'invite.revoked': 'revoked an invite code',

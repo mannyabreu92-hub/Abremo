@@ -48,6 +48,9 @@ export function sharePageHTML(p) {
 <meta property="og:image" content="${esc(image)}">
 ${p.width && p.height && p.image ? `<meta property="og:image:width" content="${p.width}"><meta property="og:image:height" content="${p.height}">\n` : ''}<meta property="og:image:alt" content="${esc(p.imageAlt || p.title)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(p.title)}">
+<meta name="twitter:description" content="${esc(p.description)}">
+<meta name="twitter:image" content="${esc(image)}">
 <meta name="theme-color" content="#0b0c0d">
 <link rel="icon" href="/icons/icon-192.png">
 ${p.jsonld ? `<script type="application/ld+json">${ld(p.jsonld)}</script>\n` : ''}<script src="/src/share-open.js" defer data-to="${esc(app)}"></script>
@@ -55,14 +58,18 @@ ${p.jsonld ? `<script type="application/ld+json">${ld(p.jsonld)}</script>\n` : '
 body{margin:0;background:#0b0c0d;color:#f3efe7;font:16px/1.55 Inter,Helvetica,Arial,sans-serif}
 main{max-width:720px;margin:0 auto;padding:32px 20px 56px;display:grid;gap:14px}
 .mark{color:#d6ad68;letter-spacing:.18em;font-size:12px;text-transform:uppercase;text-decoration:none}
-img{width:100%;height:auto;border-radius:14px;background:#151617}
+figure{position:relative;margin:0;border-radius:14px;overflow:hidden;background:#151617 linear-gradient(110deg,transparent 30%,rgba(214,173,104,.16) 50%,transparent 70%) 0 0/220% 100%;animation:sheen 1.6s ease-in-out infinite}
+figure::before{content:"Abremi";position:absolute;inset:0;display:grid;place-items:center;color:#d6ad68;letter-spacing:.32em;font-size:12px;text-transform:uppercase;opacity:.75}
+figure img{position:relative;display:block;width:100%;height:auto;background:transparent}
+@keyframes sheen{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){figure{animation:none}}
 h1{font:400 clamp(28px,5vw,40px)/1.15 Georgia,'Times New Roman',serif;margin:6px 0 0}
 p{margin:0;color:#b9b3a8}
 a.open{justify-self:start;margin-top:8px;padding:12px 22px;border-radius:999px;background:#d6ad68;color:#0b0c0d;font-weight:600;text-decoration:none}
 </style>
 </head><body><main>
 <a class="mark" href="/">Abremi</a>
-${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.imageAlt || p.heading)}"${p.width && p.height ? ` width="${p.width}" height="${p.height}"` : ''}>` : ''}
+${p.image ? `<figure${p.width && p.height ? ` style="aspect-ratio:${Number(p.width)}/${Number(p.height)}"` : ''}><img src="${esc(p.image)}" alt="${esc(p.imageAlt || p.heading)}"${p.width && p.height ? ` width="${Number(p.width)}" height="${Number(p.height)}"` : ''} decoding="async"></figure>` : ''}
 <h1>${esc(p.heading)}</h1>
 ${p.sub ? `<p>${esc(p.sub)}</p>` : ''}
 ${p.body ? `<p>${esc(p.body)}</p>` : ''}
@@ -72,9 +79,9 @@ ${p.body ? `<p>${esc(p.body)}</p>` : ''}
 
 export function notFoundHTML() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Not found · Abremi</title><meta name="robots" content="noindex">
+<title>Page not found — Abremi</title><meta name="robots" content="noindex">
 <style>body{margin:0;background:#0b0c0d;color:#f3efe7;font:16px/1.55 Inter,Helvetica,Arial,sans-serif}main{max-width:560px;margin:0 auto;padding:48px 20px}a{color:#d6ad68}</style>
-</head><body><main><h1>This page isn’t here</h1><p>The work may have been removed or isn’t released yet. <a href="/">Go to Abremi</a></p></main></body></html>`;
+</head><body><main><h1>Page not found</h1><p>The work may have been removed or isn’t released yet. <a href="/">Go to Abremi</a></p></main></body></html>`;
 }
 
 /** deps as catalogReader → async (kind, id) => { status, html } */
@@ -86,7 +93,7 @@ export function createShare(deps) {
     if (classic) {
       // A classic style: general art history, and the works on Abremi in that style.
       const body = CLASSIC_BLURBS[classic];
-      return { status: 200, html: sharePageHTML({ kind, id: id.toLowerCase(), title: `${classic} · Art movements · Abremi`, description: clip(`${classic}. ${body} Original works in this style on Abremi.`, 200),
+      return { status: 200, html: sharePageHTML({ kind, id: id.toLowerCase(), title: `${classic} — Abremi`, description: clip(`${classic}. ${body} Original works in this style on Abremi.`, 200),
         heading: classic, sub: 'Classic movement', body,
         jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: classic, url: `${SITE}/movement/${id.toLowerCase()}`, description: body } }) };
     }
@@ -104,7 +111,7 @@ export function createShare(deps) {
         const n = (m.works || []).length;
         const description = clip(m.summary || `${m.name}: ${founded}. ${n} work${n === 1 ? '' : 's'} on Abremi.`, 200);
         return { status: 200, html: sharePageHTML({
-          kind, id: m.slug, title: `${m.name} · Art movement · Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${cover.artist}` : m.name,
+          kind, id: m.slug, title: `${m.name} — Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${cover.artist}` : m.name,
           width: cover?.width, height: cover?.height, heading: m.name, sub: founded, body: clip(m.summary, 600),
           jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: m.name, url: `${SITE}/movement/${m.slug}`, ...(m.summary ? { description: clip(m.summary, 600) } : {}),
             ...(image ? { image } : {}), ...(m.founder_name ? { creator: { '@type': 'Person', name: m.founder_name, ...(m.founder_artist_id ? { url: `${SITE}/artist/${m.founder_artist_id}` } : {}) } } : {}) },
@@ -118,7 +125,7 @@ export function createShare(deps) {
         const description = clip(w.description || `${w.title} by ${artist}${facts ? `, ${facts}` : ''}. See it on Abremi.`, 200);
         const image = db.storage(w.image_path || w.thumb_path);
         return { status: 200, html: sharePageHTML({
-          kind, id, title: `${w.title} by ${artist} · Abremi`, description, image, imageAlt: `${w.title} by ${artist}`,
+          kind, id, title: `${w.title} by ${artist} — Abremi`, description, image, imageAlt: `${w.title} by ${artist}`,
           width: w.width, height: w.height, heading: w.title, sub: [`by ${artist}`, facts].filter(Boolean).join(' · '), body: clip(w.description, 600),
           jsonld: { '@context': 'https://schema.org', '@type': 'VisualArtwork', name: w.title, url: `${SITE}/art/${id}`, ...(image ? { image } : {}),
             ...(w.medium ? { artMedium: w.medium } : {}), ...(w.year ? { dateCreated: String(w.year) } : {}), ...(w.description ? { description: clip(w.description, 600) } : {}),
@@ -133,7 +140,7 @@ export function createShare(deps) {
       const description = clip(a.bio || `${a.name}${place ? `, ${place}` : ''}. Original art on Abremi.`, 200);
       const image = db.storage(cover?.image_path || cover?.thumb_path || a.avatar_path);
       return { status: 200, html: sharePageHTML({
-        kind, id, title: `${a.name} · Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${a.name}` : a.name,
+        kind, id, title: `${a.name} — Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${a.name}` : a.name,
         width: cover?.width, height: cover?.height, heading: a.name, sub: place ? `Artist · ${place}` : 'Artist', body: clip(a.bio, 600),
         jsonld: { '@context': 'https://schema.org', '@type': 'Person', name: a.name, url: `${SITE}/artist/${id}`, ...(a.bio ? { description: clip(a.bio, 600) } : {}), ...(image ? { image } : {}) },
       }) };

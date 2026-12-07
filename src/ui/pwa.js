@@ -33,7 +33,7 @@ export function initPWA(hooks) {
   const network = () => {
     root.classList.toggle('is-offline', !navigator.onLine);
   };
-  window.addEventListener('offline', () => { network(); hooks.toast('You’re offline. Your saved art is still here.', { force: true, duration: 3500 }); });
+  window.addEventListener('offline', () => { network(); hooks.toast('You’re offline. Your treasures are still here.', { force: true, duration: 3500 }); });
   window.addEventListener('online', () => { network(); hooks.toast('Back online', { force: true }); });
   network();
 

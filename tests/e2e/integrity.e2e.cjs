@@ -102,11 +102,11 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await mod.waitForSelector('[data-board=artworks] .rank-row[data-id=w77]'); // the burst counts until a moderator reviews it
   await mod.goto(BASE + '#admin');
   await mod.waitForSelector('.flag-card');
-  assert.match(await mod.locator('.flag-card').textContent(), /10 likes or saves in an hour, 10 of them from accounts under 3 days old/);
+  assert.match(await mod.locator('.flag-card').textContent(), /10 admirations or treasures in an hour, 10 of them from accounts under 3 days old/);
   await mod.fill('.flag-card input', 'Coordinated new accounts');
   await mod.click('.flag-card [data-act=flag-resolve][data-v=exclude]');
-  await toastSays(mod, /10 likes excluded/);
-  await mod.waitForFunction(() => /excluded a burst of likes/.test(document.querySelector('.audit-list')?.textContent || ''));
+  await toastSays(mod, /10 admirations excluded/);
+  await mod.waitForFunction(() => /excluded a burst of admirations/.test(document.querySelector('.audit-list')?.textContent || ''));
   assert.match(await mod.locator('.audit-list').textContent(), /Coordinated new accounts/);
   await mod.goto(BASE + '#charts');
   await mod.waitForFunction(() => document.querySelector('[data-board=artworks] .rank-row') && !document.querySelector('[data-board=artworks] .rank-row[data-id=w77]'));

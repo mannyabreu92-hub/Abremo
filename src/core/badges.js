@@ -6,7 +6,7 @@ export const BADGES = Object.freeze({
   topGlobal: { emoji: '🌎', label: 'Top 100 Global', desc: 'Ranked in the top 100 artists worldwide.' },
   collectorElite: { emoji: '💎', label: 'Collector Elite', desc: 'A collector who has collected 10+ works.' },
   masterCritic: { emoji: '📝', label: 'Master Critic', desc: 'A critic who has published 10+ reviews.' },
-  trendSetter: { emoji: '🎨', label: 'Trend Setter', desc: 'Liked 3+ artworks that are now in the global top 20.' },
+  trendSetter: { emoji: '🎨', label: 'Trend Setter', desc: 'Admired 3+ artworks that are now in the global top 20.' },
 });
 
 export const BADGE_RULES = Object.freeze({

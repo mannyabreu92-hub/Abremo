@@ -1193,7 +1193,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
-      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags'];
+      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact'];
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1934,7 +1934,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     as(B, `insert into reactions (artwork_id, kind) values ('${eArt}', 'super') on conflict (user_id, artwork_id) do update set kind = 'super'`);
     as(C, `insert into reactions (artwork_id, kind) values ('${eArt}', 'like') on conflict (user_id, artwork_id) do update set kind = 'like'`);
     const five = as(E, `select create_auction('${eArt}', 10000, null, ${inDays(1)})`);
-    assert.match(psql(`select title from notifications where user_id = '${B}' and kind = 'auction_started' and link = 'auction/${five}'`), /a work you saved, is up for auction \(test mode\)/);
+    assert.match(psql(`select title from notifications where user_id = '${B}' and kind = 'auction_started' and link = 'auction/${five}'`), /a work you treasured, is up for auction \(test mode\)/);
     assert.equal(psql(`select count(*) from notifications where user_id in ('${C}', '${E}') and kind = 'auction_started' and link = 'auction/${five}'`), '0', 'only those who saved it');
     as(A, `select place_bid('${five}', 10000)`);
     as(C, `select place_bid('${five}', 12000)`);
@@ -2028,6 +2028,24 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`drop schema net cascade; drop schema vault cascade`);
   });
 
+  // ——— 0027: contact address and achievement wording ———
+  await t.test('contact: anyone reads the public address (empty until set); nothing else in the settings is exposed', () => {
+    assert.equal(JSON.parse(as('anon', `select public_contact()`)).email, null, 'no invented address');
+    fails('anon', `select contact_email from app_settings`, /permission denied/);
+    fails(A, `update app_settings set contact_email = 'x@example.com'`, /permission denied/);
+    assert.throws(() => psql(`update app_settings set contact_email = 'not an email'`), (e) => /check constraint/.test(String(e.stderr || e.message)));
+    psql(`update app_settings set contact_email = 'hello@example.com'`);
+    assert.deepEqual(JSON.parse(as('anon', `select public_contact()`)), { email: 'hello@example.com' });
+    assert.equal(Object.keys(JSON.parse(as(A, `select public_contact()`))).join(), 'email', 'only the address');
+    psql(`update app_settings set contact_email = null`);
+  });
+
+  await t.test('achievements use Abremi’s words: admired and treasured', () => {
+    const rows = psql(`select string_agg(criteria, ' | ') from achievement_definitions`);
+    assert.doesNotMatch(rows, /\b(liked?|likes|saved?|saves)\b/i);
+    assert.match(rows, /Admired or treasured your first work\./);
+  });
+
   // ——— 0026: movement pages ———
   await t.test('movements: only moderators create and publish them, with sensible addresses, and it’s audited', () => {
     const save = (who, slug, pub = true, name = 'Psycho-Expressionism') => as(who, `select admin_save_movement('${slug}', '${name}', 'Written by the team.', 'm_${E}', 2001, ${pub})`);
@@ -2096,6 +2114,24 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
+  });
+
+  await t.test('0027 can be undone, and setup.sql re-applies it', () => {
+    const src = (fn) => psql(`select prosrc from pg_proc where proname = '${fn}'`);
+    psql(file('supabase/migrations/down/0027_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'app_settings' and column_name = 'contact_email'`), '0');
+    assert.match(src('digest_email'), /Works you saved/);
+    assert.match(src('alert_auction_started'), /a work you saved/);
+    // 0027 on its own rewords a weekly email installed with the old text.
+    psql(file('supabase/migrations/0027_contact_and_wording.sql'));
+    assert.match(src('digest_email'), /Works you treasured/);
+    assert.match(src('digest_email'), /WORKS YOU TREASURED/);
+    assert.match(src('digest_email'), /A work you treasured\./);
+    assert.doesNotMatch(src('digest_email'), /you saved/i, 'no visible “saved” wording left');
+    assert.match(src('alert_auction_started'), /a work you treasured/);
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'app_settings' and column_name = 'contact_email'`), '1');
+    assert.equal(psql(`select criteria from achievement_definitions where code = 'collector_elite'`), 'As a verified Collector, treasured 10 or more works.');
   });
 
   await t.test('0026 can be undone, and setup.sql re-applies it', () => {

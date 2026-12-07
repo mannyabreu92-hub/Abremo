@@ -59,7 +59,7 @@ export function nextArtwork(pool, taste, rng, { seen = new Set(), popularity = (
     const matches = candidates.filter((a) => favorites.includes(a.style));
     if (matches.length) {
       const artwork = weightedPick(rng, matches, (a) => 1 + Math.max(0, affinity(taste, a)) + Math.sqrt(popularity(a)) / 10);
-      return { artwork, reason: `Because you like ${artwork.style}` };
+      return { artwork, reason: `Because you admire ${artwork.style}` };
     }
   }
 

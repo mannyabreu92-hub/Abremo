@@ -25,6 +25,7 @@ import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
+import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
 import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
@@ -138,10 +139,12 @@ const reactionOf = (id) => state.interactions[id];
 /** Community mode's catalog is sample content; say so wherever a sample work or artist is shown in full. */
 const SampleNote = (kind) => `<p class="sample-note">${Icon('info', { size: 14 })} ${kind === 'artist'
   ? t('Sample artist: part of Abremi’s starter catalog, not a real person. Their followers and rankings come only from real members.')
-  : t('Sample artwork from Abremi’s starter catalog. Not for sale; its likes, saves and rankings come only from real members.')}</p>`;
+  : t('Sample artwork from Abremi’s starter catalog. Not for sale; its admirations, treasures and rankings come only from real members.')}</p>`;
 const cardCtx = (w, extra = {}) => ({ artist: artistOf(w), reaction: reactionOf(w.id), ...extra });
 const card = (w, extra) => ArtworkCard(w, cardCtx(w, extra));
 const isMine = (w) => w.artistId === myArtistId();
+/** Real members always come before starter-catalog (sample) artists; the order within each group is kept. */
+const membersFirst = (list, get = (x) => x) => list.map((x, i) => [x, i]).sort((a, b) => Number(Boolean(get(b[0]).member)) - Number(Boolean(get(a[0]).member)) || a[1] - b[1]).map(([x]) => x);
 const catalog = () => world.artworks.filter((a) => !isMine(a));
 /** Member counts stay hidden until the community is large enough to impress (a count of 3 doesn't). */
 const SHOW_MEMBERS_FROM = 50_000;
@@ -215,16 +218,49 @@ const VIEWS = {
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
+  privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
 };
-/** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
+/** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
+const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
+function pathView() {
+  const p = location.pathname.replace(/\/+$/, '') || '/';
+  return p === '/' || p === '/index.html' ? null : PATH_VIEWS[p] || 'notfound';
+}
+/** #view or #view/param (e.g. #artist/a12). Unknown hash routes fall back to home; unknown paths are "Page not found". */
+/** Friendly hashes people type or share that point at a view with another internal name. */
+const HASH_ALIASES = { rankings: 'charts' };
 function route() {
-  const [name, ...rest] = location.hash.slice(1).split('?')[0].split('/'); // '?…' carries messages, e.g. #orders?paid=1
+  const pv = pathView();
+  if (pv) return { name: pv, param: '' };
+  const [raw, ...rest] = location.hash.slice(1).split('?')[0].split('/'); // '?…' carries messages, e.g. #orders?paid=1
+  const name = HASH_ALIASES[raw] || raw;
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
   auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop' };
+
+/** Each view's browser-tab title (also what a shared link shows before the page loads). */
+const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
+  charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
+  index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
+  scan: 'Scan', admin: 'Admin', movements: 'Art movements', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox' };
+function pageTitle(name, param) {
+  if (name === 'art') {
+    const w = world.artworkById[param];
+    const a = w && artistOf(w);
+    if (w) return `${a ? t('{title} by {artist}', { title: w.title, artist: a.name }) : w.title} — Abremi`;
+  }
+  if (name === 'artist' && world.artistById[param]) return `${world.artistById[param].name} — Abremi`;
+  if (name === 'movement') {
+    const m = moves.pages.get(param.toLowerCase())?.m;
+    const classic = STYLES.find((x) => styleSlug(x) === param.toLowerCase());
+    if (classic || m) return `${classic ? t(classic) : m.name} — Abremi`;
+  }
+  return VIEW_TITLES[name] ? `${t(VIEW_TITLES[name])} — Abremi` : `Abremi — ${t('Discover Art. Shape Culture.')}`;
+}
 
 function renderView() {
   const name = currentView();
@@ -254,6 +290,9 @@ function renderView() {
     menuInbox.textContent = unread ? `Inbox (${unread})` : 'Inbox';
   }
   VIEWS[name]($('#view'));
+  document.title = pageTitle(name, route().param);
+  const footer = $('#site-footer');
+  if (footer) footer.innerHTML = footerHTML(); // on every view
   observeImpressions();
   renderGuide();
 }
@@ -301,6 +340,9 @@ function observeImpressions() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushEvents(); });
 
 function navigate() {
+  // On a page with its own address (/privacy, a mistyped path), going to an app page moves to the home address.
+  const hashName = location.hash.slice(1).split('?')[0].split('/')[0];
+  if (pathView() && VIEWS[HASH_ALIASES[hashName] || hashName]) history.replaceState(history.state, '', `/${location.hash}`);
   closeSheet();
   closePopovers();
   closeSearch();
@@ -374,7 +416,7 @@ function setReaction(art, next) {
     state.discoveries[id] = { at: Date.now(), rankAt: before.rank, influenceAt: before.influence, style: art.style };
   }
   const added = own ? 0 : contributionOf(next, state.interactionRoles?.[id]) - pointsBefore;
-  if (own && next && next !== 'pass' && !prev) toast('Saved for you. Your own admirations don’t count toward rankings.');
+  if (own && next && next !== 'pass' && !prev) toast('Kept for you. Your own admirations don’t count toward rankings.');
   if (added && counts()) {
     state.activity.push({ t: Date.now(), id, pts: added });
     if (state.activity.length > 600) state.activity.splice(0, state.activity.length - 600);
@@ -531,8 +573,8 @@ function react(art, kind) {
   else next = prev === 'super' ? 'like' : 'super';
   if (purchased && prev === 'super') return toast('Purchased works stay in your collection.');
   setReaction(art, next);
-  if (next === 'super' && !counts()) toast(`Saved “${art.title}” to your collection`);
-  else if (next === 'like' && !counts() && nudgeSignIn.done) toast('Liked');
+  if (next === 'super' && !counts()) toast(`Treasured “${art.title}”`);
+  else if (next === 'like' && !counts() && nudgeSignIn.done) toast(t('Admired'));
   syncReactionButtons(art.id);
   if (next && currentView() === 'discover') setTimeout(maybeAskInterests, 450);
 }
@@ -657,8 +699,8 @@ function renderHome(root) {
     : top.map((r) => r.item);
   const feed = feedSource.filter((w) => !homeFeed.category || w.category === homeFeed.category).slice(0, 8);
   const ins = artistInsights();
-  const rising = world.artists.filter((a) => !a.isMe && ins.signals[a.id]?.includes('rising'))
-    .sort((a, b) => ins.mom[b.id] - ins.mom[a.id]).slice(0, 4);
+  const rising = membersFirst(world.artists.filter((a) => !a.isMe && ins.signals[a.id]?.includes('rising'))
+    .sort((a, b) => ins.mom[b.id] - ins.mom[a.id])).slice(0, 4);
   if (!battlePair) newBattle();
   const countries = countryBoard().slice(0, 5);
   const members = COMMUNITY ? shownMembers(state.community?.members || 0) : 0;
@@ -726,7 +768,6 @@ function renderHome(root) {
           <ol class="rank-list">${countries.map(countryRow).join('')}</ol>
         </div>
       </section>
-      ${footerHTML()}
     </div>
   </div>`;
 }
@@ -758,6 +799,8 @@ function applyStaticText() {
 function footerHTML() {
   return `<footer class="footer">${AbremiSymbol(18)}<span class="brand-word">Abremi</span><span>${t('Discover art. Shape culture.')}</span>
     <nav class="footer-links" aria-label="${t('More')}"><a href="#join">${t('For artists')}</a><a href="#index">${t('The Index')}</a><a href="#opportunities">${t('Opportunities')}</a><a href="#plans">${t('Plans')}</a>${COMMUNITY ? `<button class="link" data-act="feedback-open">${t('Send feedback')}</button>` : ''}<button class="link" data-act="about">${t('About')}</button></nav>
+    <nav class="footer-links footer-legal" aria-label="${t('Legal')}"><a href="/privacy">${t('Privacy')}</a><a href="/terms">${t('Terms')}</a><a href="/contact">${t('Contact')}</a></nav>
+    <span class="footer-copy">© 2026 Abremi</span>
     ${langPickerHTML('footer-lang')}</footer>`;
 }
 
@@ -800,7 +843,7 @@ function renderDiscover(root) {
     <header class="page-head discover-head">
       <p class="eyebrow">${t('Discover')}</p>
       <h1 class="display-md">${t('Art in every style')}</h1>
-      <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and save it right here.')}</p>
+      <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and treasure it right here.')}</p>
       <a class="link-arrow" href="#movements">${t('Art movements')} ${Icon('arrow', { size: 14 })}</a>
     </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
@@ -865,11 +908,11 @@ function artworkSheet(id) {
         <div><b>${catRank ?? '—'}</b><small>${esc(t(categoryById[w.category].label))}</small></div>
         <div><b>${!COMMUNITY || state.community?.elo?.[w.id] != null ? Math.round(world.eloOf(w)) : '—'}</b><small>${t('Battle Elo')}</small></div>
       </div>
-      ${globalRank == null ? `<p class="fine">${t('Not ranked yet: a work is ranked once members like or save it.')}</p>` : ''}
+      ${globalRank == null ? `<p class="fine">${t('Not ranked yet: a work is ranked once members admire or treasure it.')}</p>` : ''}
       <div class="influence">
         <div class="influence-head"><h3>${t('Influence score')}</h3><span>${fmt(world.influence[id])}</span></div>
         ${rows.map((x) => `<div class="meter-row"><span>${esc(t(x.label))}</span><div class="meter"><i style="width:${(x.points / max) * 100}%"></i></div><span class="num">${fmt(x.points)}</span></div>
-          <p class="meter-sub">${x.role === 'review' ? t('{n} reviews · average {avg}★', { n: x.likes, avg }) : t('{likes} admirations · {saves} treasures · weight ×{w}', { likes: fmt(x.likes), saves: fmt(x.saves), w: ROLE_WEIGHTS[x.role] })}</p>`).join('')}
+          <p class="meter-sub">${x.role === 'review' ? t('{n} reviews · average {avg}★', { n: x.likes, avg }) : [t(x.likes === 1 ? '{n} admiration' : '{n} admirations', { n: fmt(x.likes) }), t(x.saves === 1 ? '{n} treasure' : '{n} treasures', { n: fmt(x.saves) }), t('weight ×{w}', { w: ROLE_WEIGHTS[x.role] })].join(' · ')}</p>`).join('')}
       </div>
       ${COMMUNITY && w.member ? commentsSection(`art:${id}`) : ''}
     </div>
@@ -1367,7 +1410,7 @@ function renderMovement(root) {
   const slug = route().param.toLowerCase();
   if (moves.slug !== slug) { moves.slug = slug; moves.limit = 24; }
   const classic = STYLES.find((s) => styleSlug(s) === slug);
-  const artistsOf = (works) => [...new Set(works.map((w) => w.artistId))].map((id) => world.artistById[id]).filter(Boolean).slice(0, 12)
+  const artistsOf = (works) => membersFirst([...new Set(works.map((w) => w.artistId))].map((id) => world.artistById[id]).filter(Boolean)).slice(0, 12)
     .map((a) => ArtistCard(a, { cover: works.find((w) => w.artistId === a.id), following: !!state.follows[a.id] }));
   if (classic) {
     // Member work first, then the starter catalogue; never ordered by score.
@@ -1387,6 +1430,24 @@ function renderMovement(root) {
   root.innerHTML = movementPage({ m, founderHTML, worksHTML: works.slice(0, moves.limit).map((w) => card(w)), more: works.length > moves.limit,
     artistsHTML: artistsOf(works) });
 }
+
+// ——— Privacy, Terms, Contact (real addresses) and "Page not found" ———
+function renderPrivacy(root) { root.innerHTML = privacyPage(); }
+function renderTerms(root) { root.innerHTML = termsPage(); }
+const contact = { email: null, loaded: false, loading: false };
+async function loadContact() {
+  if (contact.loading || !cloud) return; // the page renders again once the backend is connected
+  contact.loading = true;
+  contact.email = cloud.contactEmail ? await cloud.contactEmail().catch(() => null) : null;
+  contact.loaded = true;
+  contact.loading = false;
+  if (currentView() === 'contact') renderView();
+}
+function renderContact(root) {
+  if (COMMUNITY && !contact.loaded) setTimeout(loadContact, 0);
+  root.innerHTML = contactPage({ email: contact.email, loading: COMMUNITY && !contact.loaded, community: COMMUNITY });
+}
+function renderNotFound(root) { root.innerHTML = notFoundPage(); }
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
 const shop = { category: '', sort: 'new', limit: 24 };
@@ -1417,7 +1478,7 @@ function renderShop(root) {
       <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
     ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
     <p class="muted">${tn(all.length, '{n} work for sale', '{n} works for sale')}</p>
-    ${shown.length ? ArtworkGrid(shown.map((w) => card(w)))
+    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w) })))
       : EmptyState({ icon: 'collection', title: 'Nothing for sale yet', body: 'When artists list original work with a price, it appears here.', action: `<a class="btn btn-secondary" href="#join"><span>${t('Sell your art on Abremi')}</span></a>` })}
     ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'shop-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
@@ -1506,7 +1567,7 @@ async function loadFounding(force = false) {
   if (!cloud?.foundingArtists || (!force && Date.now() - founding.at < 60_000)) return;
   founding.at = Date.now();
   try { founding.ids = (await cloud.foundingArtists()).map((f) => f.artist_id); } catch { return; }
-  if (['home', 'artist', 'join', 'discover'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
+  if (['home', 'artist', 'artists', 'join', 'discover'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
 }
 const isFounding = (id) => founding.ids.includes(id);
 
@@ -1562,14 +1623,17 @@ function renderCertificate(root) {
   const w = world.artworkById[entry.data.artwork_id];
   root.innerHTML = v.certificateHTML(entry.data, { image: w ? ArtImage(w, { eager: true }) : '', medium: w?.medium || '', origin: location.origin });
 }
-function foundingHTML() {
+function foundingHTML({ fallback = false } = {}) {
   if (!COMMUNITY) return '';
   loadFounding();
-  const artists = founding.ids.map((id) => world.artistById[id]).filter(Boolean);
+  let artists = founding.ids.map((id) => world.artistById[id]).filter(Boolean);
+  const chosen = artists.length > 0;
+  // Until the team picks founding artists, the Artists page shows the real members who joined first.
+  if (!chosen && fallback) artists = world.artists.filter((a) => a.member && !a.isMe).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)).slice(0, 8);
   if (!artists.length) return '';
   return `<section class="section founding">
-    ${SectionHeader({ eyebrow: 'Chosen by Abremi', title: 'Founding artists', action: `<a class="link-arrow" href="#join">Become one ${Icon('arrow', { size: 16 })}</a>` })}
-    <p class="muted founding-note">The first artists to show their work on Abremi. Chosen by our team, not ranked: their place in the rankings comes from admirations, like everyone’s.</p>
+    ${SectionHeader({ eyebrow: chosen ? 'Chosen by Abremi' : 'Members', title: 'Founding artists', action: `<a class="link-arrow" href="#join">${t('Become one')} ${Icon('arrow', { size: 16 })}</a>` })}
+    <p class="muted founding-note">${chosen ? t('The first artists to show their work on Abremi. Chosen by our team, not ranked: their place in the rankings comes from admirations and treasures, like everyone’s.') : t('The first real artists to show their work on Abremi. Not ranked: their place in the rankings comes from admirations and treasures, like everyone’s.')}</p>
     <div class="artist-grid">${artists.map((a) => ArtistCard(a, { cover: coverOf(a.id), following: !!state.follows[a.id], rank: world.globalArtistRanks[a.id], signals: signalChips(a.id) })).join('')}</div>
   </section>`;
 }
@@ -2146,7 +2210,7 @@ async function guideAsk() {
 // ——— Artist Studio analytics (#studio) ———
 const studio = { days: 30, data: undefined, reports: null, at: 0, loading: false };
 function renderStudio(root) {
-  if (!COMMUNITY) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'grid', title: 'Studio analytics run with accounts', body: 'They count real views, visits, likes and follows from members, so they need the shared database.' })}</div>`; return; }
+  if (!COMMUNITY) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'grid', title: 'Studio analytics run with accounts', body: 'They count real views, visits, admirations, treasures and follows from members, so they need the shared database.' })}</div>`; return; }
   if (!me) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'lock', title: 'Sign in to see your Studio', action: PremiumButton('Sign in', { act: 'sign-in' }) })}</div>`; return; }
   if (cloud && !studio.loading && (studio.data === undefined || Date.now() - studio.at > 60_000)) {
     studio.loading = true;
@@ -2340,7 +2404,7 @@ async function loadMembers(key) {
 const MEMBER_BOARDS = {
   collectors: { title: () => t('Top Collectors'), short: () => t('Collectors'), detail: (n) => t('{n} influence added as a collector', { n: fmt(n) }), qualify: () => t('Collector status is granted after verification.') },
   critics: { title: () => t('Top Critics'), short: () => t('Critics'), detail: (n) => tn(n, '{n} review', '{n} reviews'), qualify: () => t('Critic status is granted after verification.') },
-  discoverers: { title: () => t('Top Discoverers'), short: () => t('Discoverers'), detail: (n) => tn(n, '{n} discovery', '{n} discoveries'), qualify: () => t('Like works before others do: three discoveries put you on the board.') },
+  discoverers: { title: () => t('Top Discoverers'), short: () => t('Discoverers'), detail: (n) => tn(n, '{n} discovery', '{n} discoveries'), qualify: () => t('Admire works before others do: three discoveries put you on the board.') },
 };
 
 function memberRow(row) {
@@ -2394,7 +2458,7 @@ function membersBoardsHTML() {
       ${rows.length ? `<ol class="rank-list">${rows.map(memberRow).join('')}</ol>` : `<p class="board-note">${t('Nobody here yet.')} ${esc(MEMBER_BOARDS[k].qualify())}</p>`}</section>`;
   };
   return `${pills}${standing}${board('discoverers')}${board('collectors')}${board('critics')}
-    <p class="fine explainer">${t('<b>Seasons</b> run for a calendar month (UTC) and count only what members did that month; on the 1st, each board’s top 10 is frozen and becomes a permanent achievement. <b>Leagues</b> narrow the boards to a country or a medium. <b>Discovery Score</b> rewards liking work before others do: the more weight (Fan 1 … Collector 9) that arrives after you, and the earlier you were, the higher it climbs. <b>Collectors</b> and <b>critics</b> are ranked by the influence they have added in that role; critics’ reviews count too. Members appear by display name only and can opt out in their profile.')}${shownMembers(d.members || 0) ? ` ${t('{n} members on the boards.', { n: fmt(d.members) })}` : ''}</p>`;
+    <p class="fine explainer">${t('<b>Seasons</b> run for a calendar month (UTC) and count only what members did that month; on the 1st, each board’s top 10 is frozen and becomes a permanent achievement. <b>Leagues</b> narrow the boards to a country or a medium. <b>Discovery Score</b> rewards admiring work before others do: the more weight (Fan 1 … Collector 9) that arrives after you, and the earlier you were, the higher it climbs. <b>Collectors</b> and <b>critics</b> are ranked by the influence they have added in that role; critics’ reviews count too. Members appear by display name only and can opt out in their profile.')}${shownMembers(d.members || 0) ? ` ${t('{n} members on the boards.', { n: fmt(d.members) })}` : ''}</p>`;
 }
 
 /** Cultural Influence by Country. Community mode lists only countries with real activity. */
@@ -2432,7 +2496,7 @@ function renderCharts(root) {
     const rows = list.slice(0, open ? 100 : 5);
     return `<section class="board" data-board="${key}">
       <header class="board-head"><h2>${title}</h2>${list.length > 5 ? `<button class="link-arrow" data-act="chart-expand" data-v="${key}">${open ? t('Show top 5') : t('See all')} ${Icon('arrow', { size: 14 })}</button>` : ''}</header>
-      ${rows.length ? `<ol class="rank-list">${rows.map((r) => rankRow(r, kind, opts.previous || undefined, opts)).join('')}</ol>` : EmptyState({ title: 'Nothing ranked here yet', body: COMMUNITY ? 'Rankings come only from real members’ likes, saves, follows and battle votes.' : '' })}
+      ${rows.length ? `<ol class="rank-list">${rows.map((r) => rankRow(r, kind, opts.previous || undefined, opts)).join('')}</ol>` : EmptyState({ title: 'Nothing ranked here yet', body: COMMUNITY ? 'Rankings come only from real members’ admirations, treasures, follows and battle votes.' : '' })}
     </section>`;
   };
   const tabs = Object.entries({ global: t('Global'), countries: t('Countries'), categories: t('Categories'), members: t('Members') })
@@ -2462,7 +2526,7 @@ function renderCharts(root) {
       const mine = standings.find((r) => r.country === state.user.country);
       body = `<section class="board">
         <header class="board-head"><h2>${t('Cultural Influence by Country')}</h2></header>
-        ${mine ? `<p class="board-note">${flag(mine.country)} ${t('{country}, your country, is <b>No. {n}</b>. Every like you give its artists counts.', { country: esc(countryName(mine.country)), n: mine.rank })}</p>` : ''}
+        ${mine ? `<p class="board-note">${flag(mine.country)} ${t('{country}, your country, is <b>No. {n}</b>. Every admiration you give its artists counts.', { country: esc(countryName(mine.country)), n: mine.rank })}</p>` : ''}
         <ol class="rank-list">${standings.map(countryRow).join('')}</ol>
       </section>`;
     }
@@ -2482,7 +2546,7 @@ function renderCharts(root) {
     <div class="seg seg-gold" role="tablist">${tabs}</div>
     ${body}
     ${COMMUNITY ? `<button class="link-arrow how-ranked" data-act="how-ranked">${Icon('info', { size: 14 })} ${t('How rankings work')}</button>` : ''}
-    <p class="fine explainer">${t('<b>Score</b> is popularity: every like weighted by who gave it (Fan 1, Artist 3, Critic 5, Collector 9; Treasures count ×{x}). <b>Credible</b> is the share of that score from critics and collectors. Rankings are organic: nobody can pay to move them.', { x: SAVE_MULTIPLIER })}</p>
+    <p class="fine explainer">${t('<b>Score</b> is popularity: every admiration weighted by who gave it (Fan 1, Artist 3, Critic 5, Collector 9; Treasures count ×{x}). <b>Credible</b> is the share of that score from critics and collectors. Rankings are organic: nobody can pay to move them.', { x: SAVE_MULTIPLIER })}</p>
   </div>`;
   $('#members-medium', root)?.addEventListener('change', (e) => { charts.memberMedium = e.target.value; renderView(); });
 }
@@ -2516,7 +2580,7 @@ function renderExplore(root) {
     </header>
     ${CategoryFilter(CATEGORIES, explore.category, { act: 'explore-cat', allLabel: t('All mediums') })}
     ${activeFilters.length ? `<div class="active-filters">${activeFilters.map((f) => `<button class="tag" data-act="explore-clear" data-v="${f.k}">${esc(f.label)} ${Icon('x', { size: 14 })}</button>`).join('')}</div>` : ''}
-    ${shown.length ? ArtworkGrid(shown.map((w) => card(w))) : EmptyState({ title: 'No works match', body: 'Loosen a filter to see more.' })}
+    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w) }))) : EmptyState({ title: 'No works match', body: 'Loosen a filter to see more.' })}
     ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'explore-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
   $('#explore-sort', root).addEventListener('change', (e) => { explore.sort = e.target.value; explore.limit = 24; renderView(); });
@@ -2613,13 +2677,19 @@ function artistAchievementsHTML(id) {
 }
 
 function renderArtists(root) {
-  const list = world.topArtists({ country: artistsView.country || null, category: artistsView.category || null });
+  const list = membersFirst(world.topArtists({ country: artistsView.country || null, category: artistsView.category || null }), (r) => r.item);
   const shown = list.slice(0, artistsView.limit);
+  const real = list.filter((r) => r.item.member).length, sample = list.length - real;
+  const where = artistsView.country ? `${esc(countryName(artistsView.country))} · ` : '';
+  const count = COMMUNITY
+    ? `${where}${tn(real, '{n} member artist', '{n} member artists')}${sample ? ` · ${t('{n} in the starter catalog', { n: fmt(sample) })}` : ''}`
+    : `${where}${tn(list.length, '{n} artist in the starter catalog', '{n} artists in the starter catalog')}`;
   root.innerHTML = `<div class="shell artists">
     <header class="page-head page-head-row">
-      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1>${COMMUNITY ? `<p><a class="link-arrow" href="#community/artists">${t('Find artists like you')} ${Icon('arrow', { size: 16 })}</a></p>` : ''}<p class="muted">${artistsView.country ? t('{n} artists in {country}', { n: list.length, country: esc(countryName(artistsView.country)) }) : t('{n} artists worldwide', { n: list.length })}</p></div>
+      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1>${COMMUNITY ? `<p><a class="link-arrow" href="#community/artists">${t('Find artists like you')} ${Icon('arrow', { size: 16 })}</a></p>` : ''}<p class="muted artists-count">${count}</p></div>
       ${Select('artists-country', [{ value: '', label: t('All countries') }, ...COUNTRIES.map((c) => ({ value: c.code, label: countryName(c.code) || c.name }))], artistsView.country, t('Country'))}
     </header>
+    ${artistsView.country || artistsView.category ? '' : foundingHTML({ fallback: true })}
     ${CategoryFilter(CATEGORIES, artistsView.category, { act: 'artists-cat', allLabel: t('All disciplines') })}
     <div class="artist-grid">${shown.map((r) => ArtistCard(r.item, { cover: coverOf(r.item.id), following: !!state.follows[r.item.id], score: r.score, rank: r.rank })).join('')}</div>
     ${list.length > shown.length ? `<div class="section-foot center">${PremiumButton('Show more artists', { act: 'artists-more', variant: 'secondary' })}</div>` : ''}
@@ -2766,7 +2836,7 @@ async function runScan(src, label) {
     const features = extractFeatures(ctx.getImageData(0, 0, w, h).data, w, h);
     const styles = classifyStyle(features);
     const medium = guessMedium(features);
-    const artists = similarArtists(world.artists.filter((a) => !a.isMe), styles, medium, (a) => world.artistScores[a.id]);
+    const artists = membersFirst(similarArtists(world.artists.filter((a) => !a.isMe), styles, medium, (a) => world.artistScores[a.id], 1000), (x) => x.artist).slice(0, 5);
     const works = world.topArtworks().map((r) => r.item).filter((x) => x.style === styles[0].name).slice(0, 4);
     lastScan = { preview: canvas.toDataURL('image/jpeg', 0.8), label, features, styles, medium, artists, works };
   } catch {
@@ -2841,8 +2911,8 @@ function renderProfile(root) {
     </header>
 
     <dl class="stat-row stat-row-6">
-      <div><dt>${t('Liked')}</dt><dd>${liked.length}</dd></div>
-      <div><dt>${t('Saved')}</dt><dd>${collected.length}</dd></div>
+      <div><dt>${t('Admired')}</dt><dd>${liked.length}</dd></div>
+      <div><dt>${t('Treasured')}</dt><dd>${collected.length}</dd></div>
       <div><dt>${t('Following')}</dt><dd>${followed.length}</dd></div>
       <div><dt>${t('Battles')}</dt><dd>${state.battles.voted}</dd></div>
       <div><dt>${t('Reviews')}</dt><dd>${state.reviews.length}</dd></div>
@@ -2855,7 +2925,7 @@ function renderProfile(root) {
       <section class="panel influence-panel">
         <p class="eyebrow">${t('Cultural Influence')}</p>
         <p class="influence-total">${fmt(personalInfluence(state.interactions, state.interactionRoles, state.reviews))}</p>
-        <p class="muted">${t('The weight your likes, Treasures and reviews add to the rankings. As {role}, each like adds {n}.', { role: t(role().label), n: role().weight })}</p>
+        <p class="muted">${t('The weight your admirations, treasures and reviews add to the rankings. As {role}, each admiration adds {n}.', { role: t(role().label), n: role().weight })}</p>
       </section>
     </div>
 
@@ -2889,8 +2959,8 @@ function renderProfile(root) {
     </div>
 
     <section class="section section-tight">
-      ${SectionHeader({ eyebrow: 'Collection', title: 'Saved works', action: collected.length ? `<a class="link-arrow" href="#collections">${t('All collections')} ${Icon('arrow', { size: 16 })}</a>` : '' })}
-      ${collected.length ? ArtworkGrid(collected.slice(0, 8).map((id) => card(world.artworkById[id]))) : EmptyState({ icon: 'bookmark', title: 'Your collection is empty', body: 'Swipe up or tap Save on any work.', action: `<a class="btn btn-secondary" href="#discover"><span>${t('Start discovering')}</span></a>` })}
+      ${SectionHeader({ eyebrow: 'Collection', title: 'Treasured works', action: collected.length ? `<a class="link-arrow" href="#collections">${t('All collections')} ${Icon('arrow', { size: 16 })}</a>` : '' })}
+      ${collected.length ? ArtworkGrid(collected.slice(0, 8).map((id) => card(world.artworkById[id]))) : EmptyState({ icon: 'bookmark', title: 'Your collection is empty', body: 'Swipe up or tap Treasure on any work.', action: `<a class="btn btn-secondary" href="#discover"><span>${t('Start discovering')}</span></a>` })}
     </section>
 
     <section class="section section-tight">
@@ -2994,10 +3064,10 @@ function studioHTML(myWorks, canAnalyze) {
       <div class="panel">
         ${myWorks.length ? `<ol class="rank-list">${myWorks.map((w) => {
           const c = world.countsOf(w);
-          const detail = canAnalyze ? ROLES.map((r) => `${r.label} ${c.likes[r.id] + c.saves[r.id]}`).join(' · ') : 'Who liked this · Pro';
+          const detail = canAnalyze ? ROLES.map((r) => `${r.label} ${c.likes[r.id] + c.saves[r.id]}`).join(' · ') : 'Who admired this · Pro';
           return `<li class="work-row"><button class="rank-row" data-act="artwork" data-id="${w.id}"><span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b>${esc(w.title)}</b><small>${detail}</small></span><span class="rank-score">${fmt(world.influence[w.id])}</span></button>
             ${IconButton('x', `Delete ${w.title}`, { act: 'delete-artwork', attrs: `data-id="${w.id}"` })}</li>`;
-        }).join('')}</ol>` : EmptyState({ icon: 'grid', title: 'No works yet', body: 'Your published works appear here, with who liked them.' })}
+        }).join('')}</ol>` : EmptyState({ icon: 'grid', title: 'No works yet', body: 'Your published works appear here, with who admired them.' })}
       </div>
     </div>
   </section>`;
@@ -3156,7 +3226,7 @@ async function batchPublish() {
 async function deleteArtwork(id) {
   const w = world.artworkById[id];
   if (!w || !isMine(w)) return;
-  if (!confirm(`Delete “${w.title}”? Its likes, saves and battle rating go with it.`)) return;
+  if (!confirm(`Delete “${w.title}”? Its admirations, treasures and battle rating go with it.`)) return;
   try {
     if (COMMUNITY) {
       await cloud.deleteArtwork(id);
@@ -3207,7 +3277,7 @@ function searchResultsHTML(q) {
   }
   const hit = (s) => String(s).toLowerCase().includes(query);
   const works = world.topArtworks().map((r) => r.item).filter((w) => hit(w.title) || hit(w.style) || hit(w.medium) || hit(categoryById[w.category].label) || hit(artistOf(w).name)).slice(0, 8);
-  const artists = world.topArtists().map((r) => r.item).filter((a) => hit(a.name) || hit(countryName(a.country))).slice(0, 6);
+  const artists = membersFirst(world.topArtists().map((r) => r.item).filter((a) => hit(a.name) || hit(countryName(a.country)))).slice(0, 6);
   if (!works.length && !artists.length) return EmptyState({ icon: 'search', title: t('No results for “{q}”', { q: q.trim() }), body: 'Try a movement, medium, artist or country.' });
   return `${artists.length ? `<p class="eyebrow">${t('Artists')}</p><ol class="rank-list">${artists.map((a) => `<li><button class="rank-row" data-act="search-open" data-kind="artist" data-id="${a.id}">${Avatar(a, 'md')}<span class="rank-text"><b>${esc(a.name)}</b><small>${esc(countryName(a.country))}</small></span>${Icon('arrow', { size: 16 })}</button></li>`).join('')}</ol>` : ''}
     ${works.length ? `<p class="eyebrow">${t('Works')}</p><ol class="rank-list">${works.map((w) => `<li><button class="rank-row" data-act="search-open" data-kind="artwork" data-id="${w.id}"><span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b>${esc(w.title)}</b><small>${esc(artistOf(w).name)} · ${esc(t(w.style))}</small></span>${Icon('arrow', { size: 16 })}</button></li>`).join('')}</ol>` : ''}`;
@@ -3218,10 +3288,10 @@ let alertPrefs = null;
 let alertPrefsLoading = false;
 const ALERT_OPTIONS = [
   ['new_work', 'New work from artists you follow', 'New works and scheduled drops. Several works at once arrive as one alert.'],
-  ['auctions', 'Auctions', 'A work you saved goes up for auction, or an auction you bid on ends within the hour.'],
-  ['saved_works', 'Works you saved', 'Price and availability changes.'],
+  ['auctions', 'Auctions', 'A work you treasured goes up for auction, or an auction you bid on ends within the hour.'],
+  ['saved_works', 'Works you treasured', 'Price and availability changes.'],
   ['social', 'Comments', 'Comments on your posts and works.'],
-  ['weekly_email', 'Weekly email', 'A Sunday summary of new work, auctions and saved works, sent to your sign-in email. Off unless you turn it on. Every email has an unsubscribe link.'],
+  ['weekly_email', 'Weekly email', 'A Sunday summary of new work, auctions and treasured works, sent to your sign-in email. Off unless you turn it on. Every email has an unsubscribe link.'],
 ];
 function alertsCardHTML() {
   if (!COMMUNITY || !me || !cloud?.alertSettings) return '';
@@ -3887,7 +3957,7 @@ const ACTIONS = {
       for (const b of $$(`[data-act=post-like][data-id="${CSS.escape(id)}"]`)) {
         b.classList.toggle('is-on', on);
         b.setAttribute('aria-pressed', String(on));
-        b.setAttribute('aria-label', on ? t('Unlike') : t('Like'));
+        b.setAttribute('aria-label', on ? t('Remove admiration') : t('Admire'));
         b.querySelector('span').textContent = String(likes);
       }
     } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
@@ -4674,7 +4744,7 @@ const ACTIONS = {
     if (exclude && !confirm('Exclude these admirations from the rankings? They are kept, and the decision is recorded.')) return;
     try {
       const n = await cloud.resolveFlag(el.dataset.id, exclude, $(`#flag-note-${el.dataset.id}`)?.value || null);
-      toast(exclude ? `${n} like${n === 1 ? '' : 's'} excluded from the rankings.` : 'Flag dismissed.', { force: true });
+      toast(exclude ? `${n} admiration${n === 1 ? '' : 's'} excluded from the rankings.` : 'Flag dismissed.', { force: true });
       await loadAdmin();
       refreshCommunity().then(() => renderView()).catch(() => {});
     } catch (e) { toast(e?.message || 'Could not update the flag.', { force: true }); }

@@ -325,6 +325,10 @@ export async function createSupabaseCloud(url, key) {
     async setAlertSettings(changes) {
       return check(await sb.rpc('set_alert_settings', { p: changes }));
     },
+    /** The public contact address from the server's settings (0027), or null when none is set. */
+    async contactEmail() {
+      try { return check(await sb.rpc('public_contact'))?.email || null; } catch { return null; }
+    },
     // ——— Movements (0026) ———
     /** Published founded movements: [{ slug, name, summary, founded_year, founder_artist_id, founder_name, works, artists }]. */
     async movements() {

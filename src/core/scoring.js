@@ -4,9 +4,9 @@
 export const ROLE_WEIGHTS = Object.freeze({ fan: 1, artist: 3, critic: 5, collector: 9 });
 
 export const ROLES = Object.freeze([
-  { id: 'fan', label: 'Fan', emoji: '❤️', weight: 1, blurb: 'Like, share, comment and follow. Lowest influence, largest community.' },
-  { id: 'artist', label: 'Artist', emoji: '🎨', weight: 3, blurb: 'Upload art. Earn points from likes, follows, collects and critic reviews.' },
-  { id: 'critic', label: 'Critic', emoji: '📝', weight: 5, blurb: 'Verified reviewers. Reviews carry more weight than regular likes.' },
+  { id: 'fan', label: 'Fan', emoji: '❤️', weight: 1, blurb: 'Admire, share, comment and follow. Lowest influence, largest community.' },
+  { id: 'artist', label: 'Artist', emoji: '🎨', weight: 3, blurb: 'Upload art. Earn points from admirations, treasures, follows and critic reviews.' },
+  { id: 'critic', label: 'Critic', emoji: '📝', weight: 5, blurb: 'Verified reviewers. Reviews carry more weight than regular admirations.' },
   { id: 'collector', label: 'Collector', emoji: '💎', weight: 9, blurb: 'Buy, collect and sponsor. Highest weight — collectors move the charts.' },
 ]);
 

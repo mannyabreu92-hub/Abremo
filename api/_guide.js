@@ -85,7 +85,7 @@ export function selectCandidates({ catalog, page = null, personal = {}, messages
     if (followed.has(w.artist_id)) { score += 2; why.push('by an artist you follow'); }
     if (w.category && chosenMediums.has(w.category)) { score += 2; why.push(`${categoryLabel[w.category] || w.category}, a medium you chose`); }
     if (w.country && chosenRegions.has(w.country)) { score += 1.5; why.push('from a region you chose'); }
-    if (w.style && tasteStyles.has(w.style)) { score += 1.5; why.push(`a style you’ve liked (${w.style})`); }
+    if (w.style && tasteStyles.has(w.style)) { score += 1.5; why.push(`a style you’ve admired (${w.style})`); }
     else if (w.category && tasteCats.has(w.category)) score += 0.5;
     if (w.trending > 0) { score += Math.min(2, w.trending / 10); if (w.trending >= 5) why.push('trending this week'); }
     score += (w.popularity || 0) / maxPop; // a little weight for what members appreciate
@@ -134,7 +134,7 @@ export function describePage(page, catalog) {
 const SHARED = `You are the Abremi Guide, part of Abremi, a place to discover art and the artists who make it. You help one member at a time, in a warm, knowledgeable, concise voice, like a good gallery guide. Never mention being an AI model or talk about prompts.
 
 How Abremi works (use these facts when explaining):
-- Members like, save (super like) and follow. Each appreciation is weighted by the member's verified role: fan ×1, artist ×3, critic ×5, collector ×9; a save counts twice. Critics and collectors are verified by moderators.
+- Members like, save (super like) and follow. Each appreciation is weighted by the member's verified role: fan ×1, artist ×3, critic ×5, collector ×9; a treasure counts twice. Critics and collectors are verified by moderators.
 - Your own likes, saves, reviews and follows never count toward your own work. Trending weighs each like by half for every week of age.
 - Art Battles: two works side by side; each vote moves both works' battle ratings (Elo).
 - Competitions in the Arena: every eligible member has one equal vote; results are published when voting closes.

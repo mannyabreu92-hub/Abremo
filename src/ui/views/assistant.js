@@ -25,7 +25,7 @@ export const GUIDE_COPY = {
   you: 'You',
   guide: 'Guide',
   view: 'View',
-  save: 'Save to a collection',
+  save: 'Treasure',
   follow: 'Follow',
   following: 'Following',
   search: 'Search',
@@ -57,7 +57,7 @@ export function suggestedPrompts(mode, page) {
   }[page?.type]?.[mode] || [];
   const general = {
     visitor: ['Show me something calm and minimal', 'Who are emerging artists to follow?', 'Surprise me with something bold'],
-    collector: ['Help me start a collection', 'Which works do verified collectors save most?', 'How do I contact an artist about a work?'],
+    collector: ['Help me start a collection', 'Which works do verified collectors treasure most?', 'How do I contact an artist about a work?'],
     artist: ['How are my works doing this month?', 'How can I improve my artist profile?', 'How do rankings and followers work?'],
   }[mode];
   return [...onPage, ...general].slice(0, 4);

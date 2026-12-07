@@ -134,14 +134,14 @@ begin
     for x in select value from jsonb_array_elements(p_data->'auctions') loop
       h := h || li || '<a href="' || site || '/#auction/' || html_esc(x->>'id') || '" style="color:#8a6420">' || html_esc(x->>'title') || '</a> ends ' ||
         to_char((x->>'ends_at')::timestamptz at time zone 'UTC', 'Dy FMDD Mon, HH24:MI') || ' UTC' ||
-        case when (x->>'leading')::boolean then '. You’re the highest bidder.' when (x->>'bid')::boolean then '. You’ve been outbid.' else '. A work you saved.' end || '</li>';
+        case when (x->>'leading')::boolean then '. You’re the highest bidder.' when (x->>'bid')::boolean then '. You’ve been outbid.' else '. A work you treasured.' end || '</li>';
       t := t || '- ' || (x->>'title') || ' ends ' || to_char((x->>'ends_at')::timestamptz at time zone 'UTC', 'Dy FMDD Mon, HH24:MI') || ' UTC: ' || site || '/#auction/' || (x->>'id') || E'\n';
     end loop;
     h := h || '</ul>';
   end if;
   if jsonb_array_length(p_data->'saved') > 0 then
-    h := h || '<h2 style="font:400 20px Georgia,serif;margin:24px 0 10px">Works you saved</h2><ul style="padding-left:18px;margin:0">';
-    t := t || E'\nWORKS YOU SAVED\n';
+    h := h || '<h2 style="font:400 20px Georgia,serif;margin:24px 0 10px">Works you treasured</h2><ul style="padding-left:18px;margin:0">';
+    t := t || E'\nWORKS YOU TREASURED\n';
     for x in select value from jsonb_array_elements(p_data->'saved') loop
       h := h || li || '<a href="' || site || '/#' || html_esc(x->>'link') || '" style="color:#8a6420">' || html_esc(x->>'title') || '</a></li>';
       t := t || '- ' || (x->>'title') || ': ' || site || '/#' || (x->>'link') || E'\n';

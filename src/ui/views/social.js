@@ -45,7 +45,7 @@ export function postCard(p, ctx) {
     ${p.image_path ? `<img class="post-image" src="${esc(ctx.image(p.image_path))}" alt="${esc(t('Photo shared by {name}', { name: p.author?.name || '' }))}" loading="lazy" decoding="async">` : ''}
     ${w ? `<button class="post-artwork" data-act="artwork" data-id="${esc(p.artwork_id)}"><span class="post-artwork-thumb">${w.thumb}</span><span><small>${t('Artwork')}</small><b>${esc(w.title)}</b></span>${Icon('arrow', { size: 16 })}</button>` : ''}
     <footer class="post-foot">
-      <button class="post-like${p.liked ? ' is-on' : ''}" data-act="post-like" data-id="${esc(p.id)}" aria-pressed="${Boolean(p.liked)}" aria-label="${p.liked ? t('Unlike') : t('Like')}">${Icon('admire', { size: 18 })}<span>${p.likes || 0}</span></button>
+      <button class="post-like${p.liked ? ' is-on' : ''}" data-act="post-like" data-id="${esc(p.id)}" aria-pressed="${Boolean(p.liked)}" aria-label="${p.liked ? t('Remove admiration') : t('Admire')}">${Icon('admire', { size: 18 })}<span>${p.likes || 0}</span></button>
       ${ctx.full ? `<span class="post-count">${tn(p.comments || 0, '{n} comment', '{n} comments')}</span>`
         : `<a class="post-count" href="#post/${encodeURIComponent(p.id)}">${Icon('pen', { size: 16 })} ${tn(p.comments || 0, '{n} comment', '{n} comments')}</a>`}
     </footer>

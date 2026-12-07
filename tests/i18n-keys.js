@@ -32,9 +32,11 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Navigation: Shop and quick links.
   'renderShop',
   // Movement pages.
-  'movementSlotHTML', 'renderMovements', 'renderMovement'];
+  'movementSlotHTML', 'renderMovements', 'renderMovement',
+  // Footer and page titles.
+  'footerHTML', 'pageTitle'];
 /** View files that are translated in full. */
-export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js'];
+export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js'];
 
 function functionSource(src, name) {
   const start = src.search(new RegExp(String.raw`\n(async )?function ${name}\(`));
@@ -95,6 +97,9 @@ export function collectKeys() {
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);
   add(Object.values(CLASSIC_BLURBS));
+  // Counts on an artwork (singular and plural), and every page title (VIEW_TITLES in app.js).
+  add(['{n} admiration', '{n} admirations', '{n} treasure', '{n} treasures']);
+  add([...app.matchAll(/^const VIEW_TITLES = \{[\s\S]*?\};/gm)].flatMap((m) => [...m[0].matchAll(new RegExp(String.raw`: ${STR}`, 'g'))].map((x) => unq(x[1]))));
   add(ROLES.map((r) => r.label));
   add(['Critic reviews', 'Contemporary']);
   add(Object.values(SIGNALS).flatMap((s) => [s.label, s.desc]));
@@ -110,7 +115,7 @@ export function collectKeys() {
   add(ROLES.map((r) => r.blurb));
   add(artistChecklist().steps.flatMap((s) => [s.title, s.body, s.cta]));
   // Achievements defined on the server (labels and criteria), as the migrations insert them.
-  for (const f of ['0007_ranking_integrity.sql', '0008_competitions.sql', '0018_seasons.sql']) {
+  for (const f of ['0007_ranking_integrity.sql', '0008_competitions.sql', '0018_seasons.sql', '0027_contact_and_wording.sql']) {
     const sql = read(`supabase/migrations/${f}`);
     for (const m of sql.matchAll(/\('[a-z0-9_]+', '(?:member|artist)', '((?:''|[^'])*)', '((?:''|[^'])*)', \d+\)/g)) add([m[1], m[2]].map((x) => x.replace(/''/g, "'")));
   }
