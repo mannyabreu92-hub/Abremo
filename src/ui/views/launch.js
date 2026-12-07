@@ -41,14 +41,15 @@ export function tourSheet(step = 0) {
 }
 
 /** #join: why artists should show and sell their work on Abremi. */
-export function joinPage({ community, signedIn, isArtist, salesOn }) {
+export function joinPage({ community, signedIn, isArtist, salesOn, invite = '' }) {
   const benefit = (icon, title, body) => `<li><span class="join-icon">${Icon(icon, { size: 22 })}</span><div><b>${esc(t(title))}</b><p>${t(body)}</p></div></li>`;
   const cta = !community ? `<a class="btn btn-primary" href="#discover"><span>${t('Explore the preview')}</span></a>`
     : isArtist ? `<a class="btn btn-primary" href="#profile"><span>${t('Go to your Studio')}</span></a>`
       : signedIn ? PremiumButton('Become an artist on Abremi', { act: 'join-artist', size: 'lg' })
-        : PremiumButton('Join Abremi', { act: 'sign-in', size: 'lg' });
+        : PremiumButton(invite ? 'Join as an artist' : 'Join Abremi', { act: 'join-artist', size: 'lg' });
+  const invited = invite && community && !signedIn ? `<p class="invite-banner" role="status">${Icon('spark', { size: 18 })}<span><b>${t('You’re invited to Abremi.')}</b> ${t('Your invite code {code} is filled in for you.', { code: `<b class="invite-code">${esc(invite)}</b>` })}</span></p>` : '';
   return `<div class="shell join-page">
-    <header class="page-head join-hero"><p class="eyebrow">${t('For artists')}</p>
+    <header class="page-head join-hero">${invited}<p class="eyebrow">${t('For artists')}</p>
       <h1 class="display-lg">${t('Be discovered for the work itself.')}</h1>
       <p class="lede">${t('On Abremi, an unknown artist’s first piece stands beside an established name on equal terms. Collectors, critics and art lovers decide, and their judgement is weighed by experience, not bought.')}</p>
       ${cta}</header>
@@ -65,9 +66,39 @@ export function joinPage({ community, signedIn, isArtist, salesOn }) {
       <p>${salesOn ? t('Collectors can buy your listed works on Abremi.') : t('Selling directly on Abremi is opening soon.')} ${t('Abremi’s commission is <b>20%</b>; galleries commonly take around half. Payment goes through Stripe, which pays you directly, so Abremi never holds your money. You can also sell editions: prints you make and ship.')}</p>
     </section>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'Getting started', title: 'Three steps' })}
-      <ol class="join-steps"><li>${t('Sign in with your email and choose the Artist role on your Profile.')}</li>
+      <ol class="join-steps"><li>${t('Sign in with your email. We set you up as an artist and show you what to do next.')}</li>
         <li>${t('Publish a few strong works with clear photos, the medium, size, year and price.')}</li>
         <li>${t('Share them: every work has a share card for Instagram and a link back to you.')}</li></ol>
       ${cta}</section>
   </div>`;
+}
+
+/**
+ * The new-artist checklist (#welcome, and a card on Profile until it's done).
+ * c: artistChecklist(...) from core/onboarding.js. compact: the Profile card.
+ */
+const VARIANT = ['ghost', 'primary'];
+export function checklistHTML(c, { compact = false } = {}) {
+  const pct = Math.round((c.done / c.total) * 100);
+  const next = c.steps.find((s) => !s.done);
+  const step = (s) => `<li class="check-step${s.done ? ' is-done' : ''}${s === next ? ' is-next' : ''}" data-step="${esc(s.id)}">
+      <span class="check-mark" aria-hidden="true">${s.done ? Icon('check', { size: 16 }) : ''}</span>
+      <div class="check-body"><b>${esc(t(s.title))}</b>${s.done ? `<small>${t('Done')}</small>` : `<p>${esc(t(s.body))}</p>`}</div>
+      ${s.done ? '' : s.href ? `<a class="btn btn-${s === next ? 'primary' : 'ghost'} btn-sm" href="${esc(s.href)}"><span>${esc(t(s.cta))}</span></a>`
+        : PremiumButton(s.cta, { act: s.act, variant: VARIANT[Number(s === next)], size: 'sm' })}</li>`;
+  const head = `<div class="checklist-head"><div><p class="eyebrow">${t('Getting started')}</p>
+      <h2 class="${compact ? 'display-sm' : 'display-md'}">${c.complete ? t('You’re all set') : t('Set up your artist page')}</h2></div>
+      <span class="checklist-count">${t('{done} of {total} done', { done: c.done, total: c.total })}</span></div>
+    <div class="checklist-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.done}" aria-label="${t('Setup progress')}"><span style="width:${pct}%"></span></div>`;
+  if (compact) {
+    return `<section class="panel checklist is-compact" aria-label="${t('Set up your artist page')}">${head}
+      ${next ? `<ol class="check-steps">${step(next)}</ol>` : ''}
+      <div class="checklist-actions"><a class="link-arrow" href="#welcome">${t('See all steps')} ${Icon('arrow', { size: 14 })}</a>
+        <button class="link" data-act="checklist-hide">${t('Hide for now')}</button></div></section>`;
+  }
+  return `<div class="shell welcome-page"><section class="checklist">${head}
+    ${c.complete ? `<p class="lede">${t('Your page is ready for collectors. Keep posting new work and taking part in the Community.')}</p>
+      <div class="checklist-actions"><a class="btn btn-primary" href="#profile"><span>${t('Go to your Studio')}</span></a><a class="btn btn-ghost" href="#community"><span>${t('Visit the Community')}</span></a></div>`
+      : `<p class="muted">${t('A few short steps. Each one is ticked as soon as it’s done on your account.')}</p>`}
+    <ol class="check-steps">${c.steps.map(step).join('')}</ol></section></div>`;
 }

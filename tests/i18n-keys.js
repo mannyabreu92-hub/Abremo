@@ -11,6 +11,7 @@ import { STEPS } from '../src/ui/views/launch.js';
 import { KINDS, PHASE_LABEL, DEFAULT_RULES } from '../src/ui/views/arena.js';
 import { TASTE_TIERS, ACHIEVEMENTS } from '../src/core/taste.js';
 import { BADGES } from '../src/core/badges.js';
+import { artistChecklist } from '../src/core/onboarding.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const STR = String.raw`'((?:\\.|[^'\\])*)'`;
@@ -18,7 +19,7 @@ const unq = (s) => s.replace(/\\'/g, "'");
 
 /** The app.js functions that make up the translated screens. */
 export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'footerHTML', 'langPickerHTML', 'discoverRowHTML',
-  'renderDiscover', 'artworkSheet', 'renderArtworkPage', 'contactSheet', 'renderExplore', 'renderArtistPage', 'renderArtists',
+  'renderDiscover', 'renderWelcome', 'checklistCardHTML', 'artworkSheet', 'renderArtworkPage', 'contactSheet', 'renderExplore', 'renderArtistPage', 'renderArtists',
   'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode',
   // Phase 2: Arena, Rankings, Collections, Profile and notifications.
   'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',
@@ -101,6 +102,7 @@ export function collectKeys() {
   add(Object.values(BADGES).flatMap((b) => [b.label, b.desc]));
   add(Object.values(ACHIEVEMENTS).flatMap((a) => [a.label, a.desc]));
   add(ROLES.map((r) => r.blurb));
+  add(artistChecklist().steps.flatMap((s) => [s.title, s.body, s.cta]));
   // Achievements defined on the server (labels and criteria), as the migrations insert them.
   for (const f of ['0007_ranking_integrity.sql', '0008_competitions.sql', '0018_seasons.sql']) {
     const sql = read(`supabase/migrations/${f}`);
