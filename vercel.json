@@ -34,6 +34,20 @@
       "permanent": true
     }
   ],
+  "rewrites": [
+    {
+      "source": "/art/:id",
+      "destination": "/api/share?kind=art&id=:id"
+    },
+    {
+      "source": "/artist/:id",
+      "destination": "/api/share?kind=artist&id=:id"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -78,7 +78,7 @@ const mock = readFileSync(path.join(__dirname, 'mock-cloud.js'), 'utf8');
   await page.goto(BASE + '#discover');
   await page.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
   const swipedId = await page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().getAttribute('data-id');
-  await page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().click();
+  await page.locator(`.discover .quick-btn[data-v=like][data-id="${swipedId}"]`).first().click();
   await page.waitForTimeout(600);
   d = await db();
   assert.deepEqual(d.reactions.find((r) => r.artwork_id === swipedId)?.role, 'artist');
