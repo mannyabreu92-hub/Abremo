@@ -12,7 +12,7 @@ export function howRankedSheet() {
     <h2 class="display-md" id="modal-title">${t('How rankings work')}</h2>
     <p class="muted">${t('Abremi keeps five separate scores. They are calculated on the server from members’ real activity, are never combined into one number, and no payment or plan changes any of them.')}</p>
     <div class="how-list">
-      ${score(t('Artwork popularity'), t('Every like counts by who gave it ({weights}); a save counts ×{x}; each critic review adds 2 points per star. <b>All Time</b> uses every like; <b>Trending This Week</b> halves a like’s value for every 7 days since it was given.', { weights, x: SAVE_MULTIPLIER }))}
+      ${score(t('Artwork popularity'), t('Every admiration counts by who gave it ({weights}); a treasure counts ×{x}; each critic review adds 2 points per star. <b>All Time</b> uses every admiration; <b>Trending This Week</b> halves an admiration’s value for every 7 days since it was given.', { weights, x: SAVE_MULTIPLIER }))}
       ${score(t('Artist reputation'), t('The popularity of all the artist’s works, plus their followers, each counted by role.'))}
       ${score(t('Critic credibility'), t('The share of a work’s or artist’s popularity that comes from verified critics and collectors, and the critic reviews behind it.'))}
       ${score(t('Collector interest'), t('Admirations and treasures from verified collectors only. Shown as Collectors’ Picks.'))}
@@ -21,7 +21,7 @@ export function howRankedSheet() {
     <h3 class="how-sub">${t('What never counts')}</h3>
     <ul class="how-rules">
       <li>${t('Admirations, treasures, reviews or battle votes on your own work, and following yourself.')}</li>
-      <li>${t('More than one like or save per member per work (you can change it, not repeat it).')}</li>
+      <li>${t('More than one admiration or treasure per member per work (you can change it, not repeat it).')}</li>
       <li>${t('Activity beyond 600 admirations and treasures, or 200 follows, an hour.')}</li>
       <li>${t('Bursts a moderator confirmed as coordinated: when a work gets 10 or more admirations in an hour and most come from accounts under 3 days old, a moderator reviews it. If confirmed, those admirations stop counting (they’re never deleted), and the decision is recorded.')}</li>
       <li>${t('The sample catalog’s demo numbers: sample works start at zero like everyone else.')}</li>

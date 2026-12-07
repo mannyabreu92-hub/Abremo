@@ -114,7 +114,7 @@ export function studioPage(s, reports, { thumb = (_id) => '', days = 30, maxDays
       ${tile('Artwork views', c.views, p.views, true)}
       ${tile('Profile visits', c.visits, p.visits, true)}
       ${tile('Admirations', c.likes, p.likes)}
-      ${tile('Saves', c.saves, p.saves)}
+      ${tile('Treasures', c.saves, p.saves)}
       ${tile('New followers', c.followers, p.followers)}
     </section>
     <p class="fine">Changes compare with the ${s.days} days before. Followers today: <b>${fmt(s.followers_total)}</b>.</p>
@@ -124,7 +124,7 @@ export function studioPage(s, reports, { thumb = (_id) => '', days = 30, maxDays
       ${lineChart(s.daily, 'followers', 'Followers')}
     </section>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'Per work', title: 'Your works' })}
-      ${works.length ? `<div class="table-wrap"><table class="works-table"><thead><tr><th>Work</th><th>Impressions</th><th>Views</th><th>Admirations</th><th>Treasures</th><th title="Admirations and treasures per view">Admired by viewers</th><th title="Conversations started about this work">Inquiries</th><th title="Verified collectors who saved it">Collector treasures</th></tr></thead>
+      ${works.length ? `<div class="table-wrap"><table class="works-table"><thead><tr><th>Work</th><th>Impressions</th><th>Views</th><th>Admirations</th><th>Treasures</th><th title="Admirations and treasures per view">Admired by viewers</th><th title="Conversations started about this work">Inquiries</th><th title="Verified collectors who treasured it">Collector treasures</th></tr></thead>
         <tbody>${works.map((w) => `<tr><td><button class="link work-link" data-act="artwork" data-id="${esc(w.id)}">${thumb(w.id)}<span>${esc(w.title)}</span></button></td>
           <td>${fmt(w.impressions)}</td><td>${fmt(w.views)}</td><td>${fmt(w.likes)}</td><td>${fmt(w.saves)}</td>
           <td>${w.views ? `${Math.min(100, Math.round(((w.likes + w.saves) / w.views) * 100))}%` : '—'}</td>
@@ -132,7 +132,7 @@ export function studioPage(s, reports, { thumb = (_id) => '', days = 30, maxDays
     </section>
     <section class="section section-tight audience">
       <div>${SectionHeader({ eyebrow: 'Audience', title: 'Who engages, by role' })}
-        ${roles.length ? breakdown(roles) : '<p class="muted">Nobody has liked, saved or followed yet in this period.</p>'}</div>
+        ${roles.length ? breakdown(roles) : '<p class="muted">Nobody has admired, treasured or followed yet in this period.</p>'}</div>
       <div>${SectionHeader({ eyebrow: 'Audience', title: 'Where members are' })}
         ${countries.length ? breakdown(countries) : '<p class="muted">No member activity yet in this period.</p>'}
         <p class="fine">From members’ profile countries (no location tracking). Guests aren’t included.</p></div>

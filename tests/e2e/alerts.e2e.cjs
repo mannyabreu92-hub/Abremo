@@ -87,7 +87,7 @@ const step = (name) => console.log(`✓ ${name}`);
   await ana.click('[data-act=auction-create]');
   await ana.waitForSelector('.auction-page');
   const auc = await ana.evaluate(() => window.__mockdb.load().auctions[0].id);
-  await bell(cy, /“Salt Flats”, a work you saved, is up for auction \(test mode\)/);
+  await bell(cy, /“Salt Flats”, a work you treasured, is up for auction \(test mode\)/);
   const bid = async (p, amount) => {
     await p.goto(BASE + `#auction/${auc}`);
     await p.waitForSelector('#bid-amount');
@@ -113,7 +113,7 @@ const step = (name) => console.log(`✓ ${name}`);
   await cy.click('#notifications .popover-foot'); // the bell is still open
   await cy.waitForFunction(() => location.hash === '#profile/alerts');
   await cy.waitForSelector('#alerts-card input[data-alert=new_work]:not([disabled])');
-  assert.match(await cy.locator('#alerts-card').textContent(), /New work from artists you follow.*Auctions.*Works you saved.*Comments.*always sent/s);
+  assert.match(await cy.locator('#alerts-card').textContent(), /New work from artists you follow.*Auctions.*Works you treasured.*Comments.*always sent/s);
   assert.equal(await cy.locator('#alerts-card input[data-alert]:checked').count(), 4, 'all on by default');
   await cy.uncheck('#alerts-card input[data-alert=new_work]');
   await cy.waitForFunction(() => /Alert settings saved/.test(document.querySelector('#toast').textContent));

@@ -130,6 +130,7 @@ export function IconButton(icon, label, { act, attrs = '', className = '' } = {}
  */
 export function ArtworkCard(art, ctx = {}) {
   const { artist, reaction, rank, score, eager, details } = ctx;
+  const price = ctx.price !== undefined ? ctx.price : (details && art.price && !art.sample ? art.price : null);
   const cat = categoryById[art.category];
   const liked = reaction === 'like' || reaction === 'super';
   const saved = reaction === 'super';
@@ -140,14 +141,14 @@ export function ArtworkCard(art, ctx = {}) {
     </button>
     <div class="art-quick">
       <button class="quick-btn${liked ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${art.id}" aria-pressed="${liked}" aria-label="${esc(t('Admire {title}', { title: art.title }))}">${Icon('admire', { size: 18 })}</button>
-      <button class="quick-btn${saved ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${art.id}" aria-pressed="${saved}" aria-label="${saved ? t('Remove from collection') : t('Save to collection')}">${Icon('bookmark', { size: 18 })}</button>
+      <button class="quick-btn${saved ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${art.id}" aria-pressed="${saved}" aria-label="${saved ? t('Remove from collection') : t('Treasure')}">${Icon('bookmark', { size: 18 })}</button>
     </div>
     <div class="art-caption">
       <div class="art-caption-main">
         <h3 class="art-title"><button data-act="artwork" data-id="${art.id}">${esc(art.title)}</button></h3>
         ${artist ? `<button class="art-artist" data-act="artist" data-id="${artist.id}">${esc(artist.name)}</button>` : ''}
         <p class="art-meta">${details ? `${esc(art.medium || t(cat?.label || ''))}${art.year ? ` · ${art.year}` : ''}` : `${esc(t(cat?.label || ''))}${art.year ? `, ${art.year}` : ''}`}</p>
-        ${details && art.price && !art.sample ? `<p class="art-price">${money(art.price)}</p>` : ''}
+        ${price != null && !art.sample ? `<p class="art-price">${money(price)}</p>` : ''}
       </div>
       ${score != null ? `<span class="art-score">${score}</span>` : ''}
     </div>
@@ -176,7 +177,7 @@ export function FeaturedArtwork(art, { artist, label, reaction, influence, actio
       </dl>
       <div class="featured-actions">
         <button class="btn btn-icon${reaction === 'like' || reaction === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${art.id}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
-        <button class="btn btn-icon${reaction === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${art.id}" aria-label="${t('Save to collection')}">${Icon('bookmark', { size: 18 })}</button>
+        <button class="btn btn-icon${reaction === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${art.id}" aria-label="${t('Treasure')}">${Icon('bookmark', { size: 18 })}</button>
         ${PremiumButton(t('View work'), { act: 'artwork', variant: 'secondary', attrs: `data-id="${art.id}"` })}
         ${PremiumButton(t('Inquire'), { act: 'buy', variant: 'primary', attrs: `data-id="${art.id}"` })}
         ${actionsHTML}

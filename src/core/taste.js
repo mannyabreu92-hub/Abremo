@@ -74,7 +74,7 @@ export function dailyActivity(activity, days = 7, now = Date.now()) {
 }
 
 export const ACHIEVEMENTS = Object.freeze({
-  firstDiscovery: { label: 'First Discovery', desc: 'You liked or saved your first work.' },
+  firstDiscovery: { label: 'First Discovery', desc: 'You admired or treasured your first work.' },
   hiddenGem: { label: 'Hidden Gem Finder', desc: 'Five discoveries found outside the top quarter of the rankings.' },
   trendHunter: { label: 'Trend Hunter', desc: 'Three works you found have since climbed 20 or more places.' },
   culturalScout: { label: 'Cultural Scout', desc: '25 discoveries across at least five movements.' },

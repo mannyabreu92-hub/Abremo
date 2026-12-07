@@ -44,7 +44,9 @@ createServer(async (req, res) => {
     }
     return;
   }
-  const file = normalize(join(root, path === '/' ? 'index.html' : path));
+  // Like production (vercel.json rewrites and 404.html): the app at its own addresses, and with a 404 status elsewhere.
+  const appPage = path === '/' || ['/privacy', '/terms', '/contact'].includes(path.replace(/\/+$/, ''));
+  const file = normalize(join(root, appPage ? 'index.html' : path));
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   try {
     let body = await readFile(file);
@@ -55,6 +57,10 @@ createServer(async (req, res) => {
     res.writeHead(200, { ...headersFor(path), 'content-type': type, 'cache-control': 'no-store', ...(gzip ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}) });
     res.end(body);
   } catch {
+    if (!extname(path)) { // an unknown page: the app, which shows "Page not found"
+      res.writeHead(404, { ...headersFor(path), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(await readFile(join(root, 'index.html')));
+      return;
+    }
     res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
   }
 }).listen(port, () => console.log(`Abremi running at http://localhost:${port}`));

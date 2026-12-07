@@ -16,7 +16,7 @@ export function welcomeCardHTML() {
 
 export const STEPS = [
   { eyebrow: '1 of 3 · Discover', title: 'One work at a time', icons: ['brush', 'treasure', 'admire'],
-    body: 'Works arrive one by one, given the whole screen. <b>Pass</b> to move on, <b>Admire</b> what moves you, and <b>Treasure</b> what you’d keep: it saves the work and counts twice.' },
+    body: 'Works arrive one by one, given the whole screen. <b>Pass</b> to move on, <b>Admire</b> what moves you, and <b>Treasure</b> what you’d keep: it goes into your collection and counts twice.' },
   { eyebrow: '2 of 3 · Your voice', title: 'Taste with weight', icons: ['chart'],
     body: 'Every admiration shapes the rankings, weighed by experience: fans, artists, and moderator-verified critics and collectors. Your own work never counts for you, and nothing can be bought into the rankings.' },
   { eyebrow: '3 of 3 · Artists', title: 'Follow who you discover', icons: ['user', 'bell'],

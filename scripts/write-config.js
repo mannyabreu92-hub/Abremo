@@ -1,7 +1,8 @@
-// Build step (Vercel "Build Command": node scripts/write-config.js). Also stamps sw.js.
+// Build step (Vercel "Build Command": node scripts/write-config.js). Also stamps sw.js and writes
+// 404.html (a copy of index.html: the app renders "Page not found" for unknown addresses).
 // Copies the public Supabase URL and anon/publishable key from the environment into
 // src/config.js. Refuses secret keys: they must never reach the browser.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { stampServiceWorker } from './gen-sw.js';
 
@@ -40,6 +41,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cfg = resolveConfig(process.env);
   writeFileSync(new URL('../src/config.js', import.meta.url), configSource(cfg));
   console.log(cfg.mode === 'community' ? `Abremi: community mode (${new URL(cfg.url).host})` : 'Abremi: demo mode (no Supabase environment variables found)');
+  // Unknown addresses get the app with a 404 status; the app shows its "Page not found" view.
+  writeFileSync(new URL('../404.html', import.meta.url), readFileSync(new URL('../index.html', import.meta.url)));
   // The config is part of the offline app, so the service worker version must reflect it.
   console.log(`Abremi: service worker version ${stampServiceWorker()}`);
 }

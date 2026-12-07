@@ -216,7 +216,7 @@ window.__abremiCloud = async () => {
       const a = { id: crypto.randomUUID(), artwork: artworkId, owner: user.id, currency, start: startCents, reserve: reserveCents, starts_at: new Date().toISOString(), ends_at: new Date(endsAt).toISOString(), status: 'live' };
       (db.auctions ||= []).push(a);
       for (const r of db.reactions.filter((x) => x.artwork_id === artworkId && x.kind === 'super' && x.user_id !== user.id && !blockedPair(db, x.user_id, user.id))) {
-        (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: r.user_id, kind: 'auction_started', title: `“${w.title}”, a work you saved, is up for auction (test mode)`, link: `auction/${a.id}`, created_at: new Date().toISOString(), read_at: null });
+        (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: r.user_id, kind: 'auction_started', title: `“${w.title}”, a work you treasured, is up for auction (test mode)`, link: `auction/${a.id}`, created_at: new Date().toISOString(), read_at: null });
       }
       save(db);
       return a.id;
@@ -771,6 +771,7 @@ window.__abremiCloud = async () => {
       save(db);
       return next;
     },
+    async contactEmail() { await wait(); return load().contactEmail || null; },
     // ——— Movements (same rules as supabase/migrations/0026_movements.sql) ———
     async movements() {
       await wait();

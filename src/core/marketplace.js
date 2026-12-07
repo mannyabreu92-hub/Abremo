@@ -11,7 +11,7 @@ export const PLANS = Object.freeze([
     id: 'pro',
     name: 'Pro',
     price: 7.99,
-    features: ['Everything in Free', 'Analytics dashboard', 'See who liked your work', 'Sales insights'],
+    features: ['Everything in Free', 'Analytics dashboard', 'See who admired your work', 'Sales insights'],
   },
   {
     id: 'studio',

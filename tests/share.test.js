@@ -22,12 +22,15 @@ test('an artwork share page carries the picture, title and artist for link previ
   const share = createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co/', supabaseKey: 'pk' });
   const { status, html } = await share('art', 'w_1');
   assert.equal(status, 200);
-  assert.match(html, /<title>Morning Tide by Eve Costa · Abremi<\/title>/);
+  assert.match(html, /<title>Morning Tide by Eve Costa — Abremi<\/title>/);
   assert.match(html, /<meta property="og:image" content="https:\/\/db\.example\.co\/storage\/v1\/object\/public\/artworks\/u1\/tide\.jpg">/);
   assert.match(html, /<meta property="og:image:width" content="1600">/);
   assert.match(html, /<meta property="og:description" content="Low tide in Cascais\.">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/abremi\.app\/art\/w_1">/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /<meta name="twitter:title" content="Morning Tide by Eve Costa — Abremi">/);
+  assert.match(html, /<meta property="og:title" content="Morning Tide by Eve Costa — Abremi">/);
+  assert.match(html, /<figure style="aspect-ratio:1600\/1200"><img /, 'a branded frame shows while the image loads');
   assert.match(html, /"@type":"VisualArtwork"/);
   assert.match(html, /data-to="\/#art\/w_1"/, 'people are sent on to the app');
   assert.match(html, /href="\/#art\/w_1">View on Abremi/);
@@ -39,7 +42,7 @@ test('an artwork share page carries the picture, title and artist for link previ
 test('an artist share page uses their newest work as the picture', async () => {
   const db = fakeDb({ artists: [ARTIST], artworks: [WORK] });
   const { html } = await createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })('artist', 'm_u1');
-  assert.match(html, /<title>Eve Costa · Abremi<\/title>/);
+  assert.match(html, /<title>Eve Costa — Abremi<\/title>/);
   assert.match(html, /og:type" content="profile"/);
   assert.match(html, /Painter in Lisbon, working in oil\./);
   assert.match(html, /Artist · Lisbon, PT/);
@@ -84,7 +87,7 @@ test('movement share pages: a founded movement from the database, classic styles
   assert.equal(status, 200);
   assert.match(db.calls[0].url, /\/rest\/v1\/rpc\/movement_page\?p_slug=tide-school$/);
   assert.deepEqual(db.calls.map((c) => c.auth), ['Bearer pk'], 'only the public key');
-  assert.match(html, /<title>Tide School · Art movement · Abremi<\/title>/);
+  assert.match(html, /<title>Tide School — Abremi<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/abremi\.app\/movement\/tide-school">/);
   assert.match(html, /Founded by Eve Costa · 2026/);
   assert.match(html, /artworks\/u1\/tide\.jpg/);

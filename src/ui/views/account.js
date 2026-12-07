@@ -79,7 +79,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired }) {
       <p class="fine">${t('Abremi is invite-only during the beta. Already a member? Leave this empty.')}</p>` : ''}
     ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
     <div class="detail-actions">${PremiumButton(auth.busy ? 'Sending…' : 'Email me a sign-in link', { act: 'send-link', size: 'lg', attrs: auth.busy ? 'disabled' : '' })}</div>
-    ${local ? `<p class="fine">${local === 1 ? t('The work you liked or saved on this device will be added to your account.') : t('The {n} works you liked or saved on this device will be added to your account.', { n: local })}</p>` : ''}
+    ${local ? `<p class="fine">${local === 1 ? t('The work you admired or treasured on this device will be added to your account.') : t('The {n} works you admired or treasured on this device will be added to your account.', { n: local })}</p>` : ''}
   </div>`;
 }
 
