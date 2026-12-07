@@ -1,13 +1,15 @@
 // /sitemap.xml: the home page plus a share page for every published member work and its artist,
 // so search engines can find them. Read with the public key: hidden and unreleased works are
-// left out by the database. Sample works are not listed.
+// left out by the database. Sample works are not listed. Movement pages: the classic styles and
+// every published founded movement.
 import { resolveConfig } from '../scripts/write-config.js';
 import { catalogReader, SITE, ID_RE } from './share.js';
+import { CLASSIC_SLUGS } from '../src/core/movements.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** works: [{ id, artist_id, updated_at }] → sitemap XML */
-export function sitemapXML(works) {
+/** works: [{ id, artist_id, updated_at }], movements: [{ slug }] → sitemap XML */
+export function sitemapXML(works, movements = []) {
   const urls = [{ loc: `${SITE}/` }];
   const artists = new Map();
   for (const w of works) {
@@ -17,6 +19,8 @@ export function sitemapXML(works) {
     if (!artists.has(w.artist_id) || day > artists.get(w.artist_id)) artists.set(w.artist_id, day);
   }
   for (const [id, day] of artists) urls.push({ loc: `${SITE}/artist/${encodeURIComponent(id)}`, lastmod: day });
+  for (const m of movements) if (ID_RE.test(m.slug || '')) urls.push({ loc: `${SITE}/movement/${encodeURIComponent(m.slug)}` });
+  for (const slug of CLASSIC_SLUGS) urls.push({ loc: `${SITE}/movement/${slug}` });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(u.lastmod)}</lastmod>` : ''}</url>`).join('\n')}
@@ -30,7 +34,11 @@ export function createSitemap(deps) {
   return async function sitemap() {
     if (!db.ready) return sitemapXML([]);
     try {
-      return sitemapXML(await db.get('artworks', 'owner_id=not.is.null&select=id,artist_id,updated_at&order=created_at.desc&limit=5000'));
+      const [works, movements] = await Promise.all([
+        db.get('artworks', 'owner_id=not.is.null&select=id,artist_id,updated_at&order=created_at.desc&limit=5000'),
+        db.get('rpc/movements_list', '').catch(() => []), // before migration 0026: none
+      ]);
+      return sitemapXML(works, Array.isArray(movements) ? movements : []);
     } catch {
       return sitemapXML([]);
     }

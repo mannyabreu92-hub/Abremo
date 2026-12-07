@@ -18,6 +18,8 @@ Abremi runs in two modes:
 | `migrations/down/0006_down.sql` | Undoes 0006 (drops its tables and columns, with their data, and restores the earlier functions). Not part of `setup.sql` |
 | `migrations/0025_weekly_digest.sql` | The weekly email (opt-in): a Sunday summary sent from the database through Resend (pg_net, key in Vault), one-tap unsubscribe |
 | `migrations/down/0025_down.sql` | Undoes 0025 |
+| `migrations/0026_movements.sql` | Movement pages: founded movements written and published by moderators, artists tag their own works; public pages at /movement/… (never part of rankings) |
+| `migrations/down/0026_down.sql` | Undoes 0026 (the works themselves are untouched) |
 | `migrations/0024_collector_alerts.sql` | Collector alerts: new work from followed artists (grouped), auction alerts, and per-member alert settings enforced on every notification |
 | `migrations/down/0024_down.sql` | Undoes 0024 |
 | `migrations/0021_active_since.sql` | Artists can give the year their career began ("Active since 1994"); display only |

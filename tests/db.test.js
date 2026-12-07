@@ -1193,7 +1193,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
-      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe'];
+      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags'];
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2028,6 +2028,61 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`drop schema net cascade; drop schema vault cascade`);
   });
 
+  // ——— 0026: movement pages ———
+  await t.test('movements: only moderators create and publish them, with sensible addresses, and it’s audited', () => {
+    const save = (who, slug, pub = true, name = 'Psycho-Expressionism') => as(who, `select admin_save_movement('${slug}', '${name}', 'Written by the team.', 'm_${E}', 2001, ${pub})`);
+    fails(A, `select admin_save_movement('test-move', 'Test', '', null, null, true)`, /Moderators only/);
+    fails('anon', `select admin_save_movement('test-move', 'Test', '', null, null, true)`, /permission denied/);
+    fails(A, `select admin_movements()`, /Moderators only/);
+    psql(`insert into admins (user_id) values ('${B}') on conflict do nothing`);
+    fails(B, `select admin_save_movement('Bad Slug!', 'X Y', '', null, null, true)`, /lowercase letters/);
+    fails(B, `select admin_save_movement('expressionism', 'Expressionism', '', null, null, true)`, /classic movement/);
+    fails(B, `select admin_save_movement('ok-slug', 'X', '', null, null, true)`, /name/);
+    fails(B, `select admin_save_movement('ok-slug', 'Okay', '', 'm_nobody', null, true)`, /No artist/);
+    const page = JSON.parse(save(B, 'psycho-expressionism', false));
+    assert.equal(page.founder_name, psql(`select name from artists where id = 'm_${E}'`));
+    assert.equal(as('anon', `select movement_page('psycho-expressionism') is null`), 't', 'unpublished: hidden from everyone else');
+    assert.equal(JSON.parse(as('anon', `select movements_list()`)).length, 0);
+    save(B, 'psycho-expressionism', true);
+    assert.equal(JSON.parse(as('anon', `select movements_list()`))[0].name, 'Psycho-Expressionism');
+    assert.equal(psql(`select count(*) from audit_events where target_type = 'movement' and target_id = 'psycho-expressionism'`), '2');
+    for (const who of [A, 'anon']) { noRowsFor(who, `select count(*) from movements`); noRowsFor(who, `select count(*) from artwork_movements`); }
+  });
+
+  await t.test('movements: artists tag only their own visible works; pages list only what everyone may see', () => {
+    const own = publishNew('Movement Piece').split('|')[0];
+    fails(A, `select set_artwork_movement('${own}', 'psycho-expressionism')`, /only tag your own/);
+    fails('anon', `select set_artwork_movement('${own}', 'psycho-expressionism')`, /permission denied/);
+    fails(E, `select set_artwork_movement('${own}', 'nope')`, /isn’t available/);
+    as(E, `select set_artwork_movement('${own}', 'psycho-expressionism')`);
+    let page = JSON.parse(as('anon', `select movement_page('psycho-expressionism')`));
+    assert.deepEqual(page.works.map((w) => w.id), [own]);
+    assert.ok(!JSON.stringify(page).match(/owner_id|email/), 'nothing private');
+    assert.ok(JSON.parse(as('anon', `select movement_tags()`)).some((x) => x.artwork_id === own && x.name === 'Psycho-Expressionism'));
+    assert.equal(JSON.parse(as('anon', `select movements_list()`))[0].works, 1);
+    psql(`update artworks set hidden = true where id = '${own}'`);
+    page = JSON.parse(as('anon', `select movement_page('psycho-expressionism')`));
+    assert.equal(page.works.length, 0, 'hidden works leave the page');
+    assert.ok(!JSON.parse(as('anon', `select movement_tags()`)).some((x) => x.artwork_id === own));
+    psql(`update artworks set hidden = false where id = '${own}'`);
+    as(E, `select set_artwork_movement('${own}', null)`);
+    assert.equal(JSON.parse(as('anon', `select movement_page('psycho-expressionism')`)).works.length, 0, 'untagged');
+    as(E, `select set_artwork_movement('${own}', 'psycho-expressionism')`);
+    // An unpublished movement can't take new works, and its page disappears.
+    as(B, `select admin_save_movement('psycho-expressionism', 'Psycho-Expressionism', 'Written by the team.', 'm_${E}', 2001, false)`);
+    fails(E, `select set_artwork_movement('${own}', 'psycho-expressionism')`, /isn’t available/);
+    assert.equal(JSON.parse(as('anon', `select movement_tags()`)).length, 0);
+    assert.equal(JSON.parse(as(B, `select movement_page('psycho-expressionism')`)).works.length, 1, 'moderators still see it');
+    as(B, `select admin_save_movement('psycho-expressionism', 'Psycho-Expressionism', 'Written by the team.', 'm_${E}', 2001, true)`);
+    psql(`delete from admins where user_id = '${B}'`);
+  });
+
+  await t.test('movements never touch the rankings', () => {
+    assert.equal(psql(`select coalesce(string_agg(p.proname, ','), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and (p.prosrc ~* '\\martwork_movements\\M' or p.prosrc ~* '\\mmovements\\M')
+        and p.proname !~ 'movement'`), '');
+  });
+
   await t.test('auctions never touch the rankings', () => {
     const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
@@ -2041,6 +2096,13 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
+  });
+
+  await t.test('0026 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0026_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('movements', 'artwork_movements')`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('movements', 'artwork_movements')`), '2');
   });
 
   await t.test('0025 can be undone, and setup.sql re-applies it', () => {

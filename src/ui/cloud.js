@@ -325,6 +325,30 @@ export async function createSupabaseCloud(url, key) {
     async setAlertSettings(changes) {
       return check(await sb.rpc('set_alert_settings', { p: changes }));
     },
+    // ——— Movements (0026) ———
+    /** Published founded movements: [{ slug, name, summary, founded_year, founder_artist_id, founder_name, works, artists }]. */
+    async movements() {
+      return check(await sb.rpc('movements_list')) || [];
+    },
+    /** One movement with its works, or null (unpublished ones only for moderators). */
+    async movementPage(slug) {
+      return check(await sb.rpc('movement_page', { p_slug: slug }));
+    },
+    /** [{ artwork_id, movement, name }] for every visible tagged work. */
+    async movementTags() {
+      return check(await sb.rpc('movement_tags')) || [];
+    },
+    /** Tag your own work with a published movement; null removes the tag. */
+    async setArtworkMovement(artworkId, slug) {
+      check(await sb.rpc('set_artwork_movement', { p_artwork: artworkId, p_movement: slug || null }));
+    },
+    async adminMovements() {
+      return check(await sb.rpc('admin_movements')) || [];
+    },
+    async saveMovement({ slug, name, summary, founder, year, published }) {
+      return check(await sb.rpc('admin_save_movement', { p_slug: slug, p_name: name, p_summary: summary || '', p_founder: founder || null,
+        p_year: year ? Number(year) : null, p_published: Boolean(published) }));
+    },
     async markNotificationsRead() {
       if (user) check(await sb.rpc('mark_notifications_read'));
     },

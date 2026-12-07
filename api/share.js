@@ -1,10 +1,11 @@
-// Share pages: abremi.app/art/ID and abremi.app/artist/ID.
+// Share pages: abremi.app/art/ID, abremi.app/artist/ID and abremi.app/movement/SLUG.
 // The app lives behind "#" addresses, which link previews (WhatsApp, iMessage, Instagram, X) and
 // search engines can't read. These small server pages carry the work's or artist's picture, title
 // and description as preview tags and plain text, then send people on to the same page in the app.
 // They read public catalogue data with the public key only; hidden and unreleased works stay
 // invisible (row-level security), and nothing private is shown.
 import { resolveConfig } from '../scripts/write-config.js';
+import { classicBySlug, CLASSIC_BLURBS } from '../src/core/movements.js';
 
 export const SITE = 'https://abremi.app';
 export const ID_RE = /^[A-Za-z0-9_@.-]{1,80}$/;
@@ -80,11 +81,35 @@ export function notFoundHTML() {
 export function createShare(deps) {
   const db = catalogReader(deps);
   return async function share(kind, id) {
-    if (!['art', 'artist'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
+    if (!['art', 'artist', 'movement'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
+    const classic = kind === 'movement' && classicBySlug(id);
+    if (classic) {
+      // A classic style: general art history, and the works on Abremi in that style.
+      const body = CLASSIC_BLURBS[classic];
+      return { status: 200, html: sharePageHTML({ kind, id: id.toLowerCase(), title: `${classic} · Art movements · Abremi`, description: clip(`${classic}. ${body} Original works in this style on Abremi.`, 200),
+        heading: classic, sub: 'Classic movement', body,
+        jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: classic, url: `${SITE}/movement/${id.toLowerCase()}`, description: body } }) };
+    }
     // Without a database (local runs), a plain page that still opens the right place in the app.
     if (!db.ready) return { status: 200, html: sharePageHTML({ kind, id, title: 'Abremi', description: 'Discover art. Shape culture.', heading: 'Abremi', sub: 'Discover art. Shape culture.' }) };
     try {
       const q = encodeURIComponent(id);
+      if (kind === 'movement') {
+        // Published founded movements only (the database returns null otherwise). Its text is the Abremi team's.
+        const m = await db.get('rpc/movement_page', `p_slug=${encodeURIComponent(id.toLowerCase())}`);
+        if (!m?.slug) return { status: 404, html: notFoundHTML() };
+        const cover = (m.works || [])[0];
+        const image = db.storage(cover?.image_path || cover?.thumb_path);
+        const founded = [m.founder_name ? `Founded by ${m.founder_name}` : 'Art movement', m.founded_year].filter(Boolean).join(' · ');
+        const n = (m.works || []).length;
+        const description = clip(m.summary || `${m.name}: ${founded}. ${n} work${n === 1 ? '' : 's'} on Abremi.`, 200);
+        return { status: 200, html: sharePageHTML({
+          kind, id: m.slug, title: `${m.name} · Art movement · Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${cover.artist}` : m.name,
+          width: cover?.width, height: cover?.height, heading: m.name, sub: founded, body: clip(m.summary, 600),
+          jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: m.name, url: `${SITE}/movement/${m.slug}`, ...(m.summary ? { description: clip(m.summary, 600) } : {}),
+            ...(image ? { image } : {}), ...(m.founder_name ? { creator: { '@type': 'Person', name: m.founder_name, ...(m.founder_artist_id ? { url: `${SITE}/artist/${m.founder_artist_id}` } : {}) } } : {}) },
+        }) };
+      }
       if (kind === 'art') {
         const [w] = await db.get('artworks', `id=eq.${q}&select=id,title,medium,year,description,dimensions,image_path,thumb_path,width,height,artist:artists(id,name,city,country)&limit=1`);
         if (!w) return { status: 404, html: notFoundHTML() };
@@ -119,7 +144,7 @@ export function createShare(deps) {
 }
 
 let share = null;
-/** Vercel entry point: /art/:id and /artist/:id are rewritten to /api/share?kind=…&id=… */
+/** Vercel entry point: /art/:id, /artist/:id and /movement/:id are rewritten to /api/share?kind=…&id=… */
 export default async function handler(req, res) {
   let cfg = { url: '', key: '' };
   try { cfg = resolveConfig(process.env); } catch { /* a secret key is never used here */ }
