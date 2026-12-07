@@ -28,7 +28,8 @@ import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/d
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
-import { welcomeCardHTML, tourSheet, joinPage, WELCOME_KEY } from './views/launch.js';
+import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from './views/launch.js';
+import { artistChecklist, inviteFromLink } from '../core/onboarding.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
@@ -211,7 +212,7 @@ const VIEWS = {
   collections: renderCollections, charts: renderCharts, scan: renderScan, profile: renderProfile, artist: renderArtistPage, admin: renderAdmin,
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
-  plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, certificate: renderCertificate,
+  plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop,
 };
 /** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
@@ -222,7 +223,7 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile' };
 
 function renderView() {
   const name = currentView();
@@ -1654,7 +1655,66 @@ const markWelcomed = () => { try { localStorage.setItem(WELCOME_KEY, '1'); } cat
 let tourStep = 0;
 
 function renderJoin(root) {
-  root.innerHTML = joinPage({ community: COMMUNITY, signedIn: Boolean(me), isArtist: state.user.role === 'artist' || Boolean(world.artistById[myArtistId()]), salesOn: Boolean(member.flags?.sales_enabled) });
+  const invite = inviteFromLink(route().param);
+  if (invite && !me) auth.invite = invite; // filled in on the sign-in form; the database still checks it
+  root.innerHTML = joinPage({ community: COMMUNITY, signedIn: Boolean(me), isArtist: state.user.role === 'artist' || Boolean(world.artistById[myArtistId()]),
+    salesOn: Boolean(member.flags?.sales_enabled), invite });
+}
+
+// ——— New-artist setup ———
+// Someone who starts from "Join as an artist" is set up as an artist once they've signed in, then
+// shown the checklist. The intent is a per-device convenience; the role itself is saved on the account.
+const JOIN_INTENT_KEY = 'abremi:join-artist';
+const joinIntent = {
+  set() { try { localStorage.setItem(JOIN_INTENT_KEY, String(Date.now())); } catch { /* private mode */ } },
+  take() {
+    try {
+      const at = Number(localStorage.getItem(JOIN_INTENT_KEY));
+      localStorage.removeItem(JOIN_INTENT_KEY);
+      return at > Date.now() - 864e5; // only for a sign-in started in the last day
+    } catch { return false; }
+  },
+};
+const CHECKLIST_HIDDEN_KEY = 'abremi:checklist-hidden';
+
+function myChecklist() {
+  const works = world.artworks.filter(isMine).length;
+  const follows = Object.keys(state.follows).filter((id) => world.artistById[id] && id !== myArtistId()).length;
+  return artistChecklist({ role: state.user.role, artist: world.artistById[myArtistId()] || null, works, follows });
+}
+
+function checklistCardHTML() {
+  if (!COMMUNITY || !me || state.user.role !== 'artist') return '';
+  const c = myChecklist();
+  if (c.complete) return '';
+  try { if (localStorage.getItem(CHECKLIST_HIDDEN_KEY)) return ''; } catch { /* show it */ }
+  return checklistHTML(c, { compact: true });
+}
+
+function renderWelcome(root) {
+  if (!COMMUNITY) { location.replace('#join'); return; }
+  if (!me) {
+    root.innerHTML = `<div class="shell">${EmptyState({ icon: 'lock', title: 'Sign in to set up your artist page', action: PremiumButton('Sign in', { act: 'join-artist' }) })}</div>`;
+    return;
+  }
+  root.innerHTML = checklistHTML(myChecklist());
+}
+
+/** Makes the signed-in member an artist (saved on the account), then opens the checklist. */
+async function becomeArtist() {
+  if (state.user.role !== 'artist') {
+    const before = state.user.role;
+    state.user.role = 'artist';
+    commit();
+    try { await cloud.updateProfile({ role: 'artist' }); }
+    catch (e) { state.user.role = before; commit(); toast(e?.message || 'Could not change your role.'); renderView(); return; }
+    toast('Welcome, artist. Here’s how to set up your page.', { force: true });
+  }
+  if (location.hash === '#welcome') renderView(); else location.hash = 'welcome';
+}
+
+function afterSignInIntent() {
+  if (me && joinIntent.take()) becomeArtist();
 }
 
 /** A 1080×1350 card (Instagram portrait) of a member's work with its title, artist and the Abremi mark. */
@@ -2646,8 +2706,10 @@ function renderProfile(root) {
   root.innerHTML = `<div class="shell profile">
     ${quickLinksHTML([['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
+    ${checklistCardHTML()}
     ${accountCard()}
     ${installCard()}
+    ${COMMUNITY && me && state.user.role === 'artist' ? `<p class="profile-setup-link"><a class="link-arrow" href="#welcome">${Icon('check', { size: 14 })} ${t('Getting started')}</a></p>` : ''}
     <header class="profile-hero">
       <span class="avatar avatar-xl avatar-me">${esc(initials(state.user.name))}</span>
       <div class="profile-id">
@@ -2769,6 +2831,8 @@ function renderProfile(root) {
         } catch { /* older browsers: the photo has to be chosen again */ }
       }
     }
+    // #profile/upload (from the setup checklist): go straight to the upload form.
+    if (route().param === 'upload' && !draft) requestAnimationFrame(() => form.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
   }
 }
 
@@ -3299,6 +3363,7 @@ async function signedIn(user) {
   await Promise.all([loadMembership().catch(() => {}), loadLoop()]);
   await loadSales();
   renderView();
+  afterSignInIntent();
 }
 
 async function signOut() {
@@ -3466,6 +3531,7 @@ async function connectCommunity() {
       me = user;
       await syncAccount({ importGuest: !state.account || switched });
       if (hadTokens) toast('Welcome to Abremi. Your votes now count.');
+      afterSignInIntent();
     } else {
       if (state.account) signedOut(); // session expired elsewhere
       await refreshCommunity();
@@ -3867,7 +3933,18 @@ const ACTIONS = {
   'tour-next': (el) => { tourStep = Number(el.dataset.v) || 0; refreshSheet(); },
   'tour-done': () => { markWelcomed(); closeSheet(); location.hash = 'discover'; },
   'welcome-dismiss': () => { markWelcomed(); renderView(); },
-  'join-artist': () => { location.hash = 'profile'; setTimeout(() => $('[data-act=set-role][data-v=artist]')?.click(), 300); },
+  'join-artist': () => {
+    if (!COMMUNITY) { location.hash = 'profile'; setTimeout(() => $('[data-act=set-role][data-v=artist]')?.click(), 300); return; }
+    if (me) return becomeArtist();
+    joinIntent.set();
+    openSignIn();
+  },
+  'set-role-artist': () => (me ? becomeArtist() : ACTIONS['join-artist']()),
+  'checklist-hide': () => {
+    try { localStorage.setItem(CHECKLIST_HIDDEN_KEY, '1'); } catch { /* nothing to remember */ }
+    toast('Hidden. Your steps are always at Profile → Getting started.', { force: true });
+    renderView();
+  },
   'share-card': async (el) => {
     const w = world.artworkById[el.dataset.id];
     try {
@@ -4105,6 +4182,10 @@ const ACTIONS = {
       await loadAdmin();
       toast(`Invite code ${code} created.`, { force: true, duration: 5000 });
     } catch (e) { toast(e?.message || 'Could not create it.', { force: true }); }
+  },
+  'invite-link': async (el) => {
+    const link = `${location.origin}${location.pathname}#join/${encodeURIComponent(el.dataset.v)}`;
+    try { await navigator.clipboard.writeText(link); toast('Invite link copied.'); } catch { toast(link, { duration: 8000 }); }
   },
   'invite-copy': async (el) => {
     try { await navigator.clipboard.writeText(el.dataset.v); toast('Copied.'); } catch { toast(el.dataset.v, { duration: 6000 }); }

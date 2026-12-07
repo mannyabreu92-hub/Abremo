@@ -43,7 +43,7 @@ const step = (name) => console.log(`✓ ${name}`);
   const text = await visitor.locator('.join-page').textContent();
   assert.match(text, /Be discovered for the work itself/);
   assert.match(text, /20%.*galleries commonly take around half/s);
-  assert.equal(await visitor.locator('.join-page [data-act=sign-in]').count() > 0, true);
+  assert.equal(await visitor.locator('.join-page [data-act=join-artist]').count() > 0, true);
   assert.equal(await visitor.locator('.footer-links a[href="#join"], #menu a[href="#join"]').count() > 0, true);
   step('the artist invitation page explains the offer and leads to sign-up');
 

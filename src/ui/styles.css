@@ -1619,3 +1619,32 @@ a.post-count:hover { color: var(--text); }
 .seg-gold a.is-on { background: var(--abremi-gold); color: var(--on-gold); font-weight: 500; }
 .popover-menu a, .popover-menu button { padding-block: 8px; }
 @media (max-width: 760px) { .popover-menu { max-height: calc(100dvh - 88px - 72px - env(safe-area-inset-bottom, 0px)); } }
+
+/* ——— New-artist setup (#welcome, Profile card, invite links) ——— */
+.btn-sm { height: 36px; padding: 0 14px; font-size: 13.5px; }
+.invite-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; margin-bottom: 20px; border-radius: var(--r-md);
+  border: 1px solid var(--gold-line); background: rgba(214,173,104,.07); color: var(--text); font-size: 14.5px; max-width: 640px; }
+.invite-banner .icon { color: var(--gold); flex: none; margin-top: 2px; }
+.welcome-page { max-width: 760px; padding-top: clamp(24px, 4vw, 48px); padding-bottom: 48px; }
+.checklist { display: grid; gap: 14px; }
+.checklist.is-compact { margin-bottom: 20px; }
+.checklist-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.checklist-count { font-size: 13.5px; color: var(--text-2); }
+.checklist-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.checklist-bar span { display: block; height: 100%; background: var(--gold); border-radius: inherit; transition: width .4s var(--ease); }
+.check-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.check-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(255,255,255,.02); }
+.check-step.is-next { border-color: var(--gold-line); }
+.check-step.is-done { opacity: .7; }
+.check-step .btn-ghost { border: 1px solid var(--line-strong); }
+.check-mark { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; }
+.check-step.is-done .check-mark { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.check-body { display: grid; gap: 2px; min-width: 0; }
+.check-body p, .check-body small { margin: 0; font-size: 13.5px; color: var(--text-2); }
+.checklist-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.profile-setup-link { margin: 0 0 12px; }
+@media (max-width: 560px) {
+  .check-step { grid-template-columns: 28px minmax(0, 1fr); }
+  .check-step > .btn { grid-column: 2; justify-self: start; }
+}

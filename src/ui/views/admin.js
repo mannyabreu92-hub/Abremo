@@ -114,7 +114,7 @@ export function betaHTML(invites, feedback, errors) {
       ${PremiumButton('Create invite code', { act: 'invite-create' })}</div>
     ${invites?.codes?.length ? `<ul class="grant-list">${invites.codes.slice(0, 30).map((c) => `<li class="grant-row">
       <span class="rank-text"><b class="invite-code">${esc(c.code)}</b><small>${c.uses} of ${c.max_uses} used${c.expires_at ? ` · until ${esc(day(c.expires_at))}` : ''}${c.note ? ` · ${esc(c.note)}` : ''}${c.revoked ? ' · revoked' : ''}</small></span>
-      ${c.revoked ? '' : `${PremiumButton('Copy', { act: 'invite-copy', variant: 'ghost', attrs: `data-v="${esc(c.code)}"` })}${PremiumButton('Revoke', { act: 'invite-revoke', variant: 'ghost', attrs: `data-v="${esc(c.code)}" data-danger` })}`}</li>`).join('')}</ul>` : ''}
+      ${c.revoked ? '' : `${PremiumButton('Copy', { act: 'invite-copy', variant: 'ghost', attrs: `data-v="${esc(c.code)}"` })}${PremiumButton('Copy link', { act: 'invite-link', variant: 'ghost', attrs: `data-v="${esc(c.code)}"` })}${PremiumButton('Revoke', { act: 'invite-revoke', variant: 'ghost', attrs: `data-v="${esc(c.code)}" data-danger` })}`}</li>`).join('')}</ul>` : ''}
     <h3 class="sub-head">Feedback (${feedback.length} open)</h3>
     ${feedback.length ? feedback.map((f) => `<article class="flag-card">
       <p class="eyebrow">${esc(FEEDBACK_KINDS[f.kind] || f.kind)} · ${esc(f.member || 'Member')} · ${esc(when(f.created_at))}${f.page ? ` · ${esc(f.page)}` : ''}</p>
