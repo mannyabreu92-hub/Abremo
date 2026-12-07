@@ -6739,12 +6739,25 @@ alter table public.digest_log enable row level security;
 revoke all on public.digest_log from anon, authenticated;
 
 -- ——— Settings: the weekly email joins the other alert switches ———
+-- Whether the weekly email can actually go out (pg_net and the Resend key in Vault are in place).
+-- The app shows the switch only then, so nobody turns on an email that wouldn't arrive.
+create or replace function public.digest_ready() returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare ok boolean := false;
+begin
+  if not exists (select 1 from pg_namespace where nspname = 'net') or not exists (select 1 from pg_namespace where nspname = 'vault') then return false; end if;
+  execute 'select exists (select 1 from vault.decrypted_secrets where name = ''resend_api_key'' and coalesce(decrypted_secret, '''') <> '''')' into ok;
+  return ok;
+exception when others then return false;
+end $$;
+revoke all on function public.digest_ready() from public, anon, authenticated;
+
 create or replace function public.my_alert_settings() returns json
 language sql stable security definer set search_path = public as $$
   select json_build_object(
     'new_work', coalesce(s.new_work, true), 'auctions', coalesce(s.auctions, true),
     'saved_works', coalesce(s.saved_works, true), 'social', coalesce(s.social, true),
-    'weekly_email', coalesce(s.weekly_email, false))
+    'weekly_email', coalesce(s.weekly_email, false), 'weekly_email_available', digest_ready())
   from (select 1) one left join alert_settings s on s.user_id = auth.uid()
   where auth.uid() is not null
 $$;

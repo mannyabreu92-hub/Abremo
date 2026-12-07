@@ -12,6 +12,7 @@ drop function if exists public.send_weekly_digests(uuid, boolean);
 drop function if exists public.digest_email(jsonb, uuid);
 drop function if exists public.html_esc(text);
 drop function if exists public.digest_for(uuid);
+-- digest_ready() is dropped after my_alert_settings() stops using it (below).
 drop table if exists public.digest_log;
 -- The settings functions go back to their 0024 form (without the weekly email).
 create or replace function public.my_alert_settings() returns json
@@ -37,6 +38,7 @@ begin
   where user_id = uid;
   return my_alert_settings();
 end $$;
+drop function if exists public.digest_ready();
 alter table public.app_settings drop column if exists digest_from;
 drop index if exists public.alert_settings_unsub_idx;
 alter table public.alert_settings drop column if exists digest_sent_at;

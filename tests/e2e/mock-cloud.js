@@ -130,7 +130,7 @@ window.__abremiCloud = async () => {
   const notify = (db, user_id, title, link) => (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id, kind: 'auction', title, link, created_at: new Date().toISOString(), read_at: null });
   // ——— Collector alerts (same rules as supabase/migrations/0024_collector_alerts.sql) ———
   const ALERT_GROUP = { new_work: 'new_work', drop_announced: 'new_work', drop_released: 'new_work', auction_started: 'auctions', auction_ending: 'auctions', artwork_alert: 'saved_works', comment: 'social' };
-  const alertPrefs = (db, uid) => ({ new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, ...(db.alertSettings || {})[uid] });
+  const alertPrefs = (db, uid) => ({ new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, weekly_email_available: db.digestReady !== false, ...(db.alertSettings || {})[uid] });
   const wantsAlert = (db, uid, kind) => !ALERT_GROUP[kind] || alertPrefs(db, uid)[ALERT_GROUP[kind]];
   const blockedPair = (db, a, b) => (db.blocks || []).some((x) => (x.user === a && x.blocked === b) || (x.user === b && x.blocked === a));
   const alertNewWork = (db, w) => {

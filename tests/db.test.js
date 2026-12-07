@@ -1916,9 +1916,9 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     fails('anon', `select my_alert_settings()`, /permission denied/);
     for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from alert_settings`);
     fails(A, `insert into alert_settings (user_id) values ('${A}')`, /permission denied/);
-    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false });
+    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, weekly_email_available: false });
     const after = JSON.parse(as(A, `select set_alert_settings('{"new_work": false, "social": false}')`));
-    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false, weekly_email: false });
+    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false, weekly_email: false, weekly_email_available: false });
     assert.deepEqual(JSON.parse(as(B, `select my_alert_settings()`)).new_work, true, 'each member has their own');
     psql(`update notifications set read_at = now() where kind = 'new_work'`);
     publishNew('Quiet One');
@@ -1995,7 +1995,9 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
         returns bigint language sql as $f$ insert into net.calls (url, body, headers) values (url, body, headers) returning id $f$;
       create schema if not exists vault; create table vault.decrypted_secrets (name text, decrypted_secret text);`);
     assert.equal(psql(`select send_weekly_digests()`), '0', 'no key in the Vault: nothing is sent');
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email_available, false, 'the switch stays hidden without the key');
     psql(`insert into vault.decrypted_secrets values ('resend_api_key', 're_test_key')`);
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email_available, true, 'and appears once the email can go out');
     assert.equal(psql(`select send_weekly_digests()`), '1', 'only Ana turned it on');
     const call = JSON.parse(psql(`select row_to_json(c) from net.calls c order by id desc limit 1`));
     assert.equal(call.url, 'https://api.resend.com/emails/batch');

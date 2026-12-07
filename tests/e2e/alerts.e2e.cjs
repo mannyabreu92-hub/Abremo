@@ -130,8 +130,16 @@ const step = (name) => console.log(`✓ ${name}`);
 
   // ——— The weekly email: off unless turned on; its unsubscribe link asks before acting ———
   assert.equal(await cy.locator('#alerts-card input[data-alert=weekly_email]').isChecked(), false, 'the weekly email is off by default');
+  // Before the email is set up on the server, its switch isn't shown at all.
+  await cy.evaluate(() => { const d = window.__mockdb.load(); d.digestReady = false; delete d.alertSettings; window.__mockdb.save(d); });
+  await cy.reload();
+  await cy.waitForSelector('#alerts-card input[data-alert=new_work]:not([disabled])');
+  assert.equal(await cy.locator('#alerts-card input[data-alert=weekly_email]').count(), 0, 'hidden until the email can go out');
+  await cy.evaluate(() => { const d = window.__mockdb.load(); delete d.digestReady; window.__mockdb.save(d); });
+  await cy.reload();
+  await cy.waitForSelector('#alerts-card input[data-alert=weekly_email]:not([disabled])');
   await cy.check('#alerts-card input[data-alert=weekly_email]');
-  await cy.waitForFunction(() => window.__mockdb.load().alertSettings['u-cy@example.com'].weekly_email === true);
+  await cy.waitForFunction(() => window.__mockdb.load().alertSettings?.['u-cy@example.com']?.weekly_email === true);
   const token = '3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42';
   const unsub = await cy.context().newPage();
   await unsub.goto(BASE + `api/unsubscribe?t=${token}`);
