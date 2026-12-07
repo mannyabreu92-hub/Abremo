@@ -3107,6 +3107,7 @@ const ALERT_OPTIONS = [
   ['auctions', 'Auctions', 'A work you saved goes up for auction, or an auction you bid on ends within the hour.'],
   ['saved_works', 'Works you saved', 'Price and availability changes.'],
   ['social', 'Comments', 'Comments on your posts and works.'],
+  ['weekly_email', 'Weekly email', 'A Sunday summary of new work, auctions and saved works, sent to your sign-in email. Off unless you turn it on. Every email has an unsubscribe link.'],
 ];
 function alertsCardHTML() {
   if (!COMMUNITY || !me || !cloud?.alertSettings) return '';
@@ -3121,7 +3122,7 @@ function alertsCardHTML() {
   return `<section class="panel alerts-card" id="alerts-card">
     <p class="eyebrow">${t('Alerts')}</p>
     <h3 class="sub-head">${t('Choose what you’re told about')}</h3>
-    <div class="alert-options">${ALERT_OPTIONS.map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
+    <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => k !== 'weekly_email' || alertPrefs?.weekly_email_available).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
       <span><b>${t(label)}</b><small>${t(note)}</small></span></label>`).join('')}</div>
     <p class="fine">${t('Messages, orders, sales and plan updates are always sent. Alerts appear under the bell.')}</p>
   </section>`;

@@ -128,6 +128,30 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.doesNotMatch(await cy.locator('#notifications').textContent(), /Quiet Tide/, 'switched off');
   step('members choose their alerts on the Profile; switched-off alerts don’t arrive');
 
+  // ——— The weekly email: off unless turned on; its unsubscribe link asks before acting ———
+  assert.equal(await cy.locator('#alerts-card input[data-alert=weekly_email]').isChecked(), false, 'the weekly email is off by default');
+  // Before the email is set up on the server, its switch isn't shown at all.
+  await cy.evaluate(() => { const d = window.__mockdb.load(); d.digestReady = false; delete d.alertSettings; window.__mockdb.save(d); });
+  await cy.reload();
+  await cy.waitForSelector('#alerts-card input[data-alert=new_work]:not([disabled])');
+  assert.equal(await cy.locator('#alerts-card input[data-alert=weekly_email]').count(), 0, 'hidden until the email can go out');
+  await cy.evaluate(() => { const d = window.__mockdb.load(); delete d.digestReady; window.__mockdb.save(d); });
+  await cy.reload();
+  await cy.waitForSelector('#alerts-card input[data-alert=weekly_email]:not([disabled])');
+  await cy.check('#alerts-card input[data-alert=weekly_email]');
+  await cy.waitForFunction(() => window.__mockdb.load().alertSettings?.['u-cy@example.com']?.weekly_email === true);
+  const token = '3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42';
+  const unsub = await cy.context().newPage();
+  await unsub.goto(BASE + `api/unsubscribe?t=${token}`);
+  assert.match(await unsub.textContent('h1'), /Stop the weekly email\?/);
+  await unsub.click('button[type=submit]');
+  await unsub.waitForSelector('h1');
+  assert.match(await unsub.textContent('h1'), /Something went wrong|You’re unsubscribed/, 'the button posts back to the same address');
+  await unsub.goto(BASE + 'api/unsubscribe?t=nope');
+  assert.match(await unsub.textContent('h1'), /This link doesn’t work/);
+  await unsub.close();
+  step('the weekly email is opt-in, and its unsubscribe link asks before turning it off');
+
   // ——— Fits a phone ———
   await cy.setViewportSize({ width: 360, height: 780 });
   await cy.goto(BASE + '#profile/alerts');

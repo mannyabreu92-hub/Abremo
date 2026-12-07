@@ -88,7 +88,7 @@ export function collectKeys() {
     'Buy now', 'Shop original art', 'Live auctions', 'Collections', 'Orders', 'Inbox', 'Studio', 'Plans', 'Arena', 'Rankings', 'Discover', 'Community', 'Auctions']);
   // Text from data, translated where it is shown.
   // Alert settings (ALERT_OPTIONS in app.js): each option's label and note.
-  add([...app.matchAll(/\n {2}\['(?:new_work|auctions|saved_works|social)', '([^']+)', '([^']+)'\],/g)].flatMap((m) => [m[1], m[2]]));
+  add([...app.matchAll(/\n {2}\['(?:new_work|auctions|saved_works|social|weekly_email)', '([^']+)', '([^']+)'\],/g)].flatMap((m) => [m[1], m[2]]));
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);
   add(ROLES.map((r) => r.label));

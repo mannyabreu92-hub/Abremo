@@ -1193,7 +1193,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
-      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction'];
+      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe'];
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1916,9 +1916,9 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     fails('anon', `select my_alert_settings()`, /permission denied/);
     for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from alert_settings`);
     fails(A, `insert into alert_settings (user_id) values ('${A}')`, /permission denied/);
-    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true });
+    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, weekly_email_available: false });
     const after = JSON.parse(as(A, `select set_alert_settings('{"new_work": false, "social": false}')`));
-    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false });
+    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false, weekly_email: false, weekly_email_available: false });
     assert.deepEqual(JSON.parse(as(B, `select my_alert_settings()`)).new_work, true, 'each member has their own');
     psql(`update notifications set read_at = now() where kind = 'new_work'`);
     publishNew('Quiet One');
@@ -1948,7 +1948,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.match(ending(C), /^Ending within the hour: .*You’re the highest bidder\.$/);
     assert.equal(psql(`select count(*) from notifications where kind = 'auction_ending' and link = 'auction/${five}'`), '2', 'once each');
     as(A, `select set_alert_settings('{"auctions": false}')`);
-    const six = as(E, `select create_auction('${psql(`select id from artworks where owner_id = '${E}' and id <> '${eArt}' and not hidden and (release_at is null or release_at <= now()) order by created_at limit 1`)}', 10000, null, ${inDays(1)})`);
+    const six = as(E, `select create_auction('${psql(`select id from artworks where owner_id = '${E}' and id <> '${eArt}' and not hidden and coalesce(availability, 'available') not in ('sold', 'not_for_sale') and (release_at is null or release_at <= now()) order by created_at limit 1`)}', 10000, null, ${inDays(1)})`);
     as(A, `select place_bid('${six}', 10000)`);
     psql(`update auctions set ends_at = now() + interval '30 minutes' where id = '${six}'`);
     psql(`select alert_auctions_ending()`);
@@ -1957,10 +1957,81 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`update auctions set status = 'cancelled' where id in ('${five}', '${six}')`);
   });
 
+  // ——— 0025: the weekly email ———
+  await t.test('weekly email: off by default, each member’s own choice, and its records are private', () => {
+    assert.equal(JSON.parse(as(B, `select my_alert_settings()`)).weekly_email, false, 'off unless turned on');
+    assert.equal(JSON.parse(as(A, `select set_alert_settings('{"weekly_email": true}')`)).weekly_email, true);
+    assert.equal(JSON.parse(as(B, `select my_alert_settings()`)).weekly_email, false);
+    for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from digest_log`);
+    for (const f of ['send_weekly_digests()', `send_test_digest('ana@example.com')`, `digest_for('${A}')`, 'digest_recent_results()']) {
+      fails(A, `select ${f}`, /permission denied/);
+      fails('anon', `select ${f}`, /permission denied/);
+    }
+  });
+
+  await t.test('weekly email: what goes in it, and nothing when there’s nothing new', () => {
+    publishNew('Digest <Dawn> & Co');
+    const d = JSON.parse(psql(`select digest_for('${A}')`));
+    assert.ok(d.works.some((w) => w.title === 'Digest <Dawn> & Co' && w.artist_id === `m_${E}`));
+    assert.equal(psql(`select digest_for('${E}') is null`), 't', 'nothing for the artist’s own work');
+    const mail = JSON.parse(psql(`select digest_email(digest_for('${A}'), '00000000-0000-0000-0000-00000000abcd')`));
+    assert.match(mail.subject, /^Your week on Abremi: \d+ new works?$/);
+    assert.match(mail.html, /Digest &lt;Dawn&gt; &amp; Co/, 'titles are escaped');
+    assert.ok(!mail.html.includes('<Dawn>'));
+    assert.match(mail.html, /https:\/\/abremi\.app\/art\/u_/);
+    assert.match(mail.html, /api\/unsubscribe\?t=00000000-0000-0000-0000-00000000abcd/);
+    assert.match(mail.text, /Unsubscribe: https:\/\/abremi\.app\/api\/unsubscribe\?t=/);
+    psql(`insert into member_blocks (user_id, blocked_id) values ('${E}', '${A}')`);
+    assert.ok(!JSON.parse(psql(`select coalesce(digest_for('${A}'), '{"works": []}')`)).works.some((w) => w.title === 'Digest <Dawn> & Co'), 'never from someone who blocked you');
+    psql(`delete from member_blocks where user_id = '${E}' and blocked_id = '${A}'`);
+  });
+
+  await t.test('weekly email: sent once a week through Resend, only with the Vault key, only to those who opted in', () => {
+    assert.equal(psql(`select send_weekly_digests()`), '0', 'no pg_net or Vault here: nothing is sent');
+    // Stand-ins for Supabase's pg_net and Vault, recording what would be sent.
+    psql(`create schema if not exists net; create table net.calls (id bigint generated always as identity, url text, body jsonb, headers jsonb);
+      create table net._http_response (id bigint, status_code integer, content text, error_msg text);
+      create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+        returns bigint language sql as $f$ insert into net.calls (url, body, headers) values (url, body, headers) returning id $f$;
+      create schema if not exists vault; create table vault.decrypted_secrets (name text, decrypted_secret text);`);
+    assert.equal(psql(`select send_weekly_digests()`), '0', 'no key in the Vault: nothing is sent');
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email_available, false, 'the switch stays hidden without the key');
+    psql(`insert into vault.decrypted_secrets values ('resend_api_key', 're_test_key')`);
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email_available, true, 'and appears once the email can go out');
+    assert.equal(psql(`select send_weekly_digests()`), '1', 'only Ana turned it on');
+    const call = JSON.parse(psql(`select row_to_json(c) from net.calls c order by id desc limit 1`));
+    assert.equal(call.url, 'https://api.resend.com/emails/batch');
+    assert.equal(call.headers.Authorization, 'Bearer re_test_key');
+    assert.equal(call.body.length, 1);
+    assert.deepEqual(call.body[0].to, ['ana@example.com']);
+    assert.equal(call.body[0].from, 'Abremi <alerts@abremi.app>');
+    assert.match(call.body[0].headers['List-Unsubscribe'], /^<https:\/\/abremi\.app\/api\/unsubscribe\?t=[0-9a-f-]{36}>$/);
+    assert.equal(call.body[0].headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    assert.equal(psql(`select send_weekly_digests()`), '0', 'once a week');
+    psql(`insert into net._http_response select id, 200, '{}', null from net.calls`);
+    assert.equal(psql(`select status_code || ':' || emails from digest_recent_results() limit 1`), '200:1');
+    // A test send goes out now, even with nothing new.
+    assert.equal(psql(`select send_test_digest('BEN@example.com')`), '1');
+    assert.match(psql(`select body->0->>'html' from net.calls order by id desc limit 1`), /Nothing new this week|<h2/);
+    assert.throws(() => psql(`select send_test_digest('nobody@example.com')`), /No member with that email/);
+  });
+
+  await t.test('weekly email: the unsubscribe link works without signing in, and only for its own member', () => {
+    const token = psql(`select unsub_token from alert_settings where user_id = '${A}'`);
+    assert.equal(as('anon', `select digest_unsubscribe('00000000-0000-0000-0000-000000000000')`), 'f');
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email, true);
+    assert.equal(as('anon', `select digest_unsubscribe('${token}')`), 't');
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).weekly_email, false);
+    assert.equal(JSON.parse(as(A, `select my_alert_settings()`)).new_work, true, 'other alerts are untouched');
+    psql(`update alert_settings set digest_sent_at = null`);
+    assert.equal(psql(`select send_weekly_digests()`), '0', 'unsubscribed members get nothing');
+    psql(`drop schema net cascade; drop schema vault cascade`);
+  });
+
   await t.test('auctions never touch the rankings', () => {
     const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
-    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert/.test(f)), []);
+    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert|digest/.test(f)), []);
   });
 
   await t.test('0022 can be undone, and setup.sql re-applies it', () => {
@@ -1970,6 +2041,14 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
+  });
+
+  await t.test('0025 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0025_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'alert_settings' and column_name in ('weekly_email', 'unsub_token')`), '0');
+    assert.deepEqual(Object.keys(JSON.parse(as(A, `select my_alert_settings()`))), ['new_work', 'auctions', 'saved_works', 'social']);
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'alert_settings' and column_name in ('weekly_email', 'unsub_token')`), '2');
   });
 
   await t.test('0024 can be undone, and setup.sql re-applies it', () => {

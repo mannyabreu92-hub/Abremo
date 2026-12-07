@@ -26,6 +26,12 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' }).end(badgeSVG(null));
     return;
   }
+  if (path === '/api/unsubscribe') { // the weekly email's unsubscribe page, without a database
+    const { createUnsubscribe } = await import('../api/unsubscribe.js');
+    const { status, html } = await createUnsubscribe({ fetchImpl: fetch })(req.method, new URL(req.url, 'http://x').searchParams.get('t') || '');
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
+    return;
+  }
   const share = path.match(/^\/(art|artist)\/([^/]+)$/);
   if (share || path === '/sitemap.xml') { // the share pages and sitemap, without a database (as on a fresh deploy)
     if (share) {
