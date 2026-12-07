@@ -16,6 +16,10 @@ Abremi runs in two modes:
 | `migrations/0004_role_applications.sql` | Critic & Collector applications, the admin list, and the review functions |
 | `migrations/0006_profiles_artworks_collections.sql` | Audit trail, artist profiles, artwork details (description, size, availability), collections; the shared catalog starts every work at the same battle rating |
 | `migrations/down/0006_down.sql` | Undoes 0006 (drops its tables and columns, with their data, and restores the earlier functions). Not part of `setup.sql` |
+| `migrations/0025_weekly_digest.sql` | The weekly email (opt-in): a Sunday summary sent from the database through Resend (pg_net, key in Vault), one-tap unsubscribe |
+| `migrations/down/0025_down.sql` | Undoes 0025 |
+| `migrations/0024_collector_alerts.sql` | Collector alerts: new work from followed artists (grouped), auction alerts, and per-member alert settings enforced on every notification |
+| `migrations/down/0024_down.sql` | Undoes 0024 |
 | `migrations/0021_active_since.sql` | Artists can give the year their career began ("Active since 1994"); display only |
 | `migrations/down/0021_down.sql` | Undoes 0021 |
 | `migrations/0020_verified_certificates.sql` | Verified artists (moderator-confirmed ✓) and certificates of authenticity for every paid sale, checkable by code |
@@ -162,6 +166,21 @@ Migration `0018_seasons.sql` adds:
 Supabase's built-in email sender is limited to a few sign-in emails per hour. Before inviting real users, set up a custom SMTP provider under **Authentication → Emails → SMTP Settings**. Resend and Postmark both have free tiers.
 
 To let people type a code instead of tapping the link (handy when the link opens in a different browser), add `{{ .Token }}` to the **Magic Link** email template under **Authentication → Emails → Templates**.
+
+## Weekly email
+
+Members can turn on a Sunday summary under **Profile → Alerts** (off by default). It is built and sent by the database (`send_weekly_digests()`, pg_cron job `abremi-weekly-digest`, Sundays 15:07 UTC) through Resend's API. Nothing is sent until all of these are in place:
+
+1. **Extensions** (Database → Extensions): `pg_cron` and `pg_net` switched on.
+2. **Resend**: the `abremi.app` domain verified, and an API key with sending access.
+3. **Vault** (Project Settings → Vault, or Integrations → Vault): a secret named exactly `resend_api_key` holding that key. The key never goes in code, migrations or chat.
+
+Check it from the SQL editor:
+
+- `select send_test_digest('you@example.com');` sends that member's email now, even if there's nothing new (returns 1).
+- `select * from digest_recent_results();` shows Resend's answer for recent sends (200 = accepted).
+
+The sender is `Abremi <alerts@abremi.app>` (`app_settings.digest_from`). Every email has an unsubscribe link (`/api/unsubscribe`, which asks before acting) and List-Unsubscribe headers for one-click unsubscribe in mail apps. Resend's free plan allows 100 emails a day.
 
 ## Tests
 

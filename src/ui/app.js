@@ -3107,6 +3107,7 @@ const ALERT_OPTIONS = [
   ['auctions', 'Auctions', 'A work you saved goes up for auction, or an auction you bid on ends within the hour.'],
   ['saved_works', 'Works you saved', 'Price and availability changes.'],
   ['social', 'Comments', 'Comments on your posts and works.'],
+  ['weekly_email', 'Weekly email', 'A Sunday summary of new work, auctions and saved works, sent to your sign-in email. Off unless you turn it on. Every email has an unsubscribe link.'],
 ];
 function alertsCardHTML() {
   if (!COMMUNITY || !me || !cloud?.alertSettings) return '';
