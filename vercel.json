@@ -44,6 +44,10 @@
       "destination": "/api/share?kind=artist&id=:id"
     },
     {
+      "source": "/movement/:id",
+      "destination": "/api/share?kind=movement&id=:id"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     }

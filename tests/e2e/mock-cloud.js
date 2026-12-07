@@ -34,6 +34,11 @@ window.__abremiCloud = async () => {
   // Same neutral default name as the database: never part of the email address.
   const profileOf = (db, id) => (db.profiles[id] ||= { id, created_at: new Date().toISOString(), name: `Member ${[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).toUpperCase().slice(0, 4).padEnd(4, '0')}`, country: 'US', role: 'fan', public_leaderboards: true });
   window.__mockdb = { load, save };
+  // Movements (0026): visible = published member work, not hidden, already released.
+  const CLASSIC_SLUGS = ['impressionism', 'expressionism', 'abstract', 'minimalism', 'pop-art', 'realism', 'surrealism', 'cubism', 'futurism', 'vaporwave'];
+  const mvVisible = (u) => !u.hidden && (!u.release_at || Date.parse(u.release_at) <= Date.now());
+  const mvWorks = (db, slug) => db.uploads.filter((u) => mvVisible(u) && (db.movementTags || []).some((x) => x.artwork_id === u.id && x.movement === slug));
+  const mvArtistName = (db, id) => (id ? (db.artists[id]?.name || seed.artists.find((a) => a.id === id)?.name || (id.startsWith('m_') && db.profiles[id.slice(2)] ? profileOf(db, id.slice(2)).name : null)) : null);
   const group = (rows, keyFn) => Object.values(rows.reduce((m, r) => { const k = keyFn(r); (m[k.key] ||= { ...k.out, n: 0 }).n++; return m; }, {}));
   // Same rules as 0007: own work and moderator-excluded reactions don't count; neither do self-follows.
   const ownerOf = (db, artworkId) => db.uploads.find((u) => u.id === artworkId)?.owner || null;
@@ -765,6 +770,70 @@ window.__abremiCloud = async () => {
       (db.alertSettings ||= {})[user.id] = next;
       save(db);
       return next;
+    },
+    // ——— Movements (same rules as supabase/migrations/0026_movements.sql) ———
+    async movements() {
+      await wait();
+      const db = load();
+      return (db.movements || []).filter((m) => m.published).map((m) => {
+        const works = mvWorks(db, m.slug);
+        return { slug: m.slug, name: m.name, summary: (m.summary || '').slice(0, 280), founded_year: m.founded_year, founder_artist_id: m.founder_artist_id,
+          founder_name: mvArtistName(db, m.founder_artist_id), works: works.length, artists: new Set(works.map((w) => w.artist_id)).size };
+      }).sort((a, b) => b.works - a.works || a.name.localeCompare(b.name));
+    },
+    async movementPage(slug) {
+      await wait();
+      const db = load();
+      const m = (db.movements || []).find((x) => x.slug === String(slug).trim().toLowerCase());
+      if (!m || !(m.published || (db.admins || []).includes(user?.id))) return null;
+      return { slug: m.slug, name: m.name, summary: m.summary, founded_year: m.founded_year, founder_artist_id: m.founder_artist_id,
+        founder_name: mvArtistName(db, m.founder_artist_id), published: m.published,
+        works: mvWorks(db, m.slug).reverse().map((u) => ({ id: u.id, artist_id: u.artist_id, title: u.title, artist: mvArtistName(db, u.artist_id), image_path: u.image_path, thumb_path: u.thumb_path })) };
+    },
+    async movementTags() {
+      await wait();
+      const db = load();
+      return (db.movementTags || []).flatMap((x) => {
+        const m = (db.movements || []).find((mm) => mm.slug === x.movement && mm.published);
+        return m && db.uploads.some((u) => u.id === x.artwork_id && mvVisible(u)) ? [{ artwork_id: x.artwork_id, movement: m.slug, name: m.name }] : [];
+      });
+    },
+    async setArtworkMovement(artworkId, slug) {
+      needUser(); await wait();
+      const db = load();
+      const u = db.uploads.find((x) => x.id === artworkId);
+      if (!u || (u.owner !== user.id && !(db.admins || []).includes(user.id))) throw new Error('You can only tag your own published works');
+      db.movementTags = (db.movementTags || []).filter((x) => x.artwork_id !== artworkId);
+      if (slug) {
+        if (!(db.movements || []).some((m) => m.slug === slug && m.published)) throw new Error('That movement isn’t available');
+        db.movementTags.push({ artwork_id: artworkId, movement: slug, tagged_by: user.id });
+      }
+      save(db);
+    },
+    async adminMovements() {
+      needUser(); await wait();
+      const db = load();
+      needAdmin(db);
+      return (db.movements || []).map((m) => ({ ...m, founder_name: mvArtistName(db, m.founder_artist_id), works: (db.movementTags || []).filter((x) => x.movement === m.slug).length }));
+    },
+    async saveMovement({ slug, name, summary, founder, year, published }) {
+      needUser(); await wait();
+      const db = load();
+      needAdmin(db);
+      const s = String(slug || '').trim().toLowerCase();
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) || s.length < 2 || s.length > 40) throw new Error('Use 2 to 40 lowercase letters, numbers and dashes for the address');
+      if (CLASSIC_SLUGS.includes(s)) throw new Error('That address belongs to a classic movement');
+      if (String(name || '').trim().length < 2 || String(name).trim().length > 60) throw new Error('Give the movement a name (2 to 60 characters)');
+      if (String(summary || '').length > 2000) throw new Error('Keep the description under 2,000 characters');
+      const f = String(founder || '').trim() || null;
+      if (f && !mvArtistName(db, f)) throw new Error('No artist with that id');
+      db.movements ||= [];
+      const existing = db.movements.find((m) => m.slug === s);
+      const row = { slug: s, name: String(name).trim(), summary: summary || '', founder_artist_id: f, founded_year: year ? Number(year) : null, published: Boolean(published) };
+      if (existing) Object.assign(existing, row); else db.movements.push(row);
+      (db.audit ||= []).unshift({ action: existing ? 'movement.updated' : 'movement.created', actor_email: user.email, created_at: new Date().toISOString(), details: { published: row.published } });
+      save(db);
+      return this.movementPage(s);
     },
     async markNotificationsRead() {
       const db = load();

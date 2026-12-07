@@ -12,6 +12,7 @@ import { KINDS, PHASE_LABEL, DEFAULT_RULES } from '../src/ui/views/arena.js';
 import { TASTE_TIERS, ACHIEVEMENTS } from '../src/core/taste.js';
 import { BADGES } from '../src/core/badges.js';
 import { artistChecklist } from '../src/core/onboarding.js';
+import { CLASSIC_BLURBS } from '../src/core/movements.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const STR = String.raw`'((?:\\.|[^'\\])*)'`;
@@ -29,9 +30,11 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Auctions (test mode).
   'renderAuctions', 'renderAuction', 'auctionSlotHTML',
   // Navigation: Shop and quick links.
-  'renderShop'];
+  'renderShop',
+  // Movement pages.
+  'movementSlotHTML', 'renderMovements', 'renderMovement'];
 /** View files that are translated in full. */
-export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js'];
+export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js'];
 
 function functionSource(src, name) {
   const start = src.search(new RegExp(String.raw`\n(async )?function ${name}\(`));
@@ -91,6 +94,7 @@ export function collectKeys() {
   add([...app.matchAll(/\n {2}\['(?:new_work|auctions|saved_works|social|weekly_email)', '([^']+)', '([^']+)'\],/g)].flatMap((m) => [m[1], m[2]]));
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);
+  add(Object.values(CLASSIC_BLURBS));
   add(ROLES.map((r) => r.label));
   add(['Critic reviews', 'Contemporary']);
   add(Object.values(SIGNALS).flatMap((s) => [s.label, s.desc]));

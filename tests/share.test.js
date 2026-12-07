@@ -74,3 +74,40 @@ test('the sitemap lists member works and their artists, read with the public key
   await createSitemap({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })();
   assert.match(db.calls[0].url, /owner_id=not\.is\.null/, 'member works only, never samples');
 });
+
+test('movement share pages: a founded movement from the database, classic styles from general art history', async () => {
+  const MOVE = { slug: 'tide-school', name: 'Tide School', summary: 'Painters of the shoreline.\n\nFounded in Lisbon.', founded_year: 2026, founder_artist_id: 'm_u1', founder_name: 'Eve Costa',
+    works: [{ id: 'w_1', artist_id: 'm_u1', title: 'Morning Tide', artist: 'Eve Costa', image_path: 'u1/tide.jpg', width: 1600, height: 1200 }] };
+  const db = fakeDb({ movement_page: MOVE });
+  const share = createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' });
+  const { status, html } = await share('movement', 'Tide-School');
+  assert.equal(status, 200);
+  assert.match(db.calls[0].url, /\/rest\/v1\/rpc\/movement_page\?p_slug=tide-school$/);
+  assert.deepEqual(db.calls.map((c) => c.auth), ['Bearer pk'], 'only the public key');
+  assert.match(html, /<title>Tide School · Art movement · Abremi<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/abremi\.app\/movement\/tide-school">/);
+  assert.match(html, /Founded by Eve Costa · 2026/);
+  assert.match(html, /artworks\/u1\/tide\.jpg/);
+  assert.match(html, /"@type":"CollectionPage"/);
+  assert.match(html, /data-to="\/#movement\/tide-school"/);
+  const gone = await createShare({ ...fakeDb({}), supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })('movement', 'draft-one');
+  assert.equal(gone.status, 404, 'unpublished or unknown movements are not shown');
+  const none = fakeDb({});
+  const classic = await createShare({ fetchImpl: none.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })('movement', 'pop-art');
+  assert.equal(classic.status, 200);
+  assert.match(classic.html, /<h1>Pop Art<\/h1>/);
+  assert.match(classic.html, /advertising, comics/);
+  assert.equal(none.calls.length, 0, 'classic pages need no database');
+});
+
+test('the sitemap lists the classic movements and published founded movements', async () => {
+  const xml = sitemapXML([], [{ slug: 'tide-school' }, { slug: 'bad slug' }]);
+  assert.match(xml, /<loc>https:\/\/abremi\.app\/movement\/tide-school<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/abremi\.app\/movement\/pop-art<\/loc>/);
+  assert.doesNotMatch(xml, /bad/);
+  const db = fakeDb({ artworks: [], movements_list: [{ slug: 'tide-school' }] });
+  const out = await createSitemap({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })();
+  assert.match(out, /movement\/tide-school/);
+  const old = await createSitemap({ fetchImpl: async (url) => (url.includes('rpc/') ? new Response('', { status: 404 }) : Response.json([])), supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })();
+  assert.match(old, /movement\/impressionism/, 'still works before the movements migration is run');
+});

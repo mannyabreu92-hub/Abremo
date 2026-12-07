@@ -25,7 +25,7 @@ export function adminPage(data, { roleLabel, competitionSection, contentSection 
     <header class="page-head page-head-row"><div><p class="eyebrow">Moderation</p><h1 class="display-lg">Applications</h1>
       <p class="muted">${queue.length} pending · ${verified.length} verified members</p></div>
       ${PremiumButton('Refresh', { act: 'admin-reload', variant: 'secondary' })}</header>
-    <nav class="chip-row chip-row-wrap admin-jump" aria-label="Jump to">${[['admin-posts', 'Posts'], ['admin-plans', 'Plans'], ['admin-galleries', 'Galleries'], ['admin-beta', 'Beta'], ['admin-guide', 'Guide'], ['integrity', 'Integrity']]
+    <nav class="chip-row chip-row-wrap admin-jump" aria-label="Jump to">${[['admin-posts', 'Posts'], ['admin-movements', 'Movements'], ['admin-plans', 'Plans'], ['admin-galleries', 'Galleries'], ['admin-beta', 'Beta'], ['admin-guide', 'Guide'], ['integrity', 'Integrity']]
       .map(([id, label]) => `<a class="chip" href="#admin" data-act="admin-jump" data-v="${id}">${label}</a>`).join('')}</nav>
     ${queue.length ? queue.map((a) => `<article class="app-card">
       <header><div><p class="eyebrow">${esc(roleLabel(a.role))} · ${new Date(a.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</p>

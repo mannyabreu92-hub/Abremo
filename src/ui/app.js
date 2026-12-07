@@ -25,6 +25,7 @@ import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
+import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
@@ -213,7 +214,7 @@ const VIEWS = {
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
   inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
-  community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop,
+  community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
 };
 /** #view or #view/param (e.g. #artist/a12). Unknown routes fall back to home. */
 function route() {
@@ -223,7 +224,7 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop' };
 
 function renderView() {
   const name = currentView();
@@ -800,6 +801,7 @@ function renderDiscover(root) {
       <p class="eyebrow">${t('Discover')}</p>
       <h1 class="display-md">${t('Art in every style')}</h1>
       <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and save it right here.')}</p>
+      <a class="link-arrow" href="#movements">${t('Art movements')} ${Icon('arrow', { size: 14 })}</a>
     </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
     ${body || EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
@@ -825,7 +827,7 @@ function artworkSheet(id) {
   return `<div class="detail-grid">
     <div class="detail-art">${ArtImage(w, { eager: true })}</div>
     <div class="detail-body">
-      <p class="eyebrow">${esc(t(categoryById[w.category].label))} · ${esc(t(w.style))}</p>
+      <p class="eyebrow">${esc(t(categoryById[w.category].label))} · <a class="eyebrow-link" href="#movement/${styleSlug(w.style)}">${esc(t(w.style))}</a></p>
       <h2 class="display-md" id="modal-title">${esc(w.title)}</h2>
       ${w.sample ? SampleNote('artwork') : ''}
       <div class="panel-artist">
@@ -840,6 +842,7 @@ function artworkSheet(id) {
         ${w.editionSize ? `<div><dt>${t('Edition')}</dt><dd>${t('Prints, edition of {size} · {left} left', { size: w.editionSize, left: Math.max(0, w.editionSize - (w.editionsSold || 0)) })}</dd></div>` : ''}
         ${w.sample ? '' : `<div><dt>${forSale(w) ? t('Price') : t('Availability')}</dt><dd>${forSale(w) ? (w.availability === 'on_request' ? t('On request') : money(w.price)) : esc(t(AVAILABILITY[w.availability]))}</dd></div>`}
       </dl>
+      ${COMMUNITY && w.member ? `<div class="movement-slot" data-movement-slot="${id}">${movementSlotHTML(w)}</div>` : ''}
       <div class="detail-actions">
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
         <button class="btn btn-icon${r === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${id}" aria-pressed="${r === 'super'}" aria-label="${t('Treasure')}">${Icon('treasure', { size: 18 })}</button>
@@ -1272,6 +1275,117 @@ function auctionSlotHTML(w) {
 }
 function fillAuctionSlots() {
   for (const el of $$('[data-auction-slot]')) el.innerHTML = auctionSlotHTML(world.artworkById[el.dataset.auctionSlot]);
+}
+
+// ——— Movements: founded movements (server, 0026) and the classic styles. Never part of rankings. ———
+const moves = { list: null, at: 0, loading: false, tags: null, tagsAt: 0, tagsLoading: false, pages: new Map(), limit: 24, slug: '',
+  admin: null, edit: null, error: '' };
+
+async function loadMovements() {
+  if (!cloud?.movements || moves.loading) return;
+  moves.loading = true;
+  try { moves.list = await cloud.movements(); } catch { moves.list ||= []; }
+  moves.at = Date.now();
+  moves.loading = false;
+  fillMovementSlots();
+  if (currentView() === 'movements' && !sheetRenderer) renderView();
+}
+
+async function loadMovementTags() {
+  if (!cloud?.movementTags || moves.tagsLoading) return;
+  moves.tagsLoading = true;
+  try { moves.tags = new Map((await cloud.movementTags()).map((x) => [x.artwork_id, x])); } catch { moves.tags ||= new Map(); }
+  moves.tagsAt = Date.now();
+  moves.tagsLoading = false;
+  fillMovementSlots();
+}
+
+async function loadMovementPage(slug) {
+  const prev = moves.pages.get(slug);
+  if (prev?.loading) return;
+  if (!cloud?.movementPage) { moves.pages.set(slug, { m: null, at: Date.now() }); return; }
+  moves.pages.set(slug, { ...prev, loading: true, at: prev?.at || 0 });
+  let m = prev?.m;
+  try { m = await cloud.movementPage(slug); } catch { m ??= null; }
+  moves.pages.set(slug, { m: m ?? null, at: Date.now(), loading: false });
+  if (currentView() === 'movement' && route().param.toLowerCase() === slug && !sheetRenderer) renderView();
+}
+
+/** On a member work: its founded movement (a link), and for its artist a menu to choose one. */
+function movementSlotHTML(w) {
+  if (!COMMUNITY || !w?.member) return '';
+  if (moves.tags == null || Date.now() - moves.tagsAt > 60_000) setTimeout(loadMovementTags, 0);
+  const tag = moves.tags?.get(w.id);
+  const link = tag ? `<a class="tag tag-gold movement-tag" href="#movement/${encodeURIComponent(tag.movement)}">${Icon('compass', { size: 14 })} ${esc(t('Movement: {name}', { name: tag.name }))}</a>` : '';
+  if (!isMine(w)) return link;
+  if (moves.list == null || Date.now() - moves.at > 60_000) setTimeout(loadMovements, 0);
+  if (!moves.list?.length) return link;
+  const options = [{ value: '', label: t('No founded movement') }, ...moves.list.map((m) => ({ value: m.slug, label: m.name }))];
+  return `${link}<label class="field movement-pick"><span>${t('Your work’s movement')}</span>
+    <select data-movement-for="${esc(w.id)}">${options.map((o) => `<option value="${esc(o.value)}" ${o.value === (tag?.movement || '') ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+}
+function fillMovementSlots() {
+  for (const el of $$('[data-movement-slot]')) {
+    if (el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') continue;
+    const html = movementSlotHTML(world.artworkById[el.dataset.movementSlot]);
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+}
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest?.('select[data-movement-for]');
+  if (!sel) return;
+  const id = sel.dataset.movementFor;
+  sel.disabled = true;
+  try {
+    await cloud.setArtworkMovement(id, sel.value || null);
+    const m = moves.list?.find((x) => x.slug === sel.value);
+    moves.tags ||= new Map();
+    if (m) moves.tags.set(id, { artwork_id: id, movement: m.slug, name: m.name }); else moves.tags.delete(id);
+    moves.pages.clear();
+    moves.at = 0;
+    sel.blur();
+    fillMovementSlots();
+    toast(m ? t('Tagged with {name}', { name: m.name }) : t('Movement removed'), { force: true });
+  } catch (err) {
+    sel.disabled = false;
+    toast(err?.message || t('Couldn’t save. Try again.'), { force: true });
+  }
+});
+
+/** Empty the admin form before it's redrawn, so keepFields doesn't bring old text back. */
+function clearMovementForm() {
+  for (const el of $$('#movement-form input[id], #movement-form textarea[id]')) el.value = '';
+}
+
+function renderMovements(root) {
+  if (COMMUNITY && (moves.list == null || Date.now() - moves.at > 60_000)) setTimeout(loadMovements, 0);
+  const classic = STYLES.map((s) => ({ slug: styleSlug(s), name: s, works: world.artworks.filter((w) => w.style === s).length }));
+  root.innerHTML = movementsIndexPage({ founded: COMMUNITY ? moves.list : [], classic });
+}
+
+function renderMovement(root) {
+  const slug = route().param.toLowerCase();
+  if (moves.slug !== slug) { moves.slug = slug; moves.limit = 24; }
+  const classic = STYLES.find((s) => styleSlug(s) === slug);
+  const artistsOf = (works) => [...new Set(works.map((w) => w.artistId))].map((id) => world.artistById[id]).filter(Boolean).slice(0, 12)
+    .map((a) => ArtistCard(a, { cover: works.find((w) => w.artistId === a.id), following: !!state.follows[a.id] }));
+  if (classic) {
+    // Member work first, then the starter catalogue; never ordered by score.
+    const works = world.artworks.filter((w) => w.style === classic).sort((a, b) => Number(Boolean(b.member)) - Number(Boolean(a.member)));
+    root.innerHTML = movementPage({ m: {}, classic, worksHTML: works.slice(0, moves.limit).map((w) => card(w)), more: works.length > moves.limit,
+      artistsHTML: artistsOf(works) });
+    return;
+  }
+  const entry = moves.pages.get(slug);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 30_000)) setTimeout(() => loadMovementPage(slug), 0);
+  const m = entry?.m;
+  if (!m) { root.innerHTML = movementPage({ m: entry && !entry.loading ? null : undefined }); return; }
+  const works = (m.works || []).map((x) => world.artworkById[x.id]).filter(Boolean);
+  const founder = m.founder_artist_id && world.artistById[m.founder_artist_id];
+  const founderHTML = founder ? `${t('Founded by')} <button class="link" data-act="artist" data-id="${esc(founder.id)}">${esc(founder.name)}</button>`
+    : m.founder_name ? esc(t('Founded by {name}', { name: m.founder_name })) : '';
+  root.innerHTML = movementPage({ m, founderHTML, worksHTML: works.slice(0, moves.limit).map((w) => card(w)), more: works.length > moves.limit,
+    artistsHTML: artistsOf(works) });
 }
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
@@ -2394,7 +2508,7 @@ function renderExplore(root) {
   ].filter(Boolean);
   root.innerHTML = `<div class="shell explore">
     <header class="page-head page-head-row">
-      <div><p class="eyebrow">${t('Explore')}</p><h1 class="display-lg">${t('The full collection')}</h1><p class="muted">${tn(all.length, '{n} work', '{n} works')}</p></div>
+      <div><p class="eyebrow">${t('Explore')}</p><h1 class="display-lg">${t('The full collection')}</h1><p class="muted">${tn(all.length, '{n} work', '{n} works')} · ${explore.style ? `<a class="link" href="#movement/${styleSlug(explore.style)}">${t('About this movement')}</a>` : `<a class="link" href="#movements">${t('Art movements')}</a>`}</p></div>
       <div class="toolbar-inline">
         ${Select('explore-style', [{ value: '', label: t('All movements') }, ...STYLES.map((s) => ({ value: s, label: t(s) }))], explore.style, t('Movement'))}
         ${Select('explore-sort', Object.entries(SORTS).map(([k, v]) => ({ value: k, label: t(v.label) })), explore.sort, t('Sort'))}
@@ -3088,7 +3202,7 @@ function closeSearch() {
 function searchResultsHTML(q) {
   const query = q.trim().toLowerCase();
   if (!query) {
-    return `<p class="eyebrow">${t('Browse movements')}</p><div class="chip-row chip-row-wrap">${STYLES.map((s) => `<button class="chip" data-act="search-term" data-v="${esc(s)}">${esc(t(s))}</button>`).join('')}</div>
+    return `<p class="eyebrow">${t('Browse movements')}</p><div class="chip-row chip-row-wrap">${STYLES.map((s) => `<button class="chip" data-act="search-term" data-v="${esc(s)}">${esc(t(s))}</button>`).join('')}<a class="chip" href="#movements">${t('All movements')} ${Icon('arrow', { size: 12 })}</a></div>
       <p class="eyebrow">${t('Mediums')}</p><div class="chip-row chip-row-wrap">${CATEGORIES.map((c) => `<button class="chip" data-act="search-term" data-v="${esc(c.label)}">${esc(t(c.label))}</button>`).join('')}</div>`;
   }
   const hit = (s) => String(s).toLowerCase().includes(query);
@@ -3303,6 +3417,7 @@ async function loadAdmin() {
       cloud.disputes ? cloud.disputes().catch(() => []) : [],
     ]);
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
+    moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
     adminData = { queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
@@ -3326,8 +3441,11 @@ function renderAdmin(root) {
   const v = lazyPage(root, 'admin');
   if (!v) return;
   const contentSection = `<section class="section section-tight" id="admin-posts">${SectionHeader({ eyebrow: 'Community', title: 'Reported posts and comments' })}
-      ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>`;
-  root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, contentSection, planSearch: member.planSearch });
+      ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>
+    <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
+      <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
+      ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
+  keepFields(root, () => { root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, contentSection, planSearch: member.planSearch }); });
 }
 
 // ——— Install as an app ———
@@ -4474,6 +4592,37 @@ const ACTIONS = {
       el.disabled = false;
       fail(e?.message || 'Could not save your profile. Try again.');
     }
+  },
+  'share-movement': async (el) => {
+    const url = shareURL('movement', el.dataset.id);
+    const name = $('.movement-head h1')?.textContent || 'Abremi';
+    try {
+      if (navigator.share) await navigator.share({ title: `${name} on Abremi`, url });
+      else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
+    } catch { /* share sheet dismissed */ }
+  },
+  'movement-more': () => { moves.limit += 24; renderView(); },
+  'movement-edit': (el) => { clearMovementForm(); moves.edit = moves.admin?.find((m) => m.slug === el.dataset.id) || null; moves.error = ''; renderView(); $('#movement-form')?.scrollIntoView({ block: 'center' }); },
+  'movement-new': () => { clearMovementForm(); moves.edit = null; moves.error = ''; renderView(); },
+  'movement-save': async (el) => {
+    const f = $('#movement-form');
+    const v = (k) => f.elements[k].value.trim();
+    el.disabled = true;
+    try {
+      await cloud.saveMovement({ slug: v('slug'), name: v('name'), summary: f.elements.summary.value.replace(/\r/g, '').trim(), founder: v('founder'), year: v('year'),
+        published: f.elements.published.checked });
+      moves.admin = await cloud.adminMovements();
+      moves.edit = null;
+      moves.error = '';
+      moves.at = 0;
+      clearMovementForm();
+      moves.pages.clear();
+      toast('Movement saved', { force: true });
+    } catch (e) {
+      moves.error = e?.message || 'Could not save the movement.';
+    }
+    renderView();
+    $('#admin-movements')?.scrollIntoView({ block: 'start' });
   },
   'share-artist': async (el) => {
     const a = world.artistById[el.dataset.id];
