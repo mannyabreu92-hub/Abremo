@@ -997,6 +997,14 @@ button.tag:hover { color: var(--text); }
 .pick.is-on { border-color: var(--abremi-border-gold); background: var(--abremi-gold-muted); color: var(--abremi-gold-light); }
 .check { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
 .check input { width: 18px; height: 18px; accent-color: var(--abremi-gold); }
+.alerts-card { margin-top: 16px; }
+.alert-options { display: grid; gap: 12px; margin: 12px 0; }
+.alert-option { align-items: flex-start; }
+.alert-option input { flex: none; margin-top: 2px; }
+.alert-option span { display: grid; gap: 2px; min-width: 0; }
+.alert-option b { color: var(--text); font-weight: 500; }
+.alert-option small { color: var(--muted); font-size: 13px; }
+.popover-foot { display: flex; justify-content: flex-end; padding: 10px 14px 4px; font-size: 13px; border-top: 1px solid var(--line); margin-top: 4px; }
 
 /* ——— Mobile ——— */
 @media (max-width: 960px) {

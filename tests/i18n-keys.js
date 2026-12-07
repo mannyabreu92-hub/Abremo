@@ -23,7 +23,7 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode',
   // Phase 2: Arena, Rankings, Collections, Profile and notifications.
   'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',
-  'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'streakCardHTML', 'renderNotifications',
+  'renderCollections', 'sparkline', 'tasteCardHTML', 'renderProfile', 'alertsCardHTML', 'bindAlertsCard', 'streakCardHTML', 'renderNotifications',
   // Community (posts, comments).
   'renderCommunity', 'renderPost', 'artistPostsHTML', 'homePostsHTML', 'discoverSection',
   // Auctions (test mode).
@@ -87,6 +87,8 @@ export function collectKeys() {
   add(['Fan', 'Artist', 'Critic', 'Collector', 'Member', 'Everyone', 'Following', 'Posts', 'Discover artists', 'Live', 'Ended',
     'Buy now', 'Shop original art', 'Live auctions', 'Collections', 'Orders', 'Inbox', 'Studio', 'Plans', 'Arena', 'Rankings', 'Discover', 'Community', 'Auctions']);
   // Text from data, translated where it is shown.
+  // Alert settings (ALERT_OPTIONS in app.js): each option's label and note.
+  add([...app.matchAll(/\n {2}\['(?:new_work|auctions|saved_works|social)', '([^']+)', '([^']+)'\],/g)].flatMap((m) => [m[1], m[2]]));
   add(CATEGORIES.map((c) => c.label));
   add(STYLES);
   add(ROLES.map((r) => r.label));

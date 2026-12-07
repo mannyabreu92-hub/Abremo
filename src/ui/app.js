@@ -2714,6 +2714,7 @@ function renderProfile(root) {
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
     ${checklistCardHTML()}
     ${accountCard()}
+    ${alertsCardHTML()}
     ${installCard()}
     ${COMMUNITY && me && state.user.role === 'artist' ? `<p class="profile-setup-link"><a class="link-arrow" href="#welcome">${Icon('check', { size: 14 })} ${t('Getting started')}</a></p>` : ''}
     <header class="profile-hero">
@@ -2790,6 +2791,8 @@ function renderProfile(root) {
     <div class="profile-foot">${PremiumButton('About Abremi', { act: 'about', variant: 'ghost' })}${COMMUNITY && me ? PremiumButton('Your interests', { act: 'interests-open', variant: 'ghost' }) : ''}${COMMUNITY ? PremiumButton('Send feedback', { act: 'feedback-open', variant: 'ghost' }) : ''}${PremiumButton('Reset demo data', { act: 'reset', variant: 'ghost', attrs: 'data-danger' })}</div>
   </div>`;
 
+  bindAlertsCard(root);
+  if (route().param === 'alerts') requestAnimationFrame(() => $('#alerts-card', root)?.scrollIntoView({ block: 'center' }));
   $('#public-leaderboards', root)?.addEventListener('change', (e) => {
     state.user.publicLeaderboards = e.target.checked;
     commit();
@@ -3096,6 +3099,50 @@ function searchResultsHTML(q) {
     ${works.length ? `<p class="eyebrow">${t('Works')}</p><ol class="rank-list">${works.map((w) => `<li><button class="rank-row" data-act="search-open" data-kind="artwork" data-id="${w.id}"><span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b>${esc(w.title)}</b><small>${esc(artistOf(w).name)} · ${esc(t(w.style))}</small></span>${Icon('arrow', { size: 16 })}</button></li>`).join('')}</ol>` : ''}`;
 }
 
+// ——— Alert settings (which groups of alerts you get; stored on the server) ———
+let alertPrefs = null;
+let alertPrefsLoading = false;
+const ALERT_OPTIONS = [
+  ['new_work', 'New work from artists you follow', 'New works and scheduled drops. Several works at once arrive as one alert.'],
+  ['auctions', 'Auctions', 'A work you saved goes up for auction, or an auction you bid on ends within the hour.'],
+  ['saved_works', 'Works you saved', 'Price and availability changes.'],
+  ['social', 'Comments', 'Comments on your posts and works.'],
+];
+function alertsCardHTML() {
+  if (!COMMUNITY || !me || !cloud?.alertSettings) return '';
+  if (!alertPrefs && !alertPrefsLoading) {
+    alertPrefsLoading = true;
+    cloud.alertSettings().then((p) => { alertPrefs = p; }).catch(() => {}).finally(() => {
+      alertPrefsLoading = false;
+      const card = $('#alerts-card');
+      if (card && alertPrefs) { card.outerHTML = alertsCardHTML(); bindAlertsCard(document); }
+    });
+  }
+  return `<section class="panel alerts-card" id="alerts-card">
+    <p class="eyebrow">${t('Alerts')}</p>
+    <h3 class="sub-head">${t('Choose what you’re told about')}</h3>
+    <div class="alert-options">${ALERT_OPTIONS.map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
+      <span><b>${t(label)}</b><small>${t(note)}</small></span></label>`).join('')}</div>
+    <p class="fine">${t('Messages, orders, sales and plan updates are always sent. Alerts appear under the bell.')}</p>
+  </section>`;
+}
+function bindAlertsCard(root) {
+  for (const box of root.querySelectorAll('#alerts-card input[data-alert]')) {
+    box.addEventListener('change', async () => {
+      const k = box.dataset.alert;
+      const on = box.checked;
+      box.disabled = true;
+      try {
+        alertPrefs = await cloud.setAlertSettings({ [k]: on });
+        toast(t('Alert settings saved'), { force: true });
+      } catch (e) {
+        box.checked = !on;
+        toast(e.message || t('Couldn’t save. Try again.'), { force: true });
+      } finally { box.disabled = false; }
+    });
+  }
+}
+
 // ——— Notifications (derived from your own activity; nothing invented) ———
 let serverNotifications = [];
 async function loadNotifications() {
@@ -3143,7 +3190,7 @@ function renderNotifications() {
   const items = notifications();
   $('#notifications').innerHTML = `<p class="popover-title">${t('Notifications')}</p>${items.length
     ? items.map((n) => `<button class="notif" role="menuitem" data-act="${n.act}" data-id="${n.id}"><span>${n.text}</span><small>${new Date(n.at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></button>`).join('')
-    : `<div class="popover-empty">${Icon('bell', { size: 22 })}<p>${t('Follow artists, review, or acquire a work. Updates appear here.')}</p></div>`}`;
+    : `<div class="popover-empty">${Icon('bell', { size: 22 })}<p>${t('Follow artists, review, or acquire a work. Updates appear here.')}</p></div>`}${COMMUNITY && me && cloud?.alertSettings ? `<a class="popover-foot link-arrow" href="#profile/alerts">${t('Alert settings')} ${Icon('arrow', { size: 14 })}</a>` : ''}`;
 }
 
 function togglePopover(id, btn) {
@@ -3388,6 +3435,7 @@ function signedOut() {
   sharedCollections.clear();
   serverAchievements.earned = [];
   serverNotifications = [];
+  alertPrefs = null;
   Object.assign(radar, { list: null, scheduled: [] });
   Object.assign(careers, { usage: null, exhibitions: null });
   Object.assign(member, { mine: undefined, gallery: undefined, busy: '', planSearch: { query: '', results: null } });
