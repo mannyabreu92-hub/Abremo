@@ -17,8 +17,8 @@ const STR = String.raw`'((?:\\.|[^'\\])*)'`;
 const unq = (s) => s.replace(/\\'/g, "'");
 
 /** The app.js functions that make up the translated screens. */
-export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'footerHTML', 'langPickerHTML', 'swipeCardHTML', 'discoverPanelHTML',
-  'renderDiscover', 'applySwipe', 'artworkSheet', 'renderArtworkPage', 'contactSheet', 'renderExplore', 'renderArtistPage', 'renderArtists',
+export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'footerHTML', 'langPickerHTML', 'discoverRowHTML',
+  'renderDiscover', 'artworkSheet', 'renderArtworkPage', 'contactSheet', 'renderExplore', 'renderArtistPage', 'renderArtists',
   'emergingHTML', 'searchResultsHTML', 'renderOrders', 'renderCertificate', 'sendLink', 'verifyCode',
   // Phase 2: Arena, Rankings, Collections, Profile and notifications.
   'renderBattle', 'rankRow', 'memberRow', 'membersBoardsHTML', 'countryRow', 'chartStatusHTML', 'renderCharts',

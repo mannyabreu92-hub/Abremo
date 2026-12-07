@@ -3,7 +3,7 @@ import { ALL_COUNTRY_CODES } from '../core/countries.js';
 import { buildSeedWorld, CATEGORIES, STYLES, COUNTRIES, PALETTES, CURRENT_YEAR, categoryById, countryByCode } from '../core/seed.js';
 import { ROLES, ROLE_WEIGHTS, SAVE_MULTIPLIER, influenceBreakdown, emptyRoleCounts } from '../core/scoring.js';
 import { battleResult, expectedScore, pickBattlePair, kFactor, LOSS_FACTOR, START_RATING } from '../core/elo.js';
-import { nextArtwork, updateTaste, topStyles, EXPLOIT_RATIO } from '../core/feed.js';
+import { updateTaste, topStyles, EXPLOIT_RATIO } from '../core/feed.js';
 import { checkoutBreakdown } from '../core/marketplace.js';
 import { BADGES, BADGE_RULES, userBadges } from '../core/badges.js';
 import { rankMap, movement, rollSnapshot, hourKey } from '../core/rankings.js';
@@ -24,7 +24,7 @@ import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEd
 import { howRankedSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
-import { interestsOf, suggestArtists, freshWorks } from '../core/discover.js';
+import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
@@ -75,8 +75,7 @@ let world = createWorld(seed, viewState());
 const rng = mulberry32((Date.now() ^ 0x9e3779b9) >>> 0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-let deck = [];
-const discover = { category: '' };
+const discover = { category: '', styles: 6 };
 let battlePair = null;
 let battleOutcome = null; // { winner: index, res, crowd }
 const charts = { tab: 'global', expanded: '', country: '', category: '', memberCountry: '', memberSeason: '', memberMedium: '' };
@@ -295,7 +294,7 @@ const impressionObserver = COMMUNITY && 'IntersectionObserver' in window
 function observeImpressions() {
   if (!impressionObserver) return;
   impressionObserver.disconnect();
-  $$('#view .art-frame[data-id], #view .swipe-card.is-top[data-id], #view .rank-row[data-act=artwork][data-id]').forEach((el) => impressionObserver.observe(el));
+  $$('#view .art-frame[data-id], #view .rank-row[data-act=artwork][data-id]').forEach((el) => impressionObserver.observe(el));
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushEvents(); });
 
@@ -530,10 +529,10 @@ function react(art, kind) {
   else next = prev === 'super' ? 'like' : 'super';
   if (purchased && prev === 'super') return toast('Purchased works stay in your collection.');
   setReaction(art, next);
-  deck = deck.filter((d) => d.artwork.id !== art.id);
   if (next === 'super' && !counts()) toast(`Saved “${art.title}” to your collection`);
   else if (next === 'like' && !counts() && nudgeSignIn.done) toast('Liked');
   syncReactionButtons(art.id);
+  if (next && currentView() === 'discover') setTimeout(maybeAskInterests, 450);
 }
 
 function syncReactionButtons(id) {
@@ -760,165 +759,51 @@ function footerHTML() {
     ${langPickerHTML('footer-lang')}</footer>`;
 }
 
-// ——— Discover (swipe) ———
-function fillDeck() {
-  const seen = new Set([...Object.keys(state.interactions), ...deck.map((d) => d.artwork.id)]);
-  const pool = catalog().filter((a) => !discover.category || a.category === discover.category);
-  const preferred = interestPool(pool);
-  while (deck.length < 3) {
-    // Mostly from the member's chosen interests (when they have enough works), always with some exploring.
-    const from = preferred.filter((a) => !seen.has(a.id)).length >= 6 && rng() < 0.7 ? preferred : pool;
-    const n = nextArtwork(from, state.taste, rng, { seen, popularity: (a) => world.influence[a.id] }) || nextArtwork(pool, state.taste, rng, { seen, popularity: (a) => world.influence[a.id] });
-    if (!n) break;
-    deck.push(n);
-    seen.add(n.artwork.id);
-  }
-}
-
+// ——— Discover: many styles at once ———
 const DISCOVER_LABELS = { oil: 'Painting', photography: 'Photography', digital: 'Digital Art', sculpture: 'Sculpture', street: 'Street Art', mixed: 'Mixed Media', illustration: 'Illustration', ai: 'AI Art', nft: 'NFT' }; // translated where shown
 
-function swipeCardHTML({ artwork: w, reason }, top) {
-  const a = artistOf(w);
-  const rankNow = currentRanks()[w.id];
-  const sig = artistInsights().signals[a.id] || [];
-  const badge = rankNow <= 50 ? `<span class="trend-badge">🔥 ${t('Trending')}</span>`
-    : sig.includes('rising') ? `<span class="trend-badge">🔥 ${t('Rising artist')}</span>`
-      : sig.includes('collector') ? `<span class="trend-badge">⭐ ${t('Collector attention')}</span>` : '';
-  const r = reactionOf(w.id);
-  return `<article class="swipe-card${top ? ' is-top' : ''}" data-id="${w.id}" ${top ? 'tabindex="0" aria-label="' + esc(t('{title} by {name}. Tap for details.', { title: w.title, name: a.name })) + '"' : 'aria-hidden="true"'}>
-    <div class="swipe-art">${ArtImage(w, { eager: true })}</div>
-    ${badge}
-    <span class="stamp stamp-like">${t('Admire')}</span><span class="stamp stamp-nope">${t('Pass')}</span><span class="stamp stamp-super">${t('Treasure')}</span>
-    ${top ? `<button class="swipe-info icon-btn" data-act="artwork" data-id="${w.id}" aria-label="${t('Artwork details')}">${Icon('info')}</button>` : ''}
-    <div class="swipe-caption">
-      <p class="eyebrow swipe-reason">${esc(reason.startsWith('Because you like ') ? t('Because you like {style}', { style: t(reason.slice(17)) }) : t(reason))}</p>
-      <h2 class="swipe-title">${esc(w.title)}</h2>
-      <div class="swipe-by">
-        <button class="artist-line" data-act="artist" data-id="${a.id}">${Avatar(a, 'sm')}<span><b>${esc(a.name)}</b><small>${esc(w.medium)} • ${w.year}</small></span></button>
-        ${top ? `<button class="swipe-heart${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${w.id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 22 })}</button>` : ''}
-      </div>
-    </div>
-  </article>`;
-}
-
-function discoverPanelHTML(entry) {
-  if (!entry) return '';
-  const w = entry.artwork, a = artistOf(w);
-  const following = !!state.follows[a.id];
-  const rankNow = currentRanks()[w.id];
-  const c = credibility(world.countsOf(w));
-  return `<p class="eyebrow">${t('Now viewing')}</p>
-    <h2 class="display-sm">${esc(w.title)}</h2>
-    <div class="panel-artist">
-      <button class="artist-line" data-act="artist" data-id="${a.id}">${Avatar(a, 'sm')}<span><b>${esc(a.name)}</b><small>${esc(countryName(a.country))}</small></span></button>
-      <button class="follow-btn${following ? ' is-on' : ''}" data-act="follow" data-id="${a.id}" aria-pressed="${following}">${following ? t('Following') : t('Follow')}</button>
-    </div>
-    <div class="signal-row">${signalChips(a.id)}</div>
-    <dl class="spec spec-stack">
-      <div><dt>${t('Medium')}</dt><dd>${esc(w.medium)}</dd></div>
-      <div><dt>${t('Movement')}</dt><dd>${esc(t(w.style))}</dd></div>
-      <div><dt>${t('Ranking')}</dt><dd>${rankNow ? t('No. {n} worldwide', { n: rankNow }) : '—'}</dd></div>
-      <div><dt>${t('Influence')}</dt><dd>${fmt(world.influence[w.id])}</dd></div>
-      <div><dt>${t('Credibility')}</dt><dd>${t('{pct}% critics & collectors', { pct: Math.round(c.share * 100) })}</dd></div>
-      ${w.sample ? `<div><dt>${t('Status')}</dt><dd>${t('Sample work')}</dd></div>` : `<div><dt>${t('Price')}</dt><dd>${money(w.price)}</dd></div>`}
-    </dl>
-    <div class="panel-actions">
-      ${PremiumButton('View details', { act: 'artwork', variant: w.sample ? 'primary' : 'secondary', attrs: `data-id="${w.id}"` })}
-      ${w.sample ? '' : PremiumButton('Inquire', { act: 'buy', variant: 'primary', attrs: `data-id="${w.id}"` })}
-      ${state.user.role === 'critic' ? PremiumButton('Write review', { act: 'review', variant: 'ghost', icon: 'pen', attrs: `data-id="${w.id}"` }) : ''}
-    </div>
-    <p class="fine">${counts() ? t('Your vote adds {w} influence ({w2} for a Treasure).', { w: role().weight, w2: role().weight * SAVE_MULTIPLIER }) : `<button class="link" data-act="sign-in">${t('Sign in')}</button> ${t('so your admirations count in the rankings.')}`} ${t('Keys: ← pass, → admire, ↑ treasure, Enter for details.')}</p>`;
+function discoverRowHTML({ key, eyebrow = '', title, note = '', tag = '', works }) {
+  if (!works.length) return '';
+  return `<section class="discover-row" data-row="${esc(key)}">
+    <header class="discover-row-head">
+      ${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}
+      <h2 class="display-sm">${title}${tag}</h2>
+      ${note ? `<p class="muted discover-row-note">${note}</p>` : ''}
+    </header>
+    <div class="art-rail" role="list">${works.map((w) => `<div class="art-rail-item" role="listitem">${ArtworkCard(w, { artist: artistOf(w), reaction: reactionOf(w.id) })}</div>`).join('')}</div>
+  </section>`;
 }
 
 function renderDiscover(root) {
-  fillDeck();
-  const top = deck[0];
+  if (COMMUNITY) loadFounding();
   const order = ['oil', 'photography', 'digital', 'sculpture', 'street', 'mixed', 'illustration', 'ai', 'nft'];
   const cats = order.map((id) => ({ id, label: DISCOVER_LABELS[id] || categoryById[id].label })); // CategoryFilter translates labels
+  const interests = interestsOf({ mine: world.artworks.filter(isMine), taste: state.taste });
+  for (const m of loop.interests?.mediums || []) interests.categories[m] = Math.max(interests.categories[m] || 0, 2);
+  // Plan badges come from the server (plan_badges), never from this device.
+  const rows = discoverRows({ artworks: catalog(), featuredArtists: founding.ids, paidArtists: Object.keys(member.badges || {}),
+    interests, category: discover.category });
+  const styles = rows.styles.slice(0, discover.styles);
+  const body = [
+    discoverRowHTML({ key: 'featured', eyebrow: t('Chosen by Abremi'), title: t('Featured on Abremi'), works: rows.featured,
+      note: t('Picked by our team. It doesn’t affect rankings.') }),
+    discoverRowHTML({ key: 'subscribers', eyebrow: t('Abremi members'), title: t('From Pro and Elite artists'), works: rows.subscribers,
+      tag: ` <span class="tag discover-paid-tag">${t('Paid plan')}</span>`,
+      note: t('Artists on a paid Abremi plan. A plan only puts work in this row: it never changes the other rows or the rankings.') }),
+    discoverRowHTML({ key: 'for-you', eyebrow: t('Your taste'), title: t('Picked for you'), works: rows.forYou,
+      note: t('From the styles and mediums you admire and asked to see.') }),
+    ...styles.map((r) => discoverRowHTML({ key: `style-${r.style}`, eyebrow: t('Style'), title: esc(t(r.style)), works: r.works })),
+  ].join('');
   root.innerHTML = `<div class="shell discover">
-    <h1 class="sr-only">${t('Discover')}</h1>
+    <header class="page-head discover-head">
+      <p class="eyebrow">${t('Discover')}</p>
+      <h1 class="display-md">${t('Art in every style')}</h1>
+      <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and save it right here.')}</p>
+    </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
-    <div class="discover-stage">
-      <div class="deck-col">
-        <div class="deck" id="deck">
-          ${deck.length ? deck.slice(0, 2).reverse().map((d, i, arr) => swipeCardHTML(d, i === arr.length - 1)).join('') : EmptyState({
-            title: discover.category ? 'You have seen this medium' : 'You have seen everything',
-            body: 'Start over, or try another medium.',
-            action: PremiumButton('Start over', { act: 'reset-swipes', variant: 'secondary' }),
-          })}
-        </div>
-        ${top ? `<div class="deck-actions" role="group" aria-label="${t('Your verdict on this work')}">
-          <span class="deck-act"><button class="deck-btn deck-pass" data-act="swipe" data-dir="pass" aria-label="${t('Pass')}">${Icon('brush', { size: 26 })}</button><small aria-hidden="true">${t('Pass')}</small></span>
-          <span class="deck-act deck-act-treasure"><button class="deck-btn deck-super" data-act="swipe" data-dir="super" aria-label="${t('Treasure: save it to your Treasures (counts twice)')}">${Icon('treasure', { size: 24 })}</button><small aria-hidden="true">${t('Treasure')}</small></span>
-          <span class="deck-act deck-act-admire"><button class="deck-btn deck-like" data-act="swipe" data-dir="like" aria-label="${t('Admire')}">${Icon('admire', { size: 30 })}</button><small aria-hidden="true">${t('Admire')}</small></span>
-        </div>` : ''}
-      </div>
-      <aside class="discover-panel" aria-live="polite">${discoverPanelHTML(top)}</aside>
-    </div>
+    ${body || EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
+    ${rows.styles.length > styles.length ? `<div class="discover-more">${PremiumButton('More styles', { act: 'discover-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
-  const c = $('.swipe-card.is-top', root);
-  if (c) attachDrag(c);
-}
-
-function attachDrag(cardEl) {
-  let sx = 0, sy = 0, dx = 0, dy = 0, t0 = 0, dragging = false;
-  const stamps = { like: $('.stamp-like', cardEl), nope: $('.stamp-nope', cardEl), super: $('.stamp-super', cardEl) };
-  cardEl.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
-    dragging = true; sx = e.clientX; sy = e.clientY; dx = dy = 0; t0 = Date.now();
-    cardEl.setPointerCapture(e.pointerId);
-    cardEl.style.transition = 'none';
-  });
-  cardEl.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    dx = e.clientX - sx; dy = e.clientY - sy;
-    cardEl.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 22}deg)`;
-    const up = -dy > Math.abs(dx);
-    stamps.like.style.opacity = up ? 0 : Math.max(0, Math.min(1, dx / 100));
-    stamps.nope.style.opacity = up ? 0 : Math.max(0, Math.min(1, -dx / 100));
-    stamps.super.style.opacity = up ? Math.max(0, Math.min(1, -dy / 100)) : 0;
-  });
-  const end = () => {
-    if (!dragging) return;
-    dragging = false;
-    if (Math.abs(dx) < 6 && Math.abs(dy) < 6 && Date.now() - t0 < 450) { // a tap: open the artwork
-      cardEl.style.transform = '';
-      return openSheet(() => artworkSheet(cardEl.dataset.id), { wide: true });
-    }
-    if (-dy > 110 && -dy > Math.abs(dx)) return decide('super');
-    if (dx > 110) return decide('like');
-    if (dx < -110) return decide('pass');
-    cardEl.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
-    cardEl.style.transform = '';
-    Object.values(stamps).forEach((s) => { s.style.opacity = 0; });
-  };
-  cardEl.addEventListener('pointerup', end);
-  cardEl.addEventListener('pointercancel', end);
-}
-
-function decide(action) {
-  const el = $('.swipe-card.is-top');
-  const entry = deck[0];
-  if (!el || !entry || el.dataset.leaving) return;
-  el.dataset.leaving = '1';
-  const out = { like: 'translate(130%, 0) rotate(14deg)', pass: 'translate(-130%, 0) rotate(-14deg)', super: 'translate(0, -120%)' }[action];
-  $(`.stamp-${action === 'pass' ? 'nope' : action}`, el).style.opacity = 1;
-  el.style.transition = 'transform .34s cubic-bezier(.4,0,.6,1), opacity .34s';
-  el.style.transform = out;
-  el.style.opacity = '0';
-  const btn = $(`[data-act="swipe"][data-dir="${action}"]`);
-  btn?.classList.add('pop');
-  setTimeout(() => {
-    applySwipe(entry.artwork, action);
-    deck.shift();
-    renderView();
-  }, reducedMotion.matches ? 0 : 300);
-}
-
-function applySwipe(art, action) {
-  setTimeout(maybeAskInterests, 450);
-  setReaction(art, action);
-  if (action === 'super' && !counts()) toast(t('Saved “{title}” to your collection', { title: art.title }));
 }
 
 // ——— Artwork & artist modals ———
@@ -1506,7 +1391,7 @@ async function loadFounding(force = false) {
   if (!cloud?.foundingArtists || (!force && Date.now() - founding.at < 60_000)) return;
   founding.at = Date.now();
   try { founding.ids = (await cloud.foundingArtists()).map((f) => f.artist_id); } catch { return; }
-  if (['home', 'artist', 'join'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
+  if (['home', 'artist', 'join', 'discover'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
 }
 const isFounding = (id) => founding.ids.includes(id);
 
@@ -1867,19 +1752,9 @@ function listedPrice(w) {
   return w.member && w.price > 0 && (!w.availability || w.availability === 'available') ? w.price : null;
 }
 
-function interestPool(pool) {
-  const i = loop.interests || {};
-  const mediums = new Set(i.mediums || []);
-  const regions = new Set(i.regions || []);
-  if (!mediums.size && !regions.size && !i.price_max) return [];
-  return pool.filter((w) => (!mediums.size || mediums.has(w.category))
-    && (!regions.size || regions.has(artistOf(w)?.country))
-    && (!i.price_max || listedPrice(w) == null || listedPrice(w) <= i.price_max));
-}
-
-/** After a few swipes, offer (once) to tailor Discover. Optional, and easy to skip. */
+/** After a few admirations in Discover, offer (once) to tailor Discover. Optional, and easy to skip. */
 function maybeAskInterests() {
-  if (!COMMUNITY || !me || !loop.loaded || sheetRenderer || ++loop.swipes < 8) return;
+  if (!COMMUNITY || !me || !loop.loaded || sheetRenderer || ++loop.swipes < 5) return;
   const i = loop.interests || {};
   if ((i.mediums || []).length || (i.regions || []).length || i.price_max) return;
   try { if (localStorage.getItem(INTEREST_PROMPT_KEY)) return; localStorage.setItem(INTEREST_PROMPT_KEY, '1'); } catch { return; }
@@ -1990,7 +1865,7 @@ function renderGuide() {
   const launcher = $('#guide-launcher');
   if (!panel || !launcher) return;
   if (!launcher.dataset.ready) { launcher.innerHTML = `${Icon('spark', { size: 18 })}<span>${esc(GUIDE_COPY.launcher)}</span>`; launcher.dataset.ready = '1'; }
-  launcher.hidden = !COMMUNITY || guide.open || currentView() === 'discover';
+  launcher.hidden = !COMMUNITY || guide.open;
   if (!guide.open) { panel.hidden = true; return; }
   const input = $('#guide-input');
   const hadFocus = input && document.activeElement === input;
@@ -3106,7 +2981,6 @@ async function deleteArtwork(id) {
       delete state.elo[id];
       commit();
     }
-    deck = deck.filter((d) => d.artwork.id !== id);
     if (sheetRenderer) closeSheet();
     toast(`Deleted “${w.title}”`, { force: true });
     renderView();
@@ -3455,7 +3329,6 @@ function signedOut() {
   Object.assign(studio, { data: undefined, reports: null, at: 0 });
   Object.assign(state, { interactions: {}, interactionRoles: {}, follows: {}, reviews: [], account: null });
   state.user = { ...state.user, role: 'fan', name: 'You' };
-  deck = [];
   commit();
   renderView();
 }
@@ -3497,7 +3370,6 @@ async function syncAccount({ importGuest = false } = {}) {
     toast(`Your ${roleBefore === 'critic' ? 'Critic' : 'Collector'} status was removed by a moderator.`, { force: true, duration: 6000 });
   }
   state.account = { id: me.id, email: me.email };
-  deck = [];
   await refreshCommunity();
   return imported;
 }
@@ -3848,7 +3720,6 @@ const ACTIONS = {
   },
   'artist-message': (el) => (COMMUNITY ? openInquiry({ artistId: el.dataset.id, kind: 'collaboration' }) : null),
 
-  swipe: (el) => decide(el.dataset.dir),
   react: (el) => react(world.artworkById[el.dataset.id], el.dataset.v),
   artwork: (el) => { closePopovers(); trackArtwork('artwork_view', el.dataset.id); openSheet(() => artworkSheet(el.dataset.id), { wide: true }); },
   artist: (el) => { closePopovers(); openArtist(el.dataset.id); },
@@ -4098,7 +3969,6 @@ const ACTIONS = {
     try {
       await cloud.setInterests({ mediums, regions, priceMax });
       loop.interests = { mediums, regions, price_max: priceMax };
-      deck = [];
       closeSheet();
       toast('Saved. Discover will lean toward these, with some surprises.', { force: true });
       renderView();
@@ -4477,7 +4347,8 @@ const ACTIONS = {
       else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
     } catch { /* share sheet dismissed */ }
   },
-  'discover-cat': (el) => { discover.category = el.dataset.v; deck = []; renderView(); },
+  'discover-cat': (el) => { discover.category = el.dataset.v; discover.styles = 6; renderView(); },
+  'discover-more': () => { discover.styles += 6; renderView(); },
   'apply-role': (el) => sendApplication(el.dataset.v),
   'goto-profile': () => { closePopovers(); location.hash = 'profile'; },
   'withdraw-application': async (el) => {
@@ -4689,7 +4560,6 @@ const ACTIONS = {
     const b = checkoutBreakdown(w.price);
     state.purchases.push({ artworkId: w.id, price: b.price, fee: b.fee, at: Date.now() });
     setReaction(w, 'super');
-    deck = deck.filter((d) => d.artwork.id !== w.id);
     toast(`“${w.title}” is now in your collection`);
     refresh();
   },
@@ -4730,20 +4600,12 @@ const ACTIONS = {
   },
   'scan-sample': () => scanSample(),
   about: () => openSheet(aboutSheet),
-  'reset-swipes': () => {
-    // Passed works come back; liked and saved works stay where they are.
-    for (const [id, v] of Object.entries(state.interactions)) if (v === 'pass') delete state.interactions[id];
-    deck = [];
-    commit();
-    renderView();
-    if (!deck.length) toast('You have liked or saved every work here. Try another medium.');
-  },
   reset: () => {
     if (!confirm(COMMUNITY ? 'Clear the data stored on this device? Your account is not affected.' : 'Reset all demo data on this device?')) return;
     const community = state.community;
     state = resetState();
     if (COMMUNITY) state.community = community || emptyCommunity();
-    deck = []; battlePair = null; battleOutcome = null; lastScan = null;
+    battlePair = null; battleOutcome = null; lastScan = null;
     if (me) return resync().then(renderView);
     commit();
     renderView();
@@ -4851,12 +4713,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/' || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); return openSearch(); }
   if (sheetRenderer || !$('#search').hidden) return;
   const view = currentView();
-  if (view === 'discover') {
-    if (e.key === 'ArrowRight') decide('like');
-    if (e.key === 'ArrowLeft') decide('pass');
-    if (e.key === 'ArrowUp') { e.preventDefault(); decide('super'); }
-    if (e.key === 'Enter' && deck[0] && !e.target.closest('button, a')) openSheet(() => artworkSheet(deck[0].artwork.id), { wide: true });
-  } else if (view === 'battle') {
+  if (view === 'battle') {
     if (e.key === 'ArrowLeft') vote(0);
     if (e.key === 'ArrowRight') vote(1);
   }

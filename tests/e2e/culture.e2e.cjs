@@ -31,18 +31,21 @@ const step = (name) => console.log(`✓ ${name}`);
 
     // Discover: gold pills filter by medium.
     await page.goto(BASE + '#discover');
-    await page.waitForSelector('.swipe-card.is-top');
+    await page.waitForSelector('.discover-row .art-card');
+    assert.ok(await page.locator('.discover-row').count() >= 3, 'many styles at once');
+    assert.equal(await page.locator('.swipe-card, .deck-actions').count(), 0, 'no swipe deck');
     const pills = await page.locator('.pill-row .chip').allTextContents();
     assert.deepEqual(pills.slice(0, 7), ['All', 'Painting', 'Photography', 'Digital Art', 'Sculpture', 'Street Art', 'Mixed Media']);
     await page.click('.pill-row .chip[data-v="photography"]');
     await page.waitForSelector('.pill-row .chip.is-on[data-v="photography"]');
-    assert.match(await page.locator('.swipe-card.is-top .swipe-by small').textContent(), /pigment print/);
+    const metas = await page.locator('.discover-row .art-meta').allTextContents();
+    assert.ok(metas.length && metas.every((m) => /Photography/.test(m)), 'every row shows only photography');
     await page.click('.pill-row .chip[data-v=""]');
-    step(`${label}: category pills filter the deck`);
+    step(`${label}: Discover shows many style rows; medium pills filter every row`);
 
     // A like shows the influence it added; the first discovery unlocks an achievement.
-    await page.waitForSelector('.swipe-card.is-top');
-    await page.click('.deck-like');
+    await page.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
+    await page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().click();
     await page.waitForSelector('.influence-chip');
     assert.match(await page.locator('.influence-chip').textContent(), /\+1\s*Influence added/);
     await page.waitForSelector('.celebrate');
@@ -51,10 +54,8 @@ const step = (name) => console.log(`✓ ${name}`);
     await page.waitForSelector('.celebrate', { state: 'detached' });
     step(`${label}: like → “+1 Influence added” and the First Discovery celebration`);
 
-    // Tap a card (no drag) to open details; Enter does the same on desktop.
-    await page.waitForSelector('.swipe-card.is-top');
-    const box = await page.locator('.swipe-card.is-top .swipe-art').boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
+    // Tap a work to open its details.
+    await page.locator('.discover-row .art-frame').first().click();
     await page.waitForSelector('#sheet.open .detail-grid');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -62,9 +63,10 @@ const step = (name) => console.log(`✓ ${name}`);
 
     // Four more discoveries reveal the Taste Score.
     for (let i = 0; i < 4; i++) {
-      await page.waitForSelector('.swipe-card.is-top:not([data-leaving])');
-      await page.click(i === 3 ? '.deck-super' : '.deck-like');
-      await page.waitForTimeout(420);
+      const pick = i === 3 ? '.discover .art-card:has(.quick-btn[data-v=like]:not(.is-on)) .quick-btn[data-v=super]' : '.discover .art-card .quick-btn[data-v=like]:not(.is-on)';
+      await page.waitForSelector(pick);
+      await page.locator(pick).first().click();
+      await page.waitForTimeout(250);
     }
     const s = await state();
     assert.equal(Object.keys(s.discoveries).length, 5);

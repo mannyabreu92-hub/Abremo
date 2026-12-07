@@ -92,8 +92,8 @@ const STATEMENT = 'I have written about contemporary painting for eight years, f
   await ana.waitForFunction(() => /application was approved/.test(document.querySelector('#toast').textContent));
   await ana.waitForFunction(() => /Critic/.test(document.querySelector('#nav-profile').textContent));
   await ana.goto(BASE + '#discover');
-  await ana.waitForSelector('.swipe-card.is-top');
-  await ana.click('.deck-like');
+  await ana.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
+  await ana.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().click();
   await ana.waitForSelector('.influence-chip');
   assert.match(await ana.locator('.influence-chip').textContent(), /\+5\s*Influence added/);
   step('the applicant is told, becomes a Critic, and a like now adds +5');

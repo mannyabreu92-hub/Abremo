@@ -43,9 +43,10 @@ const step = (name) => console.log(`✓ ${name}`);
 
   // Discover and an artwork's details, in Chinese.
   await es.goto(BASE + '#discover');
-  await es.waitForSelector('.deck-actions');
-  assert.match(await text(es, '.deck-actions'), /跳过.*珍藏.*欣赏/s);
-  await es.click('.swipe-info');
+  await es.waitForSelector('.discover-row .art-card');
+  assert.match(await text(es, '.discover-head'), /各种风格的艺术/);
+  assert.match(await text(es, '.discover-row-head'), /风格/);
+  await es.locator('.discover-row .art-frame').first().click();
   await es.waitForSelector('.detail-grid');
   assert.match(await text(es, '.detail-grid'), /年份/);
   assert.equal(await es.evaluate(() => document.documentElement.scrollWidth), 390);

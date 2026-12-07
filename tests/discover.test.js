@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { interestsOf, suggestArtists, freshWorks } from '../src/core/discover.js';
+import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../src/core/discover.js';
 
 const artist = (id, country, extra = {}) => ({ id, name: id, country, member: true, ...extra });
 const work = (id, artistId, category, style, createdAt) => ({ id, artistId, category, style, createdAt, member: true });
@@ -69,4 +69,36 @@ test('fresh work: newest first, from artists you don’t follow, never yours or 
   const list = freshWorks({ artworks, artists, follows: { m_followed: 'fan' } });
   assert.deepEqual(list.map((w) => w.id), ['w4', 'w3', 'w1', 'w2']);
   assert.deepEqual(freshWorks({ artworks, artists, filter: { country: 'PT' } }).map((w) => w.id), ['w5', 'w3', 'w1']);
+});
+
+test('Discover shows many styles at once, styles you like first, each row a fair daily rotation', () => {
+  const many = [];
+  for (let i = 0; i < 6; i++) many.push(work(`a${i}`, `x${i}`, 'painting', 'Abstract', i));
+  for (let i = 0; i < 4; i++) many.push(work(`s${i}`, `y${i}`, 'photography', 'Surrealism', i));
+  for (let i = 0; i < 3; i++) many.push(work(`m${i}`, `z${i}`, 'sculpture', 'Minimalism', i));
+  many.push(work('lone', 'q', 'painting', 'Cubism', 1));
+  const rows = discoverRows({ artworks: many, day: 3 });
+  assert.deepEqual(rows.styles.map((r) => r.style), ['Abstract', 'Surrealism', 'Minimalism'], 'most work first; a style needs 3 works');
+  assert.deepEqual(rows.forYou, [], 'nothing “for you” until we know your taste');
+  const liked = discoverRows({ artworks: many, day: 3, interests: { categories: {}, styles: { Minimalism: 2 } } });
+  assert.equal(liked.styles[0].style, 'Minimalism', 'a style you like comes first');
+  assert.ok(liked.forYou.every((w) => w.style === 'Minimalism'));
+  assert.deepEqual(discoverRows({ artworks: many, day: 3 }), rows, 'stable within a day');
+  const other = discoverRows({ artworks: many, day: 4 });
+  assert.notDeepEqual(other.styles[0].works.map((w) => w.id), rows.styles[0].works.map((w) => w.id), 'rotates by day');
+  const photo = discoverRows({ artworks: many, day: 3, category: 'photography' });
+  assert.deepEqual(photo.styles.map((r) => r.style), ['Surrealism'], 'the medium filter applies to every row');
+});
+
+test('featured and subscriber rows are separate, and a paid plan never changes any other row', () => {
+  const many = [];
+  for (let i = 0; i < 8; i++) many.push(work(`a${i}`, `x${i}`, 'painting', 'Abstract', i));
+  const plain = discoverRows({ artworks: many, day: 9 });
+  const paid = discoverRows({ artworks: many, day: 9, paidArtists: ['x2', 'x5'], featuredArtists: ['x1'] });
+  assert.deepEqual(paid.subscribers.map((w) => w.id).sort(), ['a2', 'a5']);
+  assert.deepEqual(paid.featured.map((w) => w.id), ['a1']);
+  assert.deepEqual(paid.styles, plain.styles, 'style rows are identical with or without paid plans');
+  assert.deepEqual(paid.forYou, plain.forYou);
+  assert.deepEqual(plain.subscribers, []);
+  assert.deepEqual(plain.featured, []);
 });
