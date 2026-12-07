@@ -50,9 +50,10 @@ const step = (name) => console.log(`✓ ${name}`);
   await page.goto(BASE + '#discover');
   const found = [];
   for (let i = 0; i < 3; i++) {
-    await page.waitForSelector('.swipe-card.is-top:not([data-leaving])');
-    found.push(await page.locator('.swipe-card.is-top').getAttribute('data-id'));
-    await page.click('.deck-like');
+    await page.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
+    const like = page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first();
+    found.push(await like.getAttribute('data-id'));
+    await like.click();
     await page.waitForTimeout(450);
   }
   await page.waitForSelector('.celebrate', { state: 'detached', timeout: 8000 }).catch(() => {});

@@ -80,12 +80,12 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   assert.deepEqual(alerts, ['“Tideline” is now available']);
   step('the waitlist: notify me on a sold work, and an alert when it becomes available');
 
-  // ——— Interests (optional, after a few swipes) ———
+  // ——— Interests (optional, after a few admirations in Discover) ———
   await cy.goto(BASE + '#discover');
-  for (let i = 0; i < 8; i++) {
-    await cy.waitForSelector('.deck-actions [data-dir=pass]');
-    await cy.click('.deck-actions [data-dir=pass]');
-    await cy.waitForTimeout(380);
+  for (let i = 0; i < 5; i++) {
+    await cy.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
+    await cy.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().click();
+    await cy.waitForTimeout(200);
   }
   await cy.waitForSelector('#interests-form');
   await cy.click('#interests-form [data-act=interest-toggle][data-v=photography]');
@@ -96,7 +96,7 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   assert.deepEqual([saved.mediums, saved.price_max], [['photography'], 1000]);
   await cy.goto(BASE + '#profile');
   await cy.waitForSelector('[data-act=interests-open]');
-  step('after a few swipes, an optional interests step; saved privately and editable from Profile');
+  step('after a few admirations, an optional interests step; saved privately and editable from Profile');
 
   // ——— Emerging and price sorting ———
   await cy.goto(BASE + '#home');

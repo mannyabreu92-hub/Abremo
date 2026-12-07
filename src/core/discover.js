@@ -69,3 +69,40 @@ export function freshWorks({ artworks, artists, follows = {}, filter = {}, limit
       && (!filter.category || w.category === filter.category) && (!filter.country || a.country === filter.country);
   }).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0)).slice(0, limit);
 }
+
+/**
+ * The Discover page: many styles at once, in rows.
+ *  - featured: works by artists our team chose (Founding artists). Editorial, never bought.
+ *  - subscribers: works by artists on a paid plan who show their badge. Clearly labelled as such
+ *    on the page, and kept apart: it never changes the order of any other row, or any ranking.
+ *  - forYou: works that match what you make, admire and asked to see (empty when we know nothing).
+ *  - styles: one row per style or movement, styles you like first, then the styles with most work.
+ * Inside every row the order is a fair rotation that changes once a day. Nothing here reads
+ * popularity, sales, scores or plans (apart from building the labelled subscriber row).
+ * @param {{ artworks: any[], featuredArtists?: string[], paidArtists?: string[],
+ *   interests?: { categories: Record<string, number>, styles: Record<string, number> },
+ *   category?: string, day?: number, perRow?: number, minPerStyle?: number }} o
+ */
+export function discoverRows({ artworks, featuredArtists = [], paidArtists = [], interests = { categories: {}, styles: {} },
+  category = '', day = Math.floor(Date.now() / DAY), perRow = 12, minPerStyle = 3 }) {
+  const pool = artworks.filter((w) => !category || w.category === category);
+  const rotate = (list, salt) => list.map((w) => [hashString(`${day}:${salt}:${w.id}`), w])
+    .sort((x, y) => x[0] - y[0]).slice(0, perRow).map(([, w]) => w);
+  const featured = new Set(featuredArtists), paid = new Set(paidArtists);
+  const cats = interests.categories || {}, sty = interests.styles || {};
+  const fit = (w) => (cats[w.category] || 0) + (sty[w.style] || 0);
+  const forYou = pool.filter((w) => fit(w) > 0)
+    .map((w) => [fit(w), hashString(`${day}:you:${w.id}`), w])
+    .sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, perRow).map(([, , w]) => w);
+  const byStyle = new Map();
+  for (const w of pool) if (w.style) (byStyle.get(w.style) || byStyle.set(w.style, []).get(w.style)).push(w);
+  const styles = [...byStyle].filter(([, ws]) => ws.length >= minPerStyle)
+    .sort(([s1, a], [s2, b]) => (sty[s2] || 0) - (sty[s1] || 0) || b.length - a.length || s1.localeCompare(s2))
+    .map(([style, ws]) => ({ style, works: rotate(ws, style) }));
+  return {
+    featured: rotate(pool.filter((w) => featured.has(w.artistId)), 'featured'),
+    subscribers: rotate(pool.filter((w) => paid.has(w.artistId)), 'plans'),
+    forYou,
+    styles,
+  };
+}

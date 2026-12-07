@@ -45,7 +45,7 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   assert.match(await guest.locator('#guide-launcher').textContent(), /Ask Abremi/);
   await guest.goto(BASE + '#discover');
   await guest.waitForTimeout(300);
-  assert.equal(await guest.locator('#guide-launcher').isVisible(), false, 'hidden on the swipe deck');
+  assert.equal(await guest.locator('#guide-launcher').isVisible(), true, 'shown on Discover too');
   await guest.goto(BASE + '#charts');
   await guest.click('#guide-launcher');
   await guest.waitForSelector('#guide:not([hidden])');
@@ -54,7 +54,7 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await guest.keyboard.press('Escape');
   await guest.waitForSelector('#guide', { state: 'hidden' });
   assert.equal(await guest.evaluate(() => document.activeElement?.id), 'guide-launcher', 'focus goes back to the launcher');
-  step('guests see the launcher (not on the swipe deck); the panel asks them to sign in; Escape closes it');
+  step('guests see the launcher (Discover included); the panel asks them to sign in; Escape closes it');
 
   // ——— A member asks about the page they're on ———
   const cy = await open('u-cy@example.com');

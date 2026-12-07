@@ -76,13 +76,13 @@ const mock = readFileSync(path.join(__dirname, 'mock-cloud.js'), 'utf8');
   step('Fan/Artist are self-service; Critic opens an application');
 
   await page.goto(BASE + '#discover');
-  await page.waitForSelector('.swipe-card.is-top');
-  const swipedId = await page.locator('.swipe-card.is-top').getAttribute('data-id');
-  await page.click('.deck-like');
+  await page.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
+  const swipedId = await page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().getAttribute('data-id');
+  await page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first().click();
   await page.waitForTimeout(600);
   d = await db();
   assert.deepEqual(d.reactions.find((r) => r.artwork_id === swipedId)?.role, 'artist');
-  step('a swipe is saved with the server-side role');
+  step('an admiration in Discover is saved with the server-side role');
 
   await page.goto(BASE + '#battle');
   await page.waitForSelector('.vote-btn');
