@@ -89,7 +89,8 @@ const step = (name) => console.log(`✓ ${name}`);
   const like = cy.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first();
   await like.waitFor();
   const id = await like.getAttribute('data-id');
-  await like.click();
+  // Rows can appear above while the page loads, so click this exact work, not "the first one".
+  await cy.locator(`.discover .quick-btn[data-v=like][data-id="${id}"]`).first().click();
   await cy.waitForFunction((w) => [...document.querySelectorAll(`.quick-btn[data-v=like][data-id="${w}"]`)].every((b) => b.classList.contains('is-on')), id);
   await cy.waitForTimeout(600);
   assert.ok((await cy.evaluate(() => window.__mockdb.load().reactions)).some((r) => r.artwork_id === id && r.user_id === 'u-cy@example.com'));

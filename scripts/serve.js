@@ -26,6 +26,18 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' }).end(badgeSVG(null));
     return;
   }
+  const share = path.match(/^\/(art|artist)\/([^/]+)$/);
+  if (share || path === '/sitemap.xml') { // the share pages and sitemap, without a database (as on a fresh deploy)
+    if (share) {
+      const { createShare } = await import('../api/share.js');
+      const { status, html } = await createShare({ fetchImpl: fetch })(share[1], share[2]);
+      res.writeHead(status, { ...headersFor(path), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
+    } else {
+      const { sitemapXML } = await import('../api/sitemap.js');
+      res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-store' }).end(sitemapXML([]));
+    }
+    return;
+  }
   const file = normalize(join(root, path === '/' ? 'index.html' : path));
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   try {

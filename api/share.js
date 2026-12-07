@@ -1,0 +1,132 @@
+// Share pages: abremi.app/art/ID and abremi.app/artist/ID.
+// The app lives behind "#" addresses, which link previews (WhatsApp, iMessage, Instagram, X) and
+// search engines can't read. These small server pages carry the work's or artist's picture, title
+// and description as preview tags and plain text, then send people on to the same page in the app.
+// They read public catalogue data with the public key only; hidden and unreleased works stay
+// invisible (row-level security), and nothing private is shown.
+import { resolveConfig } from '../scripts/write-config.js';
+
+export const SITE = 'https://abremi.app';
+export const ID_RE = /^[A-Za-z0-9_@.-]{1,80}$/;
+const DEFAULT_IMAGE = `${SITE}/icons/screenshot-wide.jpg`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+/** JSON for a <script type="application/ld+json"> block, safe inside HTML. */
+const ld = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+
+/** deps: { fetchImpl, supabaseUrl, supabaseKey } → { get(table, query) } reading with the public key. */
+export function catalogReader({ fetchImpl, supabaseUrl, supabaseKey }) {
+  const base = (supabaseUrl || '').replace(/\/+$/, '');
+  return {
+    ready: Boolean(base && supabaseKey),
+    storage: (path) => (path ? (/^https?:/.test(path) ? path : `${base}/storage/v1/object/public/artworks/${path.split('/').map(encodeURIComponent).join('/')}`) : ''),
+    async get(table, query) {
+      const res = await fetchImpl(`${base}/rest/v1/${table}?${query}`, { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`catalog ${res.status}`);
+      return res.json();
+    },
+  };
+}
+
+/** The share page HTML. p: { kind, id, title, description, image, imageAlt, width, height, heading, sub, body, jsonld } */
+export function sharePageHTML(p) {
+  const url = `${SITE}/${p.kind}/${encodeURIComponent(p.id)}`;
+  const app = `/#${p.kind}/${encodeURIComponent(p.id)}`;
+  const image = p.image || DEFAULT_IMAGE;
+  return `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:site_name" content="Abremi">
+<meta property="og:type" content="${p.kind === 'artist' ? 'profile' : 'article'}">
+<meta property="og:title" content="${esc(p.title)}">
+<meta property="og:description" content="${esc(p.description)}">
+<meta property="og:url" content="${esc(url)}">
+<meta property="og:image" content="${esc(image)}">
+${p.width && p.height && p.image ? `<meta property="og:image:width" content="${p.width}"><meta property="og:image:height" content="${p.height}">\n` : ''}<meta property="og:image:alt" content="${esc(p.imageAlt || p.title)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0c0d">
+<link rel="icon" href="/icons/icon-192.png">
+${p.jsonld ? `<script type="application/ld+json">${ld(p.jsonld)}</script>\n` : ''}<script src="/src/share-open.js" defer data-to="${esc(app)}"></script>
+<style>
+body{margin:0;background:#0b0c0d;color:#f3efe7;font:16px/1.55 Inter,Helvetica,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 56px;display:grid;gap:14px}
+.mark{color:#d6ad68;letter-spacing:.18em;font-size:12px;text-transform:uppercase;text-decoration:none}
+img{width:100%;height:auto;border-radius:14px;background:#151617}
+h1{font:400 clamp(28px,5vw,40px)/1.15 Georgia,'Times New Roman',serif;margin:6px 0 0}
+p{margin:0;color:#b9b3a8}
+a.open{justify-self:start;margin-top:8px;padding:12px 22px;border-radius:999px;background:#d6ad68;color:#0b0c0d;font-weight:600;text-decoration:none}
+</style>
+</head><body><main>
+<a class="mark" href="/">Abremi</a>
+${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.imageAlt || p.heading)}"${p.width && p.height ? ` width="${p.width}" height="${p.height}"` : ''}>` : ''}
+<h1>${esc(p.heading)}</h1>
+${p.sub ? `<p>${esc(p.sub)}</p>` : ''}
+${p.body ? `<p>${esc(p.body)}</p>` : ''}
+<a class="open" href="${esc(app)}">View on Abremi</a>
+</main></body></html>`;
+}
+
+export function notFoundHTML() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found · Abremi</title><meta name="robots" content="noindex">
+<style>body{margin:0;background:#0b0c0d;color:#f3efe7;font:16px/1.55 Inter,Helvetica,Arial,sans-serif}main{max-width:560px;margin:0 auto;padding:48px 20px}a{color:#d6ad68}</style>
+</head><body><main><h1>This page isn’t here</h1><p>The work may have been removed or isn’t released yet. <a href="/">Go to Abremi</a></p></main></body></html>`;
+}
+
+/** deps as catalogReader → async (kind, id) => { status, html } */
+export function createShare(deps) {
+  const db = catalogReader(deps);
+  return async function share(kind, id) {
+    if (!['art', 'artist'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
+    // Without a database (local runs), a plain page that still opens the right place in the app.
+    if (!db.ready) return { status: 200, html: sharePageHTML({ kind, id, title: 'Abremi', description: 'Discover art. Shape culture.', heading: 'Abremi', sub: 'Discover art. Shape culture.' }) };
+    try {
+      const q = encodeURIComponent(id);
+      if (kind === 'art') {
+        const [w] = await db.get('artworks', `id=eq.${q}&select=id,title,medium,year,description,dimensions,image_path,thumb_path,width,height,artist:artists(id,name,city,country)&limit=1`);
+        if (!w) return { status: 404, html: notFoundHTML() };
+        const artist = w.artist?.name || 'an artist';
+        const facts = [w.medium, w.year, w.dimensions].filter(Boolean).join(' · ');
+        const description = clip(w.description || `${w.title} by ${artist}${facts ? `, ${facts}` : ''}. See it on Abremi.`, 200);
+        const image = db.storage(w.image_path || w.thumb_path);
+        return { status: 200, html: sharePageHTML({
+          kind, id, title: `${w.title} by ${artist} · Abremi`, description, image, imageAlt: `${w.title} by ${artist}`,
+          width: w.width, height: w.height, heading: w.title, sub: [`by ${artist}`, facts].filter(Boolean).join(' · '), body: clip(w.description, 600),
+          jsonld: { '@context': 'https://schema.org', '@type': 'VisualArtwork', name: w.title, url: `${SITE}/art/${id}`, ...(image ? { image } : {}),
+            ...(w.medium ? { artMedium: w.medium } : {}), ...(w.year ? { dateCreated: String(w.year) } : {}), ...(w.description ? { description: clip(w.description, 600) } : {}),
+            ...(w.artist ? { creator: { '@type': 'Person', name: w.artist.name, url: `${SITE}/artist/${w.artist.id}` } } : {}) },
+        }) };
+      }
+      const [a] = await db.get('artists', `id=eq.${q}&select=id,name,city,country,bio,avatar_path&limit=1`);
+      if (!a) return { status: 404, html: notFoundHTML() };
+      const works = await db.get('artworks', `artist_id=eq.${q}&select=id,title,image_path,thumb_path,width,height&order=created_at.desc&limit=1`);
+      const cover = works[0];
+      const place = [a.city, a.country].filter(Boolean).join(', ');
+      const description = clip(a.bio || `${a.name}${place ? `, ${place}` : ''}. Original art on Abremi.`, 200);
+      const image = db.storage(cover?.image_path || cover?.thumb_path || a.avatar_path);
+      return { status: 200, html: sharePageHTML({
+        kind, id, title: `${a.name} · Abremi`, description, image, imageAlt: cover ? `${cover.title} by ${a.name}` : a.name,
+        width: cover?.width, height: cover?.height, heading: a.name, sub: place ? `Artist · ${place}` : 'Artist', body: clip(a.bio, 600),
+        jsonld: { '@context': 'https://schema.org', '@type': 'Person', name: a.name, url: `${SITE}/artist/${id}`, ...(a.bio ? { description: clip(a.bio, 600) } : {}), ...(image ? { image } : {}) },
+      }) };
+    } catch {
+      return { status: 200, html: sharePageHTML({ kind, id, title: 'Abremi', description: 'Discover art. Shape culture.', heading: 'Abremi', sub: 'Discover art. Shape culture.' }) };
+    }
+  };
+}
+
+let share = null;
+/** Vercel entry point: /art/:id and /artist/:id are rewritten to /api/share?kind=…&id=… */
+export default async function handler(req, res) {
+  let cfg = { url: '', key: '' };
+  try { cfg = resolveConfig(process.env); } catch { /* a secret key is never used here */ }
+  share ||= createShare({ fetchImpl: fetch, supabaseUrl: cfg.url, supabaseKey: cfg.key });
+  const params = new URL(req.url, SITE).searchParams;
+  const { status, html } = await share(params.get('kind'), params.get('id'));
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', status === 200 ? 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=60');
+  res.status(status).send(html);
+}

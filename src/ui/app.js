@@ -1654,6 +1654,12 @@ const welcomed = () => { try { return Boolean(localStorage.getItem(WELCOME_KEY))
 const markWelcomed = () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* private mode */ } };
 let tourStep = 0;
 
+/** A link to an artwork or artist that previews well (picture and title) when shared: the server
+ * share page (/art/ID, /artist/ID, see api/share.js) in community mode, which then opens the app. */
+function shareURL(kind, id) {
+  return COMMUNITY ? `${location.origin}/${kind}/${encodeURIComponent(id)}` : `${location.origin}${location.pathname}#${kind}/${encodeURIComponent(id)}`;
+}
+
 function renderJoin(root) {
   const invite = inviteFromLink(route().param);
   if (invite && !me) auth.invite = invite; // filled in on the sign-in form; the database still checks it
@@ -4351,7 +4357,7 @@ const ACTIONS = {
   },
   'share-artwork': async (el) => {
     const w = world.artworkById[el.dataset.id];
-    const url = `${location.origin}${location.pathname}#art/${encodeURIComponent(el.dataset.id)}`;
+    const url = shareURL('art', el.dataset.id);
     try {
       if (navigator.share) await navigator.share({ title: `${w?.title || 'Artwork'} on Abremi`, url });
       else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
@@ -4422,7 +4428,7 @@ const ACTIONS = {
   },
   'share-artist': async (el) => {
     const a = world.artistById[el.dataset.id];
-    const url = `${location.origin}${location.pathname}#artist/${encodeURIComponent(el.dataset.id)}`;
+    const url = shareURL('artist', el.dataset.id);
     try {
       if (navigator.share) await navigator.share({ title: `${a.name} on Abremi`, url });
       else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }

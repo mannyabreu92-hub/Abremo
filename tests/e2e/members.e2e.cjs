@@ -52,8 +52,9 @@ const step = (name) => console.log(`✓ ${name}`);
   for (let i = 0; i < 3; i++) {
     await page.waitForSelector('.discover .art-card .quick-btn[data-v=like]:not(.is-on)');
     const like = page.locator('.discover .art-card .quick-btn[data-v=like]:not(.is-on)').first();
-    found.push(await like.getAttribute('data-id'));
-    await like.click();
+    const liked = await like.getAttribute('data-id');
+    found.push(liked);
+    await page.locator(`.discover .quick-btn[data-v=like][data-id="${liked}"]`).first().click();
     await page.waitForTimeout(450);
   }
   await page.waitForSelector('.celebrate', { state: 'detached', timeout: 8000 }).catch(() => {});

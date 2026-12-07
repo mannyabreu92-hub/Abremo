@@ -1,0 +1,76 @@
+// Share pages and the sitemap (api/share.js, api/sitemap.js), with a stand-in database.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createShare, sharePageHTML } from '../api/share.js';
+import { createSitemap, sitemapXML } from '../api/sitemap.js';
+
+const WORK = { id: 'w_1', title: 'Morning Tide', medium: 'Oil on linen', year: 2026, description: 'Low tide in Cascais.', dimensions: '60 × 80 cm',
+  image_path: 'u1/tide.jpg', thumb_path: 'u1/tide-t.jpg', width: 1600, height: 1200, artist: { id: 'm_u1', name: 'Eve Costa', city: 'Lisbon', country: 'PT' } };
+const ARTIST = { id: 'm_u1', name: 'Eve Costa', city: 'Lisbon', country: 'PT', bio: 'Painter in Lisbon, working in oil.', avatar_path: 'u1/me.jpg' };
+
+function fakeDb(rows) {
+  const calls = [];
+  return { calls, fetchImpl: async (url, init) => {
+    calls.push({ url, auth: init.headers.Authorization });
+    const table = new URL(url).pathname.split('/').pop();
+    return Response.json(rows[table] || []);
+  } };
+}
+
+test('an artwork share page carries the picture, title and artist for link previews', async () => {
+  const db = fakeDb({ artworks: [WORK] });
+  const share = createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co/', supabaseKey: 'pk' });
+  const { status, html } = await share('art', 'w_1');
+  assert.equal(status, 200);
+  assert.match(html, /<title>Morning Tide by Eve Costa · Abremi<\/title>/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/db\.example\.co\/storage\/v1\/object\/public\/artworks\/u1\/tide\.jpg">/);
+  assert.match(html, /<meta property="og:image:width" content="1600">/);
+  assert.match(html, /<meta property="og:description" content="Low tide in Cascais\.">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/abremi\.app\/art\/w_1">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /"@type":"VisualArtwork"/);
+  assert.match(html, /data-to="\/#art\/w_1"/, 'people are sent on to the app');
+  assert.match(html, /href="\/#art\/w_1">View on Abremi/);
+  assert.deepEqual(db.calls.map((c) => c.auth), ['Bearer pk'], 'only the public key');
+  assert.match(db.calls[0].url, /artworks\?id=eq\.w_1&select=/);
+  assert.doesNotMatch(db.calls[0].url, /owner_id|email|price/, 'no private or sales fields are read');
+});
+
+test('an artist share page uses their newest work as the picture', async () => {
+  const db = fakeDb({ artists: [ARTIST], artworks: [WORK] });
+  const { html } = await createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })('artist', 'm_u1');
+  assert.match(html, /<title>Eve Costa · Abremi<\/title>/);
+  assert.match(html, /og:type" content="profile"/);
+  assert.match(html, /Painter in Lisbon, working in oil\./);
+  assert.match(html, /Artist · Lisbon, PT/);
+  assert.match(html, /artworks\/u1\/tide\.jpg/);
+});
+
+test('missing, hidden or bad ids get a not-found page; text is escaped; no database still opens the app', async () => {
+  const empty = createShare({ ...fakeDb({}), supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' });
+  const gone = await empty('art', 'w_hidden');
+  assert.equal(gone.status, 404);
+  assert.match(gone.html, /noindex/);
+  assert.equal((await empty('art', '"><script>')).status, 404);
+  assert.equal((await empty('post', 'w_1')).status, 404);
+  const evil = sharePageHTML({ kind: 'art', id: 'w_1', title: '<script>alert(1)</script>', description: '"x', heading: '<b>', jsonld: { name: '</script><script>alert(1)</script>' } });
+  assert.doesNotMatch(evil, /<script>alert/);
+  assert.doesNotMatch(evil, /<\/script><script>/);
+  const local = await createShare({ fetchImpl: async () => { throw new Error('no'); } })('art', 'w_1');
+  assert.equal(local.status, 200);
+  assert.match(local.html, /data-to="\/#art\/w_1"/);
+  const down = await createShare({ fetchImpl: async () => { throw new Error('offline'); }, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })('art', 'w_1');
+  assert.equal(down.status, 200, 'a database hiccup never breaks a shared link');
+});
+
+test('the sitemap lists member works and their artists, read with the public key', async () => {
+  const xml = sitemapXML([{ id: 'w_1', artist_id: 'm_u1', updated_at: '2026-12-01T10:00:00Z' }, { id: 'w_2', artist_id: 'm_u1', updated_at: '2026-12-05T10:00:00Z' }, { id: 'bad id', artist_id: 'm_u1' }]);
+  assert.match(xml, /<loc>https:\/\/abremi\.app\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/abremi\.app\/art\/w_1<\/loc><lastmod>2026-12-01<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/abremi\.app\/artist\/m_u1<\/loc><lastmod>2026-12-05<\/lastmod>/);
+  assert.doesNotMatch(xml, /bad/);
+  assert.equal((xml.match(/artist\/m_u1/g) || []).length, 1);
+  const db = fakeDb({ artworks: [] });
+  await createSitemap({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })();
+  assert.match(db.calls[0].url, /owner_id=not\.is\.null/, 'member works only, never samples');
+});

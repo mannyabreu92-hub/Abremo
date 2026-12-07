@@ -47,7 +47,7 @@ export function indexPage(d, { thumb }) {
 /** Studio card: the artist's place in the latest Index and the code to embed the badge. */
 export function badgeEmbedHTML(b, { artistId, origin }) {
   if (!b?.rank) return '';
-  const code = `<a href="${origin}/#artist/${artistId}"><img src="${origin}/api/badge?artist=${encodeURIComponent(artistId)}" alt="Abremi Index: #${b.rank} ${chartLabel(b.chart)}" height="58"></a>`;
+  const code = `<a href="${origin}/artist/${encodeURIComponent(artistId)}"><img src="${origin}/api/badge?artist=${encodeURIComponent(artistId)}" alt="Abremi Index: #${b.rank} ${chartLabel(b.chart)}" height="58"></a>`;
   return `<section class="section section-tight index-badge-card">${SectionHeader({ eyebrow: 'The Abremi Index', title: `#${b.rank} · ${chartLabel(b.chart)}` })}
     <p class="muted">Your best place in this week’s Index. Put the badge on your website: it updates every week and links to your Abremi page.</p>
     <img class="index-badge-preview" src="api/badge?artist=${encodeURIComponent(artistId)}" alt="Your Abremi Index badge" height="58">
