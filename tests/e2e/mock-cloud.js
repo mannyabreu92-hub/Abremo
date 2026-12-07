@@ -128,8 +128,33 @@ window.__abremiCloud = async () => {
   // ——— Auctions (same rules as supabase/migrations/0023_auctions.sql; test mode only) ———
   const inc = (c) => Math.max(100, Math.round((c * 0.05) / 100) * 100);
   const notify = (db, user_id, title, link) => (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id, kind: 'auction', title, link, created_at: new Date().toISOString(), read_at: null });
+  // ——— Collector alerts (same rules as supabase/migrations/0024_collector_alerts.sql) ———
+  const ALERT_GROUP = { new_work: 'new_work', drop_announced: 'new_work', drop_released: 'new_work', auction_started: 'auctions', auction_ending: 'auctions', artwork_alert: 'saved_works', comment: 'social' };
+  const alertPrefs = (db, uid) => ({ new_work: true, auctions: true, saved_works: true, social: true, ...(db.alertSettings || {})[uid] });
+  const wantsAlert = (db, uid, kind) => !ALERT_GROUP[kind] || alertPrefs(db, uid)[ALERT_GROUP[kind]];
+  const blockedPair = (db, a, b) => (db.blocks || []).some((x) => (x.user === a && x.blocked === b) || (x.user === b && x.blocked === a));
+  const alertNewWork = (db, w) => {
+    const ar = db.artists[w.artist_id];
+    for (const f of db.follows.filter((x) => x.artist_id === w.artist_id && x.user_id !== w.owner && !blockedPair(db, x.user_id, w.owner))) {
+      const prev = (db.notifications ||= []).find((n) => n.user_id === f.user_id && n.kind === 'new_work' && n.ref === ar.id && !n.read_at && Date.now() - Date.parse(n.created_at) < 12 * 3600e3);
+      if (prev) Object.assign(prev, { title: `${ar.name} posted ${(Number((prev.title.match(/posted (\d+) new works/) || [])[1]) || 1) + 1} new works`, link: `artist/${ar.id}`, created_at: new Date().toISOString() });
+      else db.notifications.push({ id: crypto.randomUUID(), user_id: f.user_id, kind: 'new_work', title: `${ar.name} posted a new work: “${w.title}”`, link: `art/${w.id}`, ref: ar.id, created_at: new Date().toISOString(), read_at: null });
+    }
+  };
+  const alertAuctionsEnding = (db) => {
+    for (const a of db.auctions || []) {
+      if (a.status !== 'live' || a.ending_alert_at) continue;
+      const left = Date.parse(a.ends_at) - Date.now();
+      if (left <= 0 || left > 3600e3) continue;
+      const bids = bidsOf(db, a.id);
+      const title = db.uploads.find((u) => u.id === a.artwork)?.title;
+      for (const b of new Set(bids.map((x) => x.bidder))) (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: b, kind: 'auction_ending', title: `Ending within the hour: “${title}”. ${b === bids[0].bidder ? 'You’re the highest bidder.' : 'You’ve been outbid.'}`, link: `auction/${a.id}`, created_at: new Date().toISOString(), read_at: null });
+      a.ending_alert_at = new Date().toISOString();
+    }
+  };
   const bidsOf = (db, id) => (db.bids || []).filter((b) => b.auction === id).sort((x, y) => y.amount - x.amount || Date.parse(x.at) - Date.parse(y.at));
   const closeDueAuctions = (db) => {
+    alertAuctionsEnding(db);
     for (const a of db.auctions || []) {
       if (a.status !== 'live' || Date.parse(a.ends_at) > Date.now()) continue;
       const top = bidsOf(db, a.id)[0];
@@ -185,6 +210,9 @@ window.__abremiCloud = async () => {
       if (!(ms >= 3600e3 - 60e3 && ms <= 14 * 864e5)) throw new Error('Auctions run between 1 hour and 14 days');
       const a = { id: crypto.randomUUID(), artwork: artworkId, owner: user.id, currency, start: startCents, reserve: reserveCents, starts_at: new Date().toISOString(), ends_at: new Date(endsAt).toISOString(), status: 'live' };
       (db.auctions ||= []).push(a);
+      for (const r of db.reactions.filter((x) => x.artwork_id === artworkId && x.kind === 'super' && x.user_id !== user.id && !blockedPair(db, x.user_id, user.id))) {
+        (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: r.user_id, kind: 'auction_started', title: `“${w.title}”, a work you saved, is up for auction (test mode)`, link: `auction/${a.id}`, created_at: new Date().toISOString(), read_at: null });
+      }
       save(db);
       return a.id;
     },
@@ -447,6 +475,7 @@ window.__abremiCloud = async () => {
       db.uploads.push({ id, artist_id: artistId, owner: user.id, title: title.trim(), category, style, medium, year, price,
         image_path: await toDataURL(image), thumb_path: await toDataURL(thumb), width, height, created_at: new Date().toISOString(),
         image_type: image.type, image_bytes: image.size });
+      alertNewWork(db, db.uploads.at(-1));
       save(db);
       return { id };
     },
@@ -720,7 +749,22 @@ window.__abremiCloud = async () => {
     },
     async notifications() {
       await wait();
-      return user ? (load().notifications || []).filter((n) => n.user_id === user.id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) : [];
+      const db = load();
+      // The database never stores an alert whose group is switched off; here they're left out when read.
+      return user ? (db.notifications || []).filter((n) => n.user_id === user.id && wantsAlert(db, user.id, n.kind)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) : [];
+    },
+    async alertSettings() {
+      await wait();
+      return user ? alertPrefs(load(), user.id) : null;
+    },
+    async setAlertSettings(changes) {
+      needUser(); await wait();
+      const db = load();
+      const next = alertPrefs(db, user.id);
+      for (const k of Object.keys(next)) if (typeof changes[k] === 'boolean') next[k] = changes[k];
+      (db.alertSettings ||= {})[user.id] = next;
+      save(db);
+      return next;
     },
     async markNotificationsRead() {
       const db = load();

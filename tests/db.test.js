@@ -1875,10 +1875,92 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from admins where user_id = '${B}'`);
   });
 
+  // ——— 0024: collector alerts ———
+  let alertN = 0;
+  const publishNew = (title) => {
+    alertN += 1;
+    const image = `${E}/alert-${alertN}.webp`, thumb = `${E}/alert-${alertN}-thumb.webp`;
+    put(E, image); put(E, thumb);
+    return publish(E, { image, thumb, title });
+  };
+  await t.test('alerts: followers hear about new work, grouped per artist; never hidden, unreleased or blocked', () => {
+    psql(`delete from member_blocks where user_id in ('${A}', '${B}', '${C}', '${E}')`);
+    for (const who of [A, B, C]) as(who, `insert into follows (artist_id) values ('m_${E}') on conflict do nothing`);
+    psql(`update notifications set read_at = now() where kind = 'new_work' and read_at is null`);
+    psql(`insert into member_blocks (user_id, blocked_id) values ('${E}', '${C}')`);
+    const [first] = publishNew('Alert One').split('|');
+    const newFor = (who) => psql(`select coalesce(string_agg(title || ' -> ' || link, ' / '), '') from notifications where user_id = '${who}' and kind = 'new_work' and read_at is null`);
+    assert.equal(newFor(A), `${psql(`select name from artists where id = 'm_${E}'`)} posted a new work: “Alert One” -> art/${first}`);
+    assert.equal(newFor(C), '', 'blocked members are never alerted');
+    assert.equal(newFor(E), '', 'never for your own work');
+    publishNew('Alert Two');
+    publishNew('Alert Three');
+    assert.match(newFor(A), /posted 3 new works -> artist\/m_/, 'several works become one alert');
+    assert.equal(psql(`select count(*) from notifications where user_id = '${B}' and kind = 'new_work' and read_at is null`), '1');
+    // Once read, the next work starts a new alert.
+    psql(`update notifications set read_at = now() where user_id = '${A}' and kind = 'new_work'`);
+    publishNew('Alert Four');
+    assert.match(newFor(A), /posted a new work: “Alert Four”/);
+    // Hidden or scheduled works don't alert.
+    psql(`update notifications set read_at = now() where kind = 'new_work'`);
+    psql(`create temp table w as select * from artworks where id = '${first}';
+          update w set id = 'u_alert_hidden', title = 'Hidden One', hidden = true; insert into artworks select * from w;
+          update w set id = 'u_alert_later', title = 'Later One', hidden = false, release_at = now() + interval '2 days'; insert into artworks select * from w;`);
+    assert.equal(newFor(A), '');
+    psql(`delete from artworks where id in ('u_alert_hidden', 'u_alert_later')`);
+    psql(`delete from member_blocks where user_id = '${E}' and blocked_id = '${C}'`);
+  });
+
+  await t.test('alert settings: your own, switch groups off, and some alerts are always sent', () => {
+    fails('anon', `select set_alert_settings('{"new_work": false}')`, /permission denied|Sign in first/);
+    fails('anon', `select my_alert_settings()`, /permission denied/);
+    for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from alert_settings`);
+    fails(A, `insert into alert_settings (user_id) values ('${A}')`, /permission denied/);
+    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true });
+    const after = JSON.parse(as(A, `select set_alert_settings('{"new_work": false, "social": false}')`));
+    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false });
+    assert.deepEqual(JSON.parse(as(B, `select my_alert_settings()`)).new_work, true, 'each member has their own');
+    psql(`update notifications set read_at = now() where kind = 'new_work'`);
+    publishNew('Quiet One');
+    assert.equal(psql(`select count(*) from notifications where user_id = '${A}' and title like '%Quiet One%'`), '0');
+    assert.equal(psql(`select count(*) from notifications where user_id = '${B}' and title like '%Quiet One%'`), '1');
+    psql(`insert into notifications (user_id, kind, title) values ('${A}', 'comment', 'muted'), ('${A}', 'sale', 'always'), ('${A}', 'inquiry', 'always')`);
+    assert.equal(psql(`select string_agg(kind, ',' order by kind) from notifications where user_id = '${A}' and title in ('muted', 'always')`), 'inquiry,sale');
+    as(A, `select set_alert_settings('{"new_work": true, "social": true}')`);
+  });
+
+  await t.test('alerts: a saved work goes up for auction; bidders hear once when it is ending', () => {
+    psql(`update auctions set created_at = now() - interval '2 days' where owner_id = '${E}'`); // the daily limit
+    as(B, `insert into reactions (artwork_id, kind) values ('${eArt}', 'super') on conflict (user_id, artwork_id) do update set kind = 'super'`);
+    as(C, `insert into reactions (artwork_id, kind) values ('${eArt}', 'like') on conflict (user_id, artwork_id) do update set kind = 'like'`);
+    const five = as(E, `select create_auction('${eArt}', 10000, null, ${inDays(1)})`);
+    assert.match(psql(`select title from notifications where user_id = '${B}' and kind = 'auction_started' and link = 'auction/${five}'`), /a work you saved, is up for auction \(test mode\)/);
+    assert.equal(psql(`select count(*) from notifications where user_id in ('${C}', '${E}') and kind = 'auction_started' and link = 'auction/${five}'`), '0', 'only those who saved it');
+    as(A, `select place_bid('${five}', 10000)`);
+    as(C, `select place_bid('${five}', 12000)`);
+    psql(`select alert_auctions_ending()`);
+    assert.equal(psql(`select count(*) from notifications where kind = 'auction_ending' and link = 'auction/${five}'`), '0', 'not yet');
+    psql(`update auctions set ends_at = now() + interval '30 minutes' where id = '${five}'`);
+    psql(`select close_due_auctions()`);
+    psql(`select close_due_auctions()`);
+    const ending = (who) => psql(`select string_agg(title, ' | ') from notifications where user_id = '${who}' and kind = 'auction_ending' and link = 'auction/${five}'`);
+    assert.match(ending(A), /^Ending within the hour: .*You’ve been outbid\.$/);
+    assert.match(ending(C), /^Ending within the hour: .*You’re the highest bidder\.$/);
+    assert.equal(psql(`select count(*) from notifications where kind = 'auction_ending' and link = 'auction/${five}'`), '2', 'once each');
+    as(A, `select set_alert_settings('{"auctions": false}')`);
+    const six = as(E, `select create_auction('${psql(`select id from artworks where owner_id = '${E}' and id <> '${eArt}' and not hidden and (release_at is null or release_at <= now()) order by created_at limit 1`)}', 10000, null, ${inDays(1)})`);
+    as(A, `select place_bid('${six}', 10000)`);
+    psql(`update auctions set ends_at = now() + interval '30 minutes' where id = '${six}'`);
+    psql(`select alert_auctions_ending()`);
+    assert.equal(psql(`select count(*) from notifications where user_id = '${A}' and kind = 'auction_ending' and link = 'auction/${six}'`), '0', 'switched off');
+    as(A, `select set_alert_settings('{"auctions": true}')`);
+    psql(`update auctions set status = 'cancelled' where id in ('${five}', '${six}')`);
+  });
+
   await t.test('auctions never touch the rankings', () => {
     const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
-    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder/.test(f)), []);
+    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert/.test(f)), []);
   });
 
   await t.test('0022 can be undone, and setup.sql re-applies it', () => {
@@ -1888,6 +1970,16 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(Number(psql(`select count(*) from inquiries where kind = 'question'`)) > 0, 'conversations are kept');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
+  });
+
+  await t.test('0024 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0024_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'alert_settings'`), '0');
+    assert.equal(psql(`select count(*) from pg_trigger where tgname in ('notifications_filter', 'artworks_alert_new_work', 'auctions_alert_started')`), '0');
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'notifications' and column_name = 'ref'`), '0');
+    psql(`select close_due_auctions()`);
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from pg_trigger where tgname in ('notifications_filter', 'artworks_alert_new_work', 'auctions_alert_started')`), '3');
   });
 
   await t.test('0023 can be undone, and setup.sql re-applies it', () => {

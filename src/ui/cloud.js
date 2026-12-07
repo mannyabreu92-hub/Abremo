@@ -318,6 +318,13 @@ export async function createSupabaseCloud(url, key) {
       if (!user) return [];
       return check(await sb.from('notifications').select('id, kind, title, link, created_at, read_at').order('created_at', { ascending: false }).limit(50));
     },
+    /** Which groups of alerts you get: { new_work, auctions, saved_works, social }. */
+    async alertSettings() {
+      return user ? check(await sb.rpc('my_alert_settings')) : null;
+    },
+    async setAlertSettings(changes) {
+      return check(await sb.rpc('set_alert_settings', { p: changes }));
+    },
     async markNotificationsRead() {
       if (user) check(await sb.rpc('mark_notifications_read'));
     },
