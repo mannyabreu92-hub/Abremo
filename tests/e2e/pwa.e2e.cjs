@@ -47,8 +47,14 @@ const step = (name) => console.log(`✓ ${name}`);
   // (Browsers fetch service worker updates outside the page, so this edits the served file and restores it.)
   const swPath = path.join(__dirname, '..', '..', 'sw.js');
   const original = fs.readFileSync(swPath, 'utf8');
-  restoreSw = () => fs.writeFileSync(swPath, original);
-  fs.writeFileSync(swPath, original.replace(/const VERSION = '[^']+';/, "const VERSION = 'next-deploy';"));
+  const indexPath = path.join(__dirname, '..', '..', 'index.html');
+  const indexOriginal = fs.readFileSync(indexPath, 'utf8');
+  const deploy = (version) => {
+    fs.writeFileSync(swPath, original.replace(/const VERSION = '[^']+';/, `const VERSION = '${version}';`));
+    fs.writeFileSync(indexPath, indexOriginal.replace(/<meta name="abremi-build" content="[^"]*">/, `<meta name="abremi-build" content="${version}">`));
+  };
+  restoreSw = () => { fs.writeFileSync(swPath, original); fs.writeFileSync(indexPath, indexOriginal); };
+  deploy('next-deploy');
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await page.waitForFunction(() => /new version of Abremi/.test(document.querySelector('#toast').textContent), null, { timeout: 10000 });
   await Promise.all([page.waitForEvent('load'), page.click('#toast [data-act=pwa-update]')]);
@@ -57,6 +63,62 @@ const step = (name) => console.log(`✓ ${name}`);
   restoreSw();
   assert.deepEqual(active, ['abremi-shell-next-deploy']);
   step('a new deploy shows “Refresh”, reloads into the new version and clears the old cache');
+
+  // The bug behind “cloud.saveMovement is not a function”: the page is from a new deploy, but the
+  // offline copy (service worker) is still the old one, so old and new files get mixed.
+  // The app now compares the two build numbers and switches over by itself, without a tap.
+  {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(BASE);
+    await p.waitForSelector('.hero');
+    await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+    const oldShell = await p.evaluate(async () => (await caches.keys()).find((k) => k.startsWith('abremi-shell-')));
+    try {
+      deploy('mixed-fix');
+      await p.reload();
+      await p.waitForFunction(async () => (await caches.keys()).includes('abremi-shell-mixed-fix')
+        && navigator.serviceWorker.controller?.scriptURL.endsWith('sw.js'), null, { timeout: 20000 });
+      await p.waitForFunction(() => new Promise((res) => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e) => res(e.data === 'mixed-fix');
+        navigator.serviceWorker.controller.postMessage({ type: 'VERSION' }, [ch.port2]);
+        setTimeout(() => res(false), 1000);
+      }), null, { timeout: 20000 });
+      await p.waitForSelector('.hero');
+      await p.waitForFunction(async () => (await caches.keys()).filter((k) => k.startsWith('abremi-shell-')).join() === 'abremi-shell-mixed-fix', null, { timeout: 10000 })
+        .catch(() => assert.fail(`old copy ${oldShell} was not removed`));
+      assert.ok(!/new version of Abremi/.test(await p.textContent('#toast')), 'no tap needed');
+      step('a page newer than its offline copy switches to the matching files by itself');
+
+      // If mismatched files still slip through, the error that gives it away repairs the app:
+      // the offline copy is cleared and the page reloads from the network, once per tab.
+      await Promise.all([
+        p.waitForEvent('load', { timeout: 15000 }),
+        p.evaluate(() => { Promise.reject(new TypeError('cloud.saveMovement is not a function')); }),
+      ]);
+      await p.waitForSelector('.hero');
+      assert.ok(await p.evaluate(() => sessionStorage.getItem('abremi-repaired')), 'repair ran');
+      const after = await p.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('abremi-shell-')));
+      assert.ok(!after.includes('abremi-shell-mixed-fix') || after.length === 1, `caches after repair: ${after}`);
+      await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+      step('a “… is not a function” error clears the offline copy and reloads fresh files');
+
+      // Only once per tab, so a real bug can never cause a reload loop.
+      let reloaded = false;
+      p.once('load', () => { reloaded = true; });
+      await p.evaluate(() => { Promise.reject(new TypeError('x.y is not a function')); });
+      await p.waitForTimeout(1500);
+      assert.equal(reloaded, false);
+      step('the repair runs at most once per tab (no reload loops)');
+    } finally {
+      restoreSw();
+    }
+    assert.deepEqual(errs.filter((m) => !/is not a function/.test(m)), []);
+    await ctx.close();
+  }
 
   // iPhone: no install prompt API, so Abremi explains Share → Add to Home Screen.
   const phone = await browser.newContext({ ...devices['iPhone 13'] });

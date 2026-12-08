@@ -17,7 +17,7 @@ import { prepareImage, blobToDataURL } from './images.js';
 import { validateUpload, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
-import { initPWA } from './pwa.js';
+import { initPWA, pageBuild } from './pwa.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
@@ -109,8 +109,9 @@ function lazyView(name) {
       lazyModules[name] = m;
       if (sheet && sheetRenderer === sheet) refreshSheet();
       else if (!sheetRenderer && currentView() === view) renderView();
-    }).catch(() => {
+    }).catch(async (e) => {
       delete lazyLoading[name];
+      if (navigator.onLine && await repairIfStale(e)) return;
       toast('This page couldn’t load. Check your connection and try again.', { force: true });
     });
   }
@@ -1822,10 +1823,23 @@ function reportError(message, source) {
   if (!message || errorsSeen.has(key)) return;
   errorsSeen.add(key);
   errorsSent++;
-  cloud.logError({ message: String(message).slice(0, 500), source: source ? String(source).replace(location.origin, '').slice(0, 300) : null, page: `#${location.hash.slice(1).split('?')[0]}` }).catch(() => {});
+  cloud.logError({ message: String(message).slice(0, 500), source: source ? String(source).replace(location.origin, '').slice(0, 300) : null, page: `#${location.hash.slice(1).split('?')[0]}`, release: pageBuild() || null }).catch(() => {});
 }
-window.addEventListener('error', (e) => reportError(e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : null));
-window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.message || String(e.reason), e.reason?.stack?.split('\n')[1]?.trim()));
+/**
+ * Errors that mean this page is running files from two versions of Abremi (an old copy of one file
+ * next to newer ones): a function a newer file expects is missing, or a module failed to load.
+ */
+const STALE_CODE = /is not a function|does not provide an export|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i;
+const isStaleCode = (e) => STALE_CODE.test(String(e?.message || e || ''));
+/** Reloads from the network when the app's files don't match. Returns true when a reload is on its way. */
+async function repairIfStale(e) {
+  if (!isStaleCode(e) || !pwa?.repair) return false;
+  reportError(`Mismatched app files: ${e?.message || e}`, e?.stack?.split('\n')[1]?.trim());
+  toast('Updating Abremi…', { force: true });
+  return pwa.repair(String(e?.message || e)).catch(() => false);
+}
+window.addEventListener('error', (e) => { reportError(e.message, e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : null); repairIfStale(e.error || e.message); });
+window.addEventListener('unhandledrejection', (e) => { reportError(e.reason?.message || String(e.reason), e.reason?.stack?.split('\n')[1]?.trim()); repairIfStale(e.reason); });
 
 // ——— Beta launch kit: welcome, tour, #join, share cards ———
 const welcomed = () => { try { return Boolean(localStorage.getItem(WELCOME_KEY)); } catch { return true; } };
@@ -4689,6 +4703,7 @@ const ACTIONS = {
       moves.pages.clear();
       toast('Movement saved', { force: true });
     } catch (e) {
+      if (await repairIfStale(e)) return;
       moves.error = e?.message || 'Could not save the movement.';
     }
     renderView();
@@ -5093,6 +5108,7 @@ setInterval(() => {
 }, 1000);
 pwa = initPWA({
   toast,
+  report: (message) => reportError(message, 'pwa'),
   onChange: () => {
     const view = currentView();
     if (!sheetRenderer && (view === 'home' || view === 'profile')) renderView();

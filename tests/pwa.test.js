@@ -24,7 +24,7 @@ function jpegSize(p) {
 }
 
 test('index.html preloads every module the app imports (run `npm run gen:sw` if this fails)', () => {
-  assert.equal(file('index.html').toString('utf8'), indexSource());
+  assert.equal(file('index.html').toString('utf8'), indexSource(contentVersion()));
   const graph = moduleGraph();
   for (const f of ['src/ui/components.js', 'src/ui/views/membership.js', 'src/core/plans.js', 'src/config.js']) assert.ok(graph.includes(f), f);
   assert.equal(graph.includes('src/ui/app.js'), false, 'the entry loads itself');
@@ -33,6 +33,13 @@ test('index.html preloads every module the app imports (run `npm run gen:sw` if 
 
 test('sw.js is stamped with the current files (run `npm run gen:sw` if this fails)', () => {
   assert.equal(file('sw.js').toString('utf8'), swSource(contentVersion()));
+});
+
+test('index.html carries the same build version as sw.js, and the stamp does not change the version', () => {
+  const version = contentVersion();
+  assert.match(file('index.html').toString('utf8'), new RegExp(`<meta name="abremi-build" content="${version}">`));
+  assert.match(file('sw.js').toString('utf8'), new RegExp(`const VERSION = '${version}';`));
+  assert.equal(contentVersion(), version, 'stamping again gives the same version');
 });
 
 test('precache list covers the whole app shell and nothing else', () => {
