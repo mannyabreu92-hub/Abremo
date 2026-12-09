@@ -1704,3 +1704,20 @@ a.post-count:hover { color: var(--text); }
 .contact-email .btn { max-width: 100%; }
 .contact-email .btn span { overflow-wrap: anywhere; }
 .not-found { min-height: 50dvh; display: grid; align-content: center; }
+
+/* ——— Foundations: masters of Dominican art (editorial pages) ——— */
+.foundations-page, .master-page { max-width: 820px; }
+.foundations-note { display: flex; gap: 6px; align-items: flex-start; color: var(--muted); }
+.foundations-intro { margin: 28px 0; padding: 4px 0 4px 20px; border-left: 2px solid var(--gold-line); font-family: var(--serif); font-size: 17px; line-height: 1.6; color: var(--text-2); }
+.foundations-intro p + p, .master-critique p + p { margin-top: 14px; }
+.foundations-coming { margin-top: 16px; }
+.foundations-credit { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.foundations-credit p + p { margin-top: 6px; }
+.master-dates { color: var(--text-2); }
+.master-critique { margin: 26px 0; line-height: 1.7; color: var(--text-2); }
+.master-critique h2 { margin-bottom: 14px; }
+.master-closing { margin-top: 18px; font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1.4; color: var(--gold-hi); }
+.master-facts { margin: 26px 0; }
+.fact-list { margin: 12px 0; padding-left: 18px; display: grid; gap: 10px; line-height: 1.55; color: var(--text-2); }
+.fact-list .link { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.master-nav { display: flex; justify-content: space-between; gap: 12px; margin: 30px 0 10px; flex-wrap: wrap; }

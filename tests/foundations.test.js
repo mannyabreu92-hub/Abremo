@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MASTERS, COMING, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('foundations: every master has the book’s critique, sane dates and sourced facts', () => {
+  const slugs = new Set();
+  for (const m of MASTERS) {
+    assert.match(m.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, m.slug);
+    assert.ok(!slugs.has(m.slug), `duplicate ${m.slug}`);
+    slugs.add(m.slug);
+    assert.ok(m.born >= 1800 && m.died > m.born && m.died <= 2026, `${m.name} dates`);
+    assert.ok(m.heading && m.critique.length >= 2 && m.closing.length === 2, `${m.name} critique`);
+    assert.ok(m.facts.length >= 3, `${m.name} has at least three facts`);
+    for (const f of m.facts) {
+      assert.ok(f.text.length > 10, `${m.name}: fact text`);
+      assert.match(f.source.url, /^https:\/\/[^ ]+$/, `${m.name}: every fact links a source`);
+      assert.ok(f.source.label, `${m.name}: source label`);
+    }
+    assert.equal(masterBySlug(m.slug.toUpperCase()), m);
+  }
+  assert.equal(masterBySlug('nobody'), undefined);
+  assert.ok(INTRO.length >= 1);
+  assert.ok(COMING.every((n) => !MASTERS.some((m) => m.name === n)), 'a master is not both published and coming');
+});
+
+test('foundations: masters are editorial only — no prices, no images, never in rankings, the Shop or the member catalog', () => {
+  for (const m of MASTERS) {
+    for (const k of ['price', 'image', 'img', 'forSale', 'rank', 'score']) assert.equal(m[k], undefined, `${m.name} has no ${k}`);
+  }
+  // The rankings, Shop and member lists are built from the catalog (seed) and the database; neither knows the masters.
+  for (const f of ['src/core/seed.js', 'src/core/rankings.js', 'src/core/marketplace.js', 'src/core/world.js', 'src/core/leaderboards.js']) {
+    const src = read(f);
+    assert.ok(!/foundations/.test(src), `${f} does not import foundations`);
+    for (const m of MASTERS) assert.ok(!src.includes(m.name), `${m.name} is not in ${f}`);
+  }
+  const importers = read('src/ui/app.js').match(/from '\.\.\/core\/foundations\.js'/g) || [];
+  assert.equal(importers.length, 1, 'app.js uses foundations only for page titles');
+});
+
+test('foundations: every page credits the book, says it is used with permission, and discloses the relationship', () => {
+  assert.match(credit(), /^From Top 100 Artists: ART GABANGI 2026/);
+  if (BOOK.author) assert.ok(credit().includes(`by ${BOOK.author}`));
+  const view = read('src/ui/views/foundations.js');
+  assert.match(view, /Used with the author’s permission\./);
+  assert.match(view, /The book’s author is a relative of Abremi’s founder\./);
+  assert.match(view, /nothing here is for sale/);
+});
