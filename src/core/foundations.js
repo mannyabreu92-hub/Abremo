@@ -9,7 +9,7 @@
 /** The book. `author` is the credit line the author asked for; empty until confirmed. */
 export const BOOK = Object.freeze({
   title: 'Top 100 Artists: ART GABANGI 2026',
-  author: '',
+  author: 'Oscar Abreu',
 });
 
 /** The book's introduction to its Foundations section (pages 8–9), quoted. */

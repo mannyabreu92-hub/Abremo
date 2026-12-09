@@ -20,7 +20,7 @@ const step = (name) => console.log(`✓ ${name}`);
   await page.waitForSelector('.foundations-page');
   assert.equal(await page.locator('.master-card').count(), 11);
   assert.match(await page.textContent('.foundations-page'), /never ranked, and nothing here is for sale/);
-  assert.match(await page.textContent('.foundations-credit'), /From Top 100 Artists: ART GABANGI 2026\. Used with the author’s permission\./);
+  assert.match(await page.textContent('.foundations-credit'), /From Top 100 Artists: ART GABANGI 2026, by Oscar Abreu\. Used with the author’s permission\./);
   assert.match(await page.textContent('.foundations-credit'), /relative of Abremi’s founder/);
   assert.match(await page.textContent('.foundations-coming'), /Yoryi Morel/);
   assert.equal(await page.title(), 'Masters of Dominican art — Abremi');
