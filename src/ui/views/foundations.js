@@ -5,7 +5,7 @@
 
 import { esc, Icon, EmptyState, t } from '../components.js';
 import { getLang } from '../i18n.js';
-import { MASTERS, COMING, INTRO, BOOK, masterBySlug, credit } from '../../core/foundations.js';
+import { MASTERS, COMING, INTRO, BOOK, MUSEUM, masterBySlug, heldWorks, credit } from '../../core/foundations.js';
 
 const dates = (m) => `${m.born}–${m.died}`;
 
@@ -36,8 +36,21 @@ export function foundationsPage() {
       <div class="movement-list">${cards}</div>
       ${COMING.length ? `<p class="muted foundations-coming">${t('Coming soon: {names}.', { names: esc(COMING.join(', ')) })}</p>` : ''}
     </section>
+    <section class="movements-section"><h2 class="display-sm">${t('The museum')}</h2>
+      <div class="movement-list"><a class="movement-card museum-card" href="#museum">
+        <span class="eyebrow">${esc(MUSEUM.place)}</span><b>${esc(MUSEUM.name)}</b>
+        <small>${t('Founded by {name}, the book’s author.', { name: esc(MUSEUM.founder) })}</small></a></div>
+    </section>
     ${creditHTML()}
   </div>`;
+}
+
+/** The works by a master that the museum has confirmed it holds; nothing when there are none. */
+export function heldHTML(works) {
+  if (!works?.length) return '';
+  return `<section class="master-held"><h2 class="display-sm">${t('In the collection of {museum}', { museum: esc(MUSEUM.name) })}</h2>
+      <ul class="fact-list">${works.map((w) => `<li><i>${esc(w.title)}</i>${[w.year, w.medium, w.size].filter(Boolean).map((x) => `, ${esc(x)}`).join('')}</li>`).join('')}</ul>
+      <p class="fine"><a class="link" href="#museum">${t('About {museum}', { museum: esc(MUSEUM.name) })}</a></p></section>`;
 }
 
 export function masterPage(slug) {
@@ -62,6 +75,7 @@ export function masterPage(slug) {
       ${m.work ? `<p class="fine">${t('Work discussed in the book:')} <i>${esc(m.work)}</i></p>` : ''}
       ${creditHTML()}
     </section>
+    ${heldHTML(heldWorks(m.slug))}
     <section class="master-facts"><h2 class="display-sm">${t('Facts and sources')}</h2>
       <ul class="fact-list">${m.facts.map((f) => `<li>${esc(f.text)} <a class="link" href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.label)}</a></li>`).join('')}</ul>
       <p class="fine">${t('Facts are checked against the linked sources. Where sources disagree, we say so.')}</p>
@@ -69,5 +83,27 @@ export function masterPage(slug) {
     ${notMember()}
     <nav class="master-nav">${prev ? `<a class="link-arrow" href="#master/${prev.slug}">${Icon('back', { size: 14 })} ${esc(prev.name)}</a>` : '<span></span>'}
       ${next ? `<a class="link-arrow" href="#master/${next.slug}">${esc(next.name)} ${Icon('arrow', { size: 14 })}</a>` : ''}</nav>
+  </article>`;
+}
+
+/** Museo Abreu: the museum founded by the book's author. Facts are sourced; no opening hours or prices are guessed. */
+export function museumPage() {
+  const back = `<a class="link-arrow back-link" href="#foundations">${Icon('back', { size: 14 })} ${t('Masters of Dominican art')}</a>`;
+  const held = MASTERS.filter((m) => heldWorks(m.slug).length);
+  return `<article class="shell master-page museum-page">${back}
+    <header class="page-head">
+      <p class="eyebrow">${t('Museum')}</p>
+      <h1 class="display-md">${esc(MUSEUM.name)}</h1>
+      <p class="master-dates">${esc(MUSEUM.place)}</p>
+    </header>
+    <section class="master-facts"><h2 class="display-sm">${t('About the museum')}</h2>
+      <ul class="fact-list">${MUSEUM.facts.map((f) => `<li>${esc(f.text)} <a class="link" href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.label)}</a></li>`).join('')}</ul>
+    </section>
+    <section class="master-facts"><h2 class="display-sm">${t('Masters in the collection')}</h2>
+      ${held.length ? `<div class="movement-list">${held.map((m) => `<a class="movement-card master-card" href="#master/${m.slug}"><span class="eyebrow">${esc(dates(m))}</span><b>${esc(m.name)}</b>
+        <small>${esc(heldWorks(m.slug).map((w) => w.title).join(', '))}</small></a>`).join('')}</div>`
+        : `<p class="muted">${t('The museum’s list of works by these masters is being prepared. Only works the museum confirms are shown.')}</p>`}
+    </section>
+    <footer class="foundations-credit"><p class="fine">${t('Museo Abreu was founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder.')}</p></footer>
   </article>`;
 }

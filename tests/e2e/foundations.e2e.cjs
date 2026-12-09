@@ -47,6 +47,18 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.match(await page.textContent('.master-page'), /The book gives 1926/);
   step('date corrections are shown, with the reason; previous/next moves between masters');
 
+  // The museum founded by the book's author: sourced facts, an honest empty list, the relationship disclosed.
+  await page.goto(BASE + '#foundations');
+  await page.click('a.museum-card');
+  await page.waitForSelector('.museum-page');
+  assert.equal(await page.title(), 'Museo Abreu — Abremi');
+  assert.match(await page.textContent('.museum-page'), /Bávaro, Punta Cana/);
+  assert.ok((await page.locator('.museum-page .fact-list a[target=_blank]').count()) >= 3, 'museum facts link their sources');
+  assert.match(await page.textContent('.museum-page'), /Only works the museum confirms are shown/);
+  assert.match(await page.textContent('.museum-page'), /founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder/);
+  assert.equal(await page.locator('.master-held').count(), 0);
+  step('Museo Abreu: sourced facts, only confirmed works, relationship disclosed');
+
   await page.goto(BASE + '#master/nobody');
   await page.waitForSelector('.empty-state, .empty');
   assert.match(await page.textContent('#view'), /Master not found/);

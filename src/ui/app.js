@@ -27,7 +27,7 @@ import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentRep
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
 import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
 import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
-import { foundationsPage, masterPage } from './views/foundations.js';
+import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
 import { masterBySlug } from '../core/foundations.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
@@ -222,7 +222,7 @@ const VIEWS = {
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
   privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
-  foundations: renderFoundations, master: renderMaster,
+  foundations: renderFoundations, master: renderMaster, museum: renderMuseum,
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -243,13 +243,13 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
-  scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
+  scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
   gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox' };
 function pageTitle(name, param) {
   if (name === 'art') {
@@ -1456,6 +1456,7 @@ function renderNotFound(root) { root.innerHTML = notFoundPage(); }
 // Foundations: the masters of Dominican art (editorial; never ranked, priced or counted as members).
 function renderFoundations(root) { root.innerHTML = foundationsPage(); }
 function renderMaster(root) { root.innerHTML = masterPage(route().param); }
+function renderMuseum(root) { root.innerHTML = museumPage(); }
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
 const shop = { category: '', sort: 'new', limit: 24 };

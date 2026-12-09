@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MASTERS, COMING, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
+import { heldHTML } from '../src/ui/views/foundations.js';
+import { MASTERS, COMING, BOOK, INTRO, MUSEUM, masterBySlug, heldWorks, credit } from '../src/core/foundations.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -47,4 +48,26 @@ test('foundations: every page credits the book, says it is used with permission,
   assert.match(view, /Used with the author’s permission\./);
   assert.match(view, /The book’s author is a relative of Abremi’s founder\./);
   assert.match(view, /nothing here is for sale/);
+});
+
+test('foundations: Museo Abreu has sourced facts, and lists only works it has confirmed, for known masters', () => {
+  assert.ok(MUSEUM.facts.length >= 3);
+  for (const f of MUSEUM.facts) assert.match(f.source.url, /^https:\/\/[^ ]+$/);
+  for (const [slug, works] of Object.entries(MUSEUM.holdings)) {
+    assert.ok(masterBySlug(slug), `holdings for an unknown master: ${slug}`);
+    for (const w of works) {
+      assert.ok(w.title, `${slug}: every held work has a title`);
+      for (const k of ['price', 'forSale', 'available']) assert.equal(w[k], undefined, `${slug}: no ${k} until sales are reviewed`);
+    }
+  }
+  assert.deepEqual(heldWorks('nobody'), []);
+  assert.match(read('src/ui/views/foundations.js'), /Museo Abreu was founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder\./);
+});
+
+test('foundations: a confirmed work shows under “In the collection of Museo Abreu”, escaped, with no price', () => {
+  assert.equal(heldHTML([]), '');
+  const html = heldHTML([{ title: 'Metaphysical <Figures>', year: '1930', medium: 'oil on cardboard' }]);
+  assert.match(html, /In the collection of Museo Abreu/);
+  assert.match(html, /<i>Metaphysical &lt;Figures&gt;<\/i>, 1930, oil on cardboard/);
+  assert.ok(!/price|\$|buy/i.test(html));
 });

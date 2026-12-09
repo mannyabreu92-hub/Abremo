@@ -1721,3 +1721,4 @@ a.post-count:hover { color: var(--text); }
 .fact-list { margin: 12px 0; padding-left: 18px; display: grid; gap: 10px; line-height: 1.55; color: var(--text-2); }
 .fact-list .link { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .master-nav { display: flex; justify-content: space-between; gap: 12px; margin: 30px 0 10px; flex-wrap: wrap; }
+.museum-card b { color: var(--gold-hi); }

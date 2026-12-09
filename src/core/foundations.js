@@ -205,6 +205,26 @@ const LIST = [
 /** @type {readonly Master[]} In the book's order. */
 export const MASTERS = Object.freeze(LIST.map((m) => Object.freeze({ ...m, critique: Object.freeze([...m.critique]), closing: Object.freeze([...m.closing]), facts: Object.freeze(m.facts.map((f) => Object.freeze(f))) })));
 
+/**
+ * Museo Abreu, the museum founded by the book's author. Facts are sourced like the masters'.
+ * `holdings` lists works by the masters that the museum has confirmed it holds, by master slug:
+ * { title, year?, medium?, size? }. Empty until the museum sends its list; nothing is shown for a master without one.
+ */
+export const MUSEUM = Object.freeze({
+  slug: 'museo-abreu', name: 'Museo Abreu', place: 'Bávaro, Punta Cana, Dominican Republic', founder: 'Oscar Abreu',
+  facts: Object.freeze([
+    { text: 'A museum of contemporary art in Bávaro, Punta Cana, founded by the Dominican artist Oscar Abreu. Its first phase opened in November 2021.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/critica-arte/museo-abreu-en-bavaro-punta-cana/') },
+    { text: 'It shows Dominican and Latin American art, with the aim of strengthening art and culture in the country’s eastern region.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/el-museo-abreu-una-plataforma-que-promueve-el-arte-dominicano/') },
+    { text: 'Its first anniversary, in November 2022, opened “Tabaco y Ron: Historia de la Cultura Dominicana”, large paintings and sculptures by Oscar Abreu.', source: src('El Día', 'https://eldia.com.do/exposicion-tabaco-y-ron-historia-de-la-cultura-dominicana/') },
+    { text: 'At its third anniversary it opened the Sala Freddy Javier, in tribute to the painter Freddy Javier.', source: src('El Día', 'https://eldia.com.do/freddy-javier-sera-inmortalizado-en-el-museo-abreu-arte-contemporaneo/') },
+  ].map((f) => Object.freeze(f))),
+  /** @type {Readonly<Record<string, readonly { title: string, year?: string, medium?: string, size?: string }[]>>} */
+  holdings: Object.freeze({}),
+});
+
+/** Works by a master that Museo Abreu has confirmed it holds (empty when none are confirmed). */
+export const heldWorks = (slug) => MUSEUM.holdings[slug] || [];
+
 /** The other masters the book names in its Foundations section, whose pages are still to come. */
 export const COMING = Object.freeze(['Yoryi Morel', 'Eligio Pichardo', 'Iván Tovar', 'Cándido Bidó', 'Fernando Peña Defilló']);
 
