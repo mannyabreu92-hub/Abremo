@@ -25,6 +25,11 @@ test('foundations: every master has the book’s critique, sane dates and source
   assert.equal(masterBySlug('nobody'), undefined);
   assert.ok(INTRO.length >= 1);
   assert.ok(COMING.every((n) => !MASTERS.some((m) => m.name === n)), 'a master is not both published and coming');
+  // The book's Foundations section, pages 10–24, in order.
+  assert.deepEqual(MASTERS.map((m) => m.slug), ['alejandro-bonilla', 'abelardo-rodriguez-urdaneta', 'celeste-woss-y-gil', 'jaime-colson',
+    'gaspar-mario-cruz', 'dario-suro', 'clara-ledesma', 'paul-giudicelli', 'eligio-pichardo', 'ramon-oviedo', 'ivan-tovar',
+    'gilberto-hernandez-ortega', 'candido-bido', 'ada-balcacer', 'fernando-pena-defillo']);
+  assert.match(MUSEUM.website, /^https:\/\//);
 });
 
 test('foundations: masters are editorial only — no prices, no images, never in rankings, the Shop or the member catalog', () => {

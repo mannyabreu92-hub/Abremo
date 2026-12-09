@@ -95,6 +95,7 @@ export function museumPage() {
       <p class="eyebrow">${t('Museum')}</p>
       <h1 class="display-md">${esc(MUSEUM.name)}</h1>
       <p class="master-dates">${esc(MUSEUM.place)}</p>
+      <p><a class="btn btn-secondary" href="${esc(MUSEUM.website)}" target="_blank" rel="noopener">${t('Visit the museum’s website')} ${Icon('arrow', { size: 14 })}</a></p>
     </header>
     <section class="master-facts"><h2 class="display-sm">${t('About the museum')}</h2>
       <ul class="fact-list">${MUSEUM.facts.map((f) => `<li>${esc(f.text)} <a class="link" href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.label)}</a></li>`).join('')}</ul>

@@ -857,6 +857,7 @@ export default {
   "View work": "Ver obra",
   "View {title}": "Ver {title}",
   "Visit the Community": "Visitar a Comunidade",
+  "Visit the museum’s website": "Visitar o site do museu",
   "Vote": "Votar",
   "Vote Left": "Votar na esquerda",
   "Vote Right": "Votar na direita",

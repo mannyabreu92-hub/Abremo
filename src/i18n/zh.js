@@ -857,6 +857,7 @@ export default {
   "View work": "查看作品",
   "View {title}": "查看《{title}》",
   "Visit the Community": "访问社区",
+  "Visit the museum’s website": "访问博物馆网站",
   "Vote": "投票",
   "Vote Left": "投左边",
   "Vote Right": "投右边",
