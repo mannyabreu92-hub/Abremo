@@ -76,17 +76,30 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.match(await page.textContent('#view'), /Master not found/);
   step('an unknown master shows “Master not found”');
 
-  // Spanish: the interface is translated; the book's text stays in English, and the page says why.
+  // Spanish: the interface is translated, and the book's text is the museum's Spanish translation, with the original one tap away.
   const es = watch(await (await browser.newContext({ locale: 'es-ES', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage());
   await es.goto(BASE + '#master/jaime-colson');
   await es.waitForSelector('.master-page');
   assert.match(await es.textContent('.master-page .eyebrow'), /Fundamentos · Maestro dominicano/);
-  assert.match(await es.textContent('.foundations-credit'), /El texto del libro se muestra en su inglés original/);
-  assert.match(await es.textContent('.master-critique'), /He does not express\./);
+  assert.match(await es.textContent('.master-critique h2'), /La forma como disciplina/);
+  assert.match(await es.textContent('.master-closing'), /No expresa\.\s*Organiza\./);
+  assert.equal(await es.getAttribute('.master-critique', 'lang'), 'es');
+  assert.match(await es.textContent('.master-tr-note'), /Traducción del Museo Abreu\. El libro está escrito en inglés\./);
+  assert.equal(await es.locator('.foundations-credit').filter({ hasText: 'inglés original' }).count(), 0, 'no “shown in English” note when translated');
+  assert.equal(await es.isVisible('.master-original p'), false, 'the original is folded away');
+  await es.click('.master-original summary');
+  assert.match(await es.textContent('.master-original'), /Leer el original en inglés[\s\S]*He does not express\./);
   assert.ok(await es.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone');
+  await es.goto(BASE + '#foundations');
+  await es.waitForSelector('.foundations-page');
+  assert.match(await es.textContent('.master-card[href="#master/ivan-tovar"]'), /El inconsciente como sistema/);
   await es.click('#menu-btn');
   assert.ok(await es.locator('#menu a[href="#foundations"]').isVisible());
-  step('in Spanish on a phone: translated interface, original English text explained, in the menu, fits the screen');
+  // The Spanish address Google reads.
+  await es.goto(BASE.replace(/\/$/, '') + '/es/master/ivan-tovar');
+  await es.waitForSelector('.master-page[data-master="ivan-tovar"]');
+  assert.match(await es.textContent('.master-closing'), /Construye lo invisible/);
+  step('in Spanish on a phone: the museum’s translation, the original one tap away, in the menu, fits the screen, /es/ address works');
 
   assert.deepEqual(errors, []);
   await browser.close();

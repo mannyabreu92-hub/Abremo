@@ -146,3 +146,28 @@ test('Foundations share pages: real addresses with the book’s text, sourced fa
   const xml = sitemapXML([]);
   for (const u of ['/foundations', '/museum', '/master/alejandro-bonilla', '/master/fernando-pena-defillo']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
 });
+
+test('Foundations in Spanish and French: the museum’s translation at /es/… and /fr/…, linked as alternates; in the sitemap', async () => {
+  const { createShare: make } = await import('../api/share.js');
+  const share = make({ fetchImpl: async () => { throw new Error('no database needed'); }, supabaseUrl: '', supabaseKey: '' });
+  const es = await share('master', 'ivan-tovar', 'es');
+  assert.equal(es.status, 200);
+  assert.match(es.html, /<html lang="es">/);
+  assert.match(es.html, /<link rel="canonical" href="https:\/\/abremi\.app\/es\/master\/ivan-tovar">/);
+  assert.match(es.html, /No describe la realidad\. Construye lo invisible\./);
+  assert.match(es.html, /Traducción del Museo Abreu/);
+  assert.match(es.html, /hreflang="en" href="https:\/\/abremi\.app\/master\/ivan-tovar"/);
+  assert.match(es.html, /hreflang="fr" href="https:\/\/abremi\.app\/fr\/master\/ivan-tovar"/);
+  assert.match(es.html, /hreflang="x-default"/);
+  assert.match(es.html, /Ver en Abremi/);
+  assert.match(es.html, /relative of Abremi’s founder/, 'the disclosure stays');
+  const en = await share('master', 'ivan-tovar');
+  assert.match(en.html, /hreflang="es" href="https:\/\/abremi\.app\/es\/master\/ivan-tovar"/);
+  const fr = await share('foundations', '', 'fr');
+  assert.match(fr.html, /Maîtres de l’art dominicain/);
+  assert.equal((fr.html.match(/href="\/fr\/master\//g) || []).length, 15);
+  assert.equal((await share('museum', '', 'es')).status, 404, 'the museum page has no translation yet');
+  assert.equal((await share('master', 'ivan-tovar', 'de')).status, 404);
+  const xml = sitemapXML([]);
+  for (const u of ['/es/foundations', '/fr/foundations', '/es/master/candido-bido', '/fr/master/ada-balcacer']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
+});

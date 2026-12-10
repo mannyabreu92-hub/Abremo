@@ -1,20 +1,22 @@
 // Foundations (#foundations, #master/SLUG): the masters of Dominican art, with the critiques from
 // "Top 100 Artists: ART GABANGI 2026" and sourced facts (src/core/foundations.js). These are editorial
 // pages: the masters are not members, are never ranked or priced, and appear nowhere in the Shop.
-// The interface is translated in full (tests/i18n-keys.js); the book's text stays in its original English.
+// The interface is translated in full (tests/i18n-keys.js). The book's text is in English; in Spanish and French it
+// shows the museum's own translation (src/core/foundations-tr.js), with the original one tap away.
 
 import { esc, Icon, EmptyState, t } from '../components.js';
 import { getLang } from '../i18n.js';
 import { MASTERS, COMING, INTRO, BOOK, MUSEUM, masterBySlug, heldWorks, credit } from '../../core/foundations.js';
+import { masterText } from '../../core/foundations-tr.js';
 
 const dates = (m) => `${m.born}–${m.died}`;
 
-/** The credit, the relationship note and, in other languages, why the text is in English. */
-function creditHTML() {
+/** The credit, the relationship note and, in other languages without the museum's translation, why the text is in English. */
+function creditHTML(translated = false) {
   return `<footer class="foundations-credit">
     <p>${esc(credit())} ${t('Used with the author’s permission.')}</p>
     <p class="fine">${t('The book’s author is a relative of Abremi’s founder.')}</p>
-    ${getLang() === 'en' ? '' : `<p class="fine">${t('The book’s text is shown in its original English.')}</p>`}
+    ${getLang() === 'en' || translated ? '' : `<p class="fine">${t('The book’s text is shown in its original English.')}</p>`}
   </footer>`;
 }
 
@@ -24,7 +26,7 @@ export function foundationsPage() {
   const cards = MASTERS.map((m) => `<a class="movement-card master-card" href="#master/${m.slug}">
       <span class="eyebrow">${esc(dates(m))}</span>
       <b>${esc(m.name)}</b>
-      <small>${esc(m.heading)}</small></a>`).join('');
+      <small>${esc(masterText(m.slug, getLang())?.heading || m.heading)}</small></a>`).join('');
   return `<div class="shell foundations-page">
     <header class="page-head"><p class="eyebrow">${t('Foundations')}</p>
       <h1 class="display-md">${t('Masters of Dominican art')}</h1>
@@ -61,6 +63,8 @@ export function masterPage(slug) {
   const prev = MASTERS[i - 1];
   const next = MASTERS[i + 1];
   const para = (p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`;
+  const tr = masterText(m.slug, getLang());
+  const textHTML = (x) => `<h2 class="display-sm">${esc(x.heading)}</h2>${x.critique.map(para).join('')}<p class="master-closing">${x.closing.map(esc).join('<br>')}</p>`;
   return `<article class="shell master-page" data-master="${esc(m.slug)}">${back}
     <header class="page-head">
       <p class="eyebrow">${t('Foundations')} · ${t('Dominican master')}</p>
@@ -68,12 +72,12 @@ export function masterPage(slug) {
       <p class="master-dates">${esc(dates(m))}${m.place ? ` · ${t('Born in {place}', { place: esc(m.place) })}` : ''}</p>
       ${m.dates_note ? `<p class="fine">${t('About the dates:')} ${esc(m.dates_note)}</p>` : ''}
     </header>
-    <section class="master-critique">
-      <h2 class="display-sm">${esc(m.heading)}</h2>
-      ${m.critique.map(para).join('')}
-      <p class="master-closing">${m.closing.map(esc).join('<br>')}</p>
+    <section class="master-critique"${tr ? ` lang="${getLang()}"` : ''}>
+      ${textHTML(tr || m)}
+      ${tr ? `<p class="fine master-tr-note">${t('Translation by Museo Abreu. The book is written in English.')}</p>
+      <details class="master-original" lang="en"><summary>${t('Read the original English')}</summary>${textHTML(m)}</details>` : ''}
       ${m.work ? `<p class="fine">${t('Work discussed in the book:')} <i>${esc(m.work)}</i></p>` : ''}
-      ${creditHTML()}
+      ${creditHTML(Boolean(tr))}
     </section>
     ${heldHTML(heldWorks(m.slug))}
     <section class="master-facts"><h2 class="display-sm">${t('Facts and sources')}</h2>

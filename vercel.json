@@ -60,6 +60,22 @@
       "destination": "/api/share?kind=museum"
     },
     {
+      "source": "/es/master/:id",
+      "destination": "/api/share?kind=master&id=:id&lang=es"
+    },
+    {
+      "source": "/es/foundations",
+      "destination": "/api/share?kind=foundations&lang=es"
+    },
+    {
+      "source": "/fr/master/:id",
+      "destination": "/api/share?kind=master&id=:id&lang=fr"
+    },
+    {
+      "source": "/fr/foundations",
+      "destination": "/api/share?kind=foundations&lang=fr"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
