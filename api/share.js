@@ -1,4 +1,4 @@
-// Share pages: abremi.app/art/ID, abremi.app/artist/ID and abremi.app/movement/SLUG.
+// Share pages: abremi.app/art/ID, /artist/ID, /movement/SLUG, and the Foundations pages /foundations, /master/SLUG, /museum.
 // The app lives behind "#" addresses, which link previews (WhatsApp, iMessage, Instagram, X) and
 // search engines can't read. These small server pages carry the work's or artist's picture, title
 // and description as preview tags and plain text, then send people on to the same page in the app.
@@ -6,6 +6,7 @@
 // invisible (row-level security), and nothing private is shown.
 import { resolveConfig } from '../scripts/write-config.js';
 import { classicBySlug, CLASSIC_BLURBS } from '../src/core/movements.js';
+import { MASTERS, MUSEUM, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
 
 export const SITE = 'https://abremi.app';
 export const ID_RE = /^[A-Za-z0-9_@.-]{1,80}$/;
@@ -29,10 +30,15 @@ export function catalogReader({ fetchImpl, supabaseUrl, supabaseKey }) {
   };
 }
 
-/** The share page HTML. p: { kind, id, title, description, image, imageAlt, width, height, heading, sub, body, jsonld } */
+/**
+ * The share page HTML. p: { kind, id, title, description, image, imageAlt, width, height, heading, sub, body, jsonld,
+ *   paras?: string[], list?: { text: string, label?: string, url?: string }[], notes?: string[] }.
+ * A page without an id lives at /kind (e.g. /foundations).
+ */
 export function sharePageHTML(p) {
-  const url = `${SITE}/${p.kind}/${encodeURIComponent(p.id)}`;
-  const app = `/#${p.kind}/${encodeURIComponent(p.id)}`;
+  const path = p.id ? `${p.kind}/${encodeURIComponent(p.id)}` : p.kind;
+  const url = `${SITE}/${path}`;
+  const app = `/#${path}`;
   const image = p.image || DEFAULT_IMAGE;
   return `<!doctype html>
 <html lang="en"><head>
@@ -65,6 +71,9 @@ figure img{position:relative;display:block;width:100%;height:auto;background:tra
 @media (prefers-reduced-motion:reduce){figure{animation:none}}
 h1{font:400 clamp(28px,5vw,40px)/1.15 Georgia,'Times New Roman',serif;margin:6px 0 0}
 p{margin:0;color:#b9b3a8}
+ul{margin:0;padding-left:20px;color:#b9b3a8;display:grid;gap:6px}
+li a,.fine a{color:#d6ad68}
+.fine{font-size:13px}
 a.open{justify-self:start;margin-top:8px;padding:12px 22px;border-radius:999px;background:#d6ad68;color:#0b0c0d;font-weight:600;text-decoration:none}
 </style>
 </head><body><main>
@@ -73,8 +82,44 @@ ${p.image ? `<figure${p.width && p.height ? ` style="aspect-ratio:${Number(p.wid
 <h1>${esc(p.heading)}</h1>
 ${p.sub ? `<p>${esc(p.sub)}</p>` : ''}
 ${p.body ? `<p>${esc(p.body)}</p>` : ''}
+${(p.paras || []).map((x) => `<p>${esc(x)}</p>`).join('\n')}
+${p.list?.length ? `<ul>${p.list.map((x) => `<li>${x.label ? `${esc(x.text)} <a href="${esc(x.url)}" rel="noopener">${esc(x.label)}</a>` : x.url ? `<a href="${esc(x.url)}">${esc(x.text)}</a>` : esc(x.text)}</li>`).join('')}</ul>` : ''}
+${(p.notes || []).map((x) => `<p class="fine">${esc(x)}</p>`).join('\n')}
 <a class="open" href="${esc(app)}">View on Abremi</a>
 </main></body></html>`;
+}
+
+const FAMILY = 'The book’s author, Oscar Abreu, is a relative of Abremi’s founder.';
+const BOOK_NOTES = [`${credit()} Used with the author’s permission.`, FAMILY, 'These masters are not Abremi members: they are never ranked, and nothing here is for sale.'];
+const person = (m) => ({ '@type': 'Person', name: m.name, url: `${SITE}/master/${m.slug}`, birthDate: String(m.born), deathDate: String(m.died),
+  ...(m.place ? { birthPlace: { '@type': 'Place', name: `${m.place}, Dominican Republic` } } : {}), nationality: { '@type': 'Country', name: 'Dominican Republic' }, jobTitle: 'Artist' });
+
+/** Foundations pages (/foundations, /master/SLUG, /museum): editorial, from the book and sourced facts; no database. */
+export function foundationsShare(kind, id) {
+  if (kind === 'foundations') {
+    const title = 'Masters of Dominican art — Abremi';
+    return { status: 200, html: sharePageHTML({ kind, id: '', title, description: clip(`The ${MASTERS.length} masters of Dominican art, from ${BOOK.title} by ${BOOK.author}, with sourced facts.`, 200),
+      heading: 'Masters of Dominican art', sub: `From ${BOOK.title}`, paras: [...INTRO],
+      list: [...MASTERS.map((m) => ({ text: `${m.name} (${m.born}–${m.died})`, url: `/master/${m.slug}` })), { text: MUSEUM.name, url: '/museum' }], notes: BOOK_NOTES,
+      jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Masters of Dominican art', url: `${SITE}/foundations`,
+        isPartOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } }, hasPart: MASTERS.map(person) } }) };
+  }
+  if (kind === 'museum') {
+    const m = MUSEUM;
+    const facts = [...m.facts, ...m.founderFacts];
+    return { status: 200, html: sharePageHTML({ kind, id: '', title: `${m.name} — Abremi`, description: clip(`${m.name}, ${m.place}. ${m.facts[0].text}`, 200),
+      heading: m.name, sub: m.place, list: [...facts.map((f) => ({ text: f.text, label: f.source.label, url: f.source.url })), { text: 'The museum’s website', url: m.website }],
+      notes: [`${m.name} was founded by ${m.founder}, the author of the book and a relative of Abremi’s founder.`],
+      jsonld: { '@context': 'https://schema.org', '@type': 'Museum', name: m.name, url: m.website, sameAs: [`${SITE}/museum`],
+        address: { '@type': 'PostalAddress', addressLocality: 'Bávaro, Punta Cana', addressCountry: 'DO' }, founder: { '@type': 'Person', name: m.founder } } }) };
+  }
+  const m = masterBySlug(id);
+  if (!m) return { status: 404, html: notFoundHTML() };
+  return { status: 200, html: sharePageHTML({ kind: 'master', id: m.slug, title: `${m.name} — Abremi`, description: clip(`${m.name} (${m.born}–${m.died}), Dominican master. ${m.heading}. ${m.critique[0]}`, 200),
+    heading: m.name, sub: [`${m.born}–${m.died}`, m.place ? `Born in ${m.place}` : ''].filter(Boolean).join(' · '),
+    paras: [m.heading, ...m.critique, m.closing.join(' ')], list: m.facts.map((f) => ({ text: f.text, label: f.source.label, url: f.source.url })),
+    notes: [...(m.dates_note ? [m.dates_note] : []), ...BOOK_NOTES],
+    jsonld: { '@context': 'https://schema.org', ...person(m), description: m.heading, subjectOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } } } }) };
 }
 
 export function notFoundHTML() {
@@ -88,6 +133,7 @@ export function notFoundHTML() {
 export function createShare(deps) {
   const db = catalogReader(deps);
   return async function share(kind, id) {
+    if (['foundations', 'museum', 'master'].includes(kind)) return foundationsShare(kind, id || '');
     if (!['art', 'artist', 'movement'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
     const classic = kind === 'movement' && classicBySlug(id);
     if (classic) {
@@ -151,7 +197,7 @@ export function createShare(deps) {
 }
 
 let share = null;
-/** Vercel entry point: /art/:id, /artist/:id and /movement/:id are rewritten to /api/share?kind=…&id=… */
+/** Vercel entry point: /art/:id, /artist/:id, /movement/:id, /master/:id, /foundations and /museum are rewritten to /api/share?kind=…&id=… */
 export default async function handler(req, res) {
   let cfg = { url: '', key: '' };
   try { cfg = resolveConfig(process.env); } catch { /* a secret key is never used here */ }

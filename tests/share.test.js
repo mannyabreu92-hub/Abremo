@@ -114,3 +114,35 @@ test('the sitemap lists the classic movements and published founded movements', 
   const old = await createSitemap({ fetchImpl: async (url) => (url.includes('rpc/') ? new Response('', { status: 404 }) : Response.json([])), supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' })();
   assert.match(old, /movement\/impressionism/, 'still works before the movements migration is run');
 });
+
+test('Foundations share pages: real addresses with the book’s text, sourced facts, credit and disclosure; in the sitemap', async () => {
+  const { createShare: make } = await import('../api/share.js');
+  const share = make({ fetchImpl: async () => { throw new Error('no database needed'); }, supabaseUrl: '', supabaseKey: '' });
+  const m = await share('master', 'ivan-tovar');
+  assert.equal(m.status, 200);
+  assert.match(m.html, /<title>Iván Tovar — Abremi<\/title>/);
+  assert.match(m.html, /<link rel="canonical" href="https:\/\/abremi\.app\/master\/ivan-tovar">/);
+  assert.match(m.html, /He does not describe reality\. He constructs the invisible\./);
+  assert.match(m.html, /<a href="https:\/\/www\.diariolibre\.com\/[^"]+" rel="noopener">Diario Libre<\/a>/, 'facts link their sources');
+  assert.match(m.html, /by Oscar Abreu\. Used with the author’s permission\./);
+  assert.match(m.html, /relative of Abremi’s founder/);
+  assert.match(m.html, /"@type":"Person","name":"Iván Tovar"/);
+  assert.match(m.html, /data-to="\/#master\/ivan-tovar"/);
+  assert.doesNotMatch(m.html, /price|\$|og:image:width/i, 'no prices and no artwork image');
+  assert.equal((await share('master', 'nobody')).status, 404);
+
+  const f = await share('foundations', null);
+  assert.match(f.html, /<link rel="canonical" href="https:\/\/abremi\.app\/foundations">/);
+  assert.equal((f.html.match(/href="\/master\//g) || []).length, 15);
+  assert.match(f.html, /"@type":"CollectionPage"/);
+  assert.match(f.html, /data-to="\/#foundations"/);
+
+  const mu = await share('museum', '');
+  assert.match(mu.html, /"@type":"Museum"/);
+  assert.match(mu.html, /1994 in Chicago/);
+  assert.match(mu.html, /href="https:\/\/museo-abreu\.vercel\.app\/"/);
+  assert.match(mu.html, /founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder/);
+
+  const xml = sitemapXML([]);
+  for (const u of ['/foundations', '/museum', '/master/alejandro-bonilla', '/master/fernando-pena-defillo']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
+});

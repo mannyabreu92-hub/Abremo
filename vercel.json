@@ -48,6 +48,18 @@
       "destination": "/api/share?kind=movement&id=:id"
     },
     {
+      "source": "/master/:id",
+      "destination": "/api/share?kind=master&id=:id"
+    },
+    {
+      "source": "/foundations",
+      "destination": "/api/share?kind=foundations"
+    },
+    {
+      "source": "/museum",
+      "destination": "/api/share?kind=museum"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
