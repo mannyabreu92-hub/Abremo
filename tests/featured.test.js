@@ -88,3 +88,24 @@ test('featured Google pages: /featured, /featured/SLUG and /es/… /fr/…, with
   const xml = sitemapXML([]);
   for (const u of ['/featured', '/es/featured', '/featured/gerard-ellis', '/fr/featured/roberto-herrera']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
 });
+
+test('Spanish and French Google pages: the credit, family disclosure, “not members” and date notes are in that language', async () => {
+  const share = createShare({ fetchImpl: async () => { throw new Error('no database needed'); }, supabaseUrl: '', supabaseKey: '' });
+  const es = (await share('featured', 'wilson-abreu', 'es')).html;
+  assert.match(es, /Usado con permiso del autor\./);
+  assert.match(es, /es familiar del fundador de Abremi\./);
+  assert.match(es, /No son miembros de Abremi a menos que se unan/);
+  assert.doesNotMatch(es, /Used with the author|relative of Abremi|not Abremi members/);
+  const fr = (await share('featured', '', 'fr')).html;
+  assert.match(fr, /Utilisé avec l’autorisation de l’auteur\./);
+  assert.doesNotMatch(fr, /Used with the author|relative of Abremi|not Abremi members/);
+  const tovar = (await share('master', 'ivan-tovar', 'es')).html;
+  assert.match(tovar, /Las fuentes dan días distintos para su nacimiento/);
+  assert.match(tovar, /Estos maestros no son miembros de Abremi/);
+  assert.doesNotMatch(tovar, /Used with the author|relative of Abremi|not Abremi members|Sources give/);
+  const list = (await share('foundations', '', 'fr')).html;
+  assert.doesNotMatch(list, /Used with the author|relative of Abremi|not Abremi members/);
+  const en = (await share('master', 'ivan-tovar')).html;
+  assert.match(en, /Used with the author’s permission\./);
+  assert.match(en, /Sources give different days for his birth/);
+});

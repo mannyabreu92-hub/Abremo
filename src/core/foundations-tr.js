@@ -150,3 +150,27 @@ export const TR_NOTE = Object.freeze({
   es: 'Traducción del Museo Abreu. El libro está escrito en inglés.',
   fr: 'Traduction du Museo Abreu. Le livre est écrit en anglais.',
 });
+
+/** The notes on uncertain dates, in Spanish and French (Abremi's translation of its own notes). */
+const DATES_NOTE_TR = Object.freeze({
+  es: {
+    'celeste-woss-y-gil': 'Las fuentes dan 1890 o 1891 como su año de nacimiento.',
+    'gaspar-mario-cruz': 'Algunas fuentes dan 1929 como su año de nacimiento.',
+    'ramon-oviedo': 'Una resolución del Senado da 1927 como su año de nacimiento; la mayoría de las fuentes dan 1924.',
+    'ivan-tovar': 'Las fuentes dan días distintos para su nacimiento (28 de marzo o 12 de abril de 1942) y su muerte (28 de marzo o 14 de abril de 2020).',
+    'gilberto-hernandez-ortega': 'El libro da 1926. Nació el 21 de diciembre de 1923 según Acento; un registro de museo da 1924–1978.',
+    'ada-balcacer': 'El libro la presenta como viva; murió en Miami el 25 de diciembre de 2025. Una fuente da San Juan de la Maguana y 1928.',
+    'fernando-pena-defillo': 'El libro no da fechas. La mayoría de las fuentes dan 1926 como su año de nacimiento; una da 1928.',
+  },
+  fr: {
+    'celeste-woss-y-gil': 'Les sources donnent 1890 ou 1891 comme année de naissance.',
+    'gaspar-mario-cruz': 'Certaines sources donnent 1929 comme année de naissance.',
+    'ramon-oviedo': 'Une résolution du Sénat donne 1927 comme année de naissance ; la plupart des sources donnent 1924.',
+    'ivan-tovar': 'Les sources donnent des jours différents pour sa naissance (28 mars ou 12 avril 1942) et sa mort (28 mars ou 14 avril 2020).',
+    'gilberto-hernandez-ortega': 'Le livre donne 1926. Né le 21 décembre 1923 selon Acento ; un registre de musée donne 1924–1978.',
+    'ada-balcacer': 'Le livre la présente comme vivante ; elle est morte à Miami le 25 décembre 2025. Une source donne San Juan de la Maguana et 1928.',
+    'fernando-pena-defillo': 'Le livre ne donne pas de dates. La plupart des sources donnent 1926 comme année de naissance ; une donne 1928.',
+  },
+});
+/** A master's note on the dates in the reader's language, else in English. */
+export const datesNote = (/** @type {{slug: string, dates_note?: string}} */ m, lang) => DATES_NOTE_TR[lang]?.[m.slug] || m.dates_note || '';
