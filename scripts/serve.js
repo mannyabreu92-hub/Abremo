@@ -32,11 +32,13 @@ createServer(async (req, res) => {
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
     return;
   }
-  const share = path.match(/^\/(art|artist|movement|master)\/([^/]+)$/) || path.match(/^\/(foundations|museum)()$/);
+  const lang = (path.match(/^\/(es|fr)\//) || [])[1] || 'en';
+  const bare = lang === 'en' ? path : path.slice(3);
+  const share = bare.match(/^\/(art|artist|movement|master)\/([^/]+)$/) || bare.match(/^\/(foundations|museum)()$/);
   if (share || path === '/sitemap.xml') { // the share pages and sitemap, without a database (as on a fresh deploy)
     if (share) {
       const { createShare } = await import('../api/share.js');
-      const { status, html } = await createShare({ fetchImpl: fetch })(share[1], share[2]);
+      const { status, html } = await createShare({ fetchImpl: fetch })(share[1], share[2], lang);
       res.writeHead(status, { ...headersFor(path), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
     } else {
       const { sitemapXML } = await import('../api/sitemap.js');

@@ -7,6 +7,7 @@
 import { resolveConfig } from '../scripts/write-config.js';
 import { classicBySlug, CLASSIC_BLURBS } from '../src/core/movements.js';
 import { MASTERS, MUSEUM, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
+import { masterText, TR_LANGS, TR_NOTE } from '../src/core/foundations-tr.js';
 
 export const SITE = 'https://abremi.app';
 export const ID_RE = /^[A-Za-z0-9_@.-]{1,80}$/;
@@ -37,16 +38,17 @@ export function catalogReader({ fetchImpl, supabaseUrl, supabaseKey }) {
  */
 export function sharePageHTML(p) {
   const path = p.id ? `${p.kind}/${encodeURIComponent(p.id)}` : p.kind;
-  const url = `${SITE}/${path}`;
+  const lang = p.lang || 'en';
+  const url = `${SITE}/${lang === 'en' ? '' : `${lang}/`}${path}`;
   const app = `/#${path}`;
   const image = p.image || DEFAULT_IMAGE;
   return `<!doctype html>
-<html lang="en"><head>
+<html lang="${esc(lang)}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 <link rel="canonical" href="${esc(url)}">
-<meta property="og:site_name" content="Abremi">
+${(p.alternates || []).map((l) => `<link rel="alternate" hreflang="${esc(l)}" href="${esc(`${SITE}/${l === 'en' ? '' : `${l}/`}${path}`)}">`).join('\n')}${p.alternates?.length ? `\n<link rel="alternate" hreflang="x-default" href="${esc(`${SITE}/${path}`)}">\n` : ''}<meta property="og:site_name" content="Abremi">
 <meta property="og:type" content="${p.kind === 'artist' ? 'profile' : 'article'}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
@@ -85,7 +87,7 @@ ${p.body ? `<p>${esc(p.body)}</p>` : ''}
 ${(p.paras || []).map((x) => `<p>${esc(x)}</p>`).join('\n')}
 ${p.list?.length ? `<ul>${p.list.map((x) => `<li>${x.label ? `${esc(x.text)} <a href="${esc(x.url)}" rel="noopener">${esc(x.label)}</a>` : x.url ? `<a href="${esc(x.url)}">${esc(x.text)}</a>` : esc(x.text)}</li>`).join('')}</ul>` : ''}
 ${(p.notes || []).map((x) => `<p class="fine">${esc(x)}</p>`).join('\n')}
-<a class="open" href="${esc(app)}">View on Abremi</a>
+<a class="open" href="${esc(app)}">${esc(p.openLabel || 'View on Abremi')}</a>
 </main></body></html>`;
 }
 
@@ -94,13 +96,26 @@ const BOOK_NOTES = [`${credit()} Used with the author’s permission.`, FAMILY, 
 const person = (m) => ({ '@type': 'Person', name: m.name, url: `${SITE}/master/${m.slug}`, birthDate: String(m.born), deathDate: String(m.died),
   ...(m.place ? { birthPlace: { '@type': 'Place', name: `${m.place}, Dominican Republic` } } : {}), nationality: { '@type': 'Country', name: 'Dominican Republic' }, jobTitle: 'Artist' });
 
-/** Foundations pages (/foundations, /master/SLUG, /museum): editorial, from the book and sourced facts; no database. */
-export function foundationsShare(kind, id) {
+/** Foundations pages in Spanish and French: the museum's translation of the book's text; facts and notes stay in English. */
+const LANG_UI = {
+  es: { masters: 'Maestros del arte dominicano', from: 'De', born: 'Nació en', open: 'Ver en Abremi', facts: 'Datos y fuentes' },
+  fr: { masters: 'Maîtres de l’art dominicain', from: 'Extrait de', born: 'Né à', open: 'Voir sur Abremi', facts: 'Faits et sources' },
+};
+const ALT = ['en', ...TR_LANGS];
+
+/** Foundations pages (/foundations, /master/SLUG, /museum, and /es/… /fr/… for the first two): editorial, from the book and sourced facts; no database. */
+export function foundationsShare(kind, id, lang = 'en') {
+  if (lang !== 'en' && (kind === 'museum' || !TR_LANGS.includes(lang))) return { status: 404, html: notFoundHTML() };
+  const ui = LANG_UI[lang];
   if (kind === 'foundations') {
-    const title = 'Masters of Dominican art — Abremi';
-    return { status: 200, html: sharePageHTML({ kind, id: '', title, description: clip(`The ${MASTERS.length} masters of Dominican art, from ${BOOK.title} by ${BOOK.author}, with sourced facts.`, 200),
-      heading: 'Masters of Dominican art', sub: `From ${BOOK.title}`, paras: [...INTRO],
-      list: [...MASTERS.map((m) => ({ text: `${m.name} (${m.born}–${m.died})`, url: `/master/${m.slug}` })), { text: MUSEUM.name, url: '/museum' }], notes: BOOK_NOTES,
+    const heading = ui ? ui.masters : 'Masters of Dominican art';
+    const title = `${heading} — Abremi`;
+    const pre = lang === 'en' ? '' : `/${lang}`;
+    return { status: 200, html: sharePageHTML({ kind, id: '', lang, alternates: ALT, openLabel: ui?.open, title,
+      description: clip(ui ? `${heading}: ${MASTERS.map((m) => m.name).join(', ')}. ${BOOK.title}, ${BOOK.author}.` : `The ${MASTERS.length} masters of Dominican art, from ${BOOK.title} by ${BOOK.author}, with sourced facts.`, 200),
+      heading, sub: `${ui ? ui.from : 'From'} ${BOOK.title}`, paras: ui ? [] : [...INTRO],
+      list: [...MASTERS.map((m) => ({ text: `${m.name} (${m.born}–${m.died})${ui ? ` — ${masterText(m.slug, lang).heading}` : ''}`, url: `${pre}/master/${m.slug}` })), { text: MUSEUM.name, url: '/museum' }],
+      notes: ui ? [TR_NOTE[lang], ...BOOK_NOTES] : BOOK_NOTES,
       jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Masters of Dominican art', url: `${SITE}/foundations`,
         isPartOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } }, hasPart: MASTERS.map(person) } }) };
   }
@@ -115,11 +130,13 @@ export function foundationsShare(kind, id) {
   }
   const m = masterBySlug(id);
   if (!m) return { status: 404, html: notFoundHTML() };
-  return { status: 200, html: sharePageHTML({ kind: 'master', id: m.slug, title: `${m.name} — Abremi`, description: clip(`${m.name} (${m.born}–${m.died}), Dominican master. ${m.heading}. ${m.critique[0]}`, 200),
-    heading: m.name, sub: [`${m.born}–${m.died}`, m.place ? `Born in ${m.place}` : ''].filter(Boolean).join(' · '),
-    paras: [m.heading, ...m.critique, m.closing.join(' ')], list: m.facts.map((f) => ({ text: f.text, label: f.source.label, url: f.source.url })),
-    notes: [...(m.dates_note ? [m.dates_note] : []), ...BOOK_NOTES],
-    jsonld: { '@context': 'https://schema.org', ...person(m), description: m.heading, subjectOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } } } }) };
+  const x = ui ? masterText(m.slug, lang) : m;
+  return { status: 200, html: sharePageHTML({ kind: 'master', id: m.slug, lang, alternates: ALT, openLabel: ui?.open, title: `${m.name} — Abremi`,
+    description: clip(`${m.name} (${m.born}–${m.died}). ${x.heading}. ${x.critique[0]}`, 200),
+    heading: m.name, sub: [`${m.born}–${m.died}`, m.place ? `${ui ? ui.born : 'Born in'} ${m.place}` : ''].filter(Boolean).join(' · '),
+    paras: [x.heading, ...x.critique, x.closing.join(' ')], list: m.facts.map((f) => ({ text: f.text, label: f.source.label, url: f.source.url })),
+    notes: [...(ui ? [TR_NOTE[lang]] : []), ...(m.dates_note ? [m.dates_note] : []), ...BOOK_NOTES],
+    jsonld: { '@context': 'https://schema.org', ...person(m), description: x.heading, subjectOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } } } }) };
 }
 
 export function notFoundHTML() {
@@ -132,8 +149,8 @@ export function notFoundHTML() {
 /** deps as catalogReader → async (kind, id) => { status, html } */
 export function createShare(deps) {
   const db = catalogReader(deps);
-  return async function share(kind, id) {
-    if (['foundations', 'museum', 'master'].includes(kind)) return foundationsShare(kind, id || '');
+  return async function share(kind, id, lang = 'en') {
+    if (['foundations', 'museum', 'master'].includes(kind)) return foundationsShare(kind, id || '', lang || 'en');
     if (!['art', 'artist', 'movement'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
     const classic = kind === 'movement' && classicBySlug(id);
     if (classic) {
@@ -203,7 +220,7 @@ export default async function handler(req, res) {
   try { cfg = resolveConfig(process.env); } catch { /* a secret key is never used here */ }
   share ||= createShare({ fetchImpl: fetch, supabaseUrl: cfg.url, supabaseKey: cfg.key });
   const params = new URL(req.url, SITE).searchParams;
-  const { status, html } = await share(params.get('kind'), params.get('id'));
+  const { status, html } = await share(params.get('kind'), params.get('id'), params.get('lang') || 'en');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', status === 200 ? 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=60');
   res.status(status).send(html);

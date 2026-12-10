@@ -6,6 +6,7 @@ import { resolveConfig } from '../scripts/write-config.js';
 import { catalogReader, SITE, ID_RE } from './share.js';
 import { CLASSIC_SLUGS } from '../src/core/movements.js';
 import { MASTERS } from '../src/core/foundations.js';
+import { TR_LANGS } from '../src/core/foundations-tr.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -25,6 +26,10 @@ export function sitemapXML(works, movements = []) {
   // Foundations: editorial pages from the book (never priced, never ranked).
   urls.push({ loc: `${SITE}/foundations` }, { loc: `${SITE}/museum` });
   for (const m of MASTERS) urls.push({ loc: `${SITE}/master/${m.slug}` });
+  for (const l of TR_LANGS) { // the museum's Spanish and French translation of the same pages
+    urls.push({ loc: `${SITE}/${l}/foundations` });
+    for (const m of MASTERS) urls.push({ loc: `${SITE}/${l}/master/${m.slug}` });
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(u.lastmod)}</lastmod>` : ''}</url>`).join('\n')}

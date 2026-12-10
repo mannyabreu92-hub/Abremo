@@ -76,3 +76,19 @@ test('foundations: a confirmed work shows under “In the collection of Museo Ab
   assert.match(html, /<i>Metaphysical &lt;Figures&gt;<\/i>, 1930, oil on cardboard/);
   assert.ok(!/price|\$|buy/i.test(html));
 });
+
+test('foundations: the museum’s Spanish and French text covers every master, in the same shape as the book', async () => {
+  const { masterText, TR_LANGS } = await import('../src/core/foundations-tr.js');
+  assert.deepEqual([...TR_LANGS], ['es', 'fr']);
+  for (const l of TR_LANGS) {
+    for (const m of MASTERS) {
+      const x = masterText(m.slug, l);
+      assert.ok(x, `${m.name} in ${l}`);
+      assert.equal(x.critique.length, m.critique.length, `${m.name} ${l}: same paragraphs`);
+      assert.equal(x.closing.length, 2, `${m.name} ${l}: two closing lines`);
+      assert.ok(x.heading && x.heading !== m.heading, `${m.name} ${l}: translated heading`);
+    }
+  }
+  assert.equal(masterText('alejandro-bonilla', 'pt'), null);
+  assert.equal(masterText('nobody', 'es'), null);
+});
