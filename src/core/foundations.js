@@ -153,6 +153,21 @@ const LIST = [
     ],
   },
   {
+    slug: 'eligio-pichardo', name: 'Eligio Pichardo', born: 1929, died: 1984, place: 'Salcedo',
+    heading: 'The figure as intensity',
+    critique: [
+      'Eligio Pichardo charged painting with emotional and psychological force. His figures are never static or decorative; they emerge instead as tensions suspended between gesture, distortion, and confrontation.',
+      'Through expressive intensity, his work transforms the human figure into a site of energy and instability where painting becomes inseparable from emotional impact.',
+    ],
+    closing: ['He does not represent bodies.', 'He activates presence.'],
+    work: 'Bull’s Head, 1977, oil on canvas',
+    facts: [
+      { text: 'Born in Salcedo and raised in San Francisco de Macorís.', source: WIKI('Eligio_Pichardo') },
+      { text: 'His early work was strongly influenced by Vela Zanetti, Jaime Colson and Darío Suro; his painting moved from expressionism to abstract expressionism.', source: WIKI('Eligio_Pichardo') },
+      { text: 'Lived and worked in New York City until 1978, when he returned to Santo Domingo.', source: WIKI('Eligio_Pichardo') },
+    ],
+  },
+  {
     slug: 'ramon-oviedo', name: 'Ramón Oviedo', born: 1924, died: 2015, place: 'Barahona',
     dates_note: 'A Senate resolution gives 1927 as his birth year; most sources give 1924.',
     heading: 'Painting as historical consciousness',
@@ -166,6 +181,22 @@ const LIST = [
       { text: 'Self-taught: he studied and absorbed the great figures of Western painting to build his own language.', source: src('Museo Bellapart', 'https://museobellapart.com/images/images/brochure/ST-RO-CATALOGO-Ramon-Oviedo-con-portada_compressed.pdf') },
       { text: 'First solo exhibition in 1966.', source: src('La Razón', 'https://www.razon.com.mx/cultura/ramon-oviedo-maestro-de-la-pintura/') },
       { text: 'Declared “Maestro Ilustre de la Pintura Dominicana” by the National Congress.', source: src('El Día', 'https://eldia.com.do/ramon-oviedo-adios-al-maestro-ilustre-de-la-pintura/') },
+    ],
+  },
+  {
+    slug: 'ivan-tovar', name: 'Iván Tovar', born: 1942, died: 2020, place: 'San Francisco de Macorís',
+    dates_note: 'Sources give different days for his birth (28 March or 12 April 1942) and his death (28 March or 14 April 2020).',
+    heading: 'The unconscious as system',
+    critique: [
+      'Iván Tovar transformed surrealism into a deeply personal and autonomous language. His work does not reproduce the logic of a movement; it reconstructs reality through systems governed by the unconscious, displacement, and metamorphosis.',
+      'Forms float, dissolve, and reorganize themselves within compositions where rational order loses stability and the invisible becomes structurally present.',
+    ],
+    closing: ['He does not describe reality.', 'He constructs the invisible.'],
+    work: 'The Hermaphrodite Chair, 1971, oil on canvas',
+    facts: [
+      { text: 'Born in San Francisco de Macorís, Duarte province, to a Dominican mother and a Spanish father.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/critica-arte/tovarsurrealismo-vivo/') },
+      { text: 'Received the Premio Nacional de Artes Visuales 2018.', source: src('Diario Libre', 'https://www.diariolibre.com/revista/cultura/ivan-tovar-premio-nacional-de-artes-visuales-2018-MJ10919243') },
+      { text: 'Remembered as the most important surrealist artist of the Dominican Republic.', source: src('El Día', 'https://eldia.com.do/ivan-tovar-un-adios-al-artista-surrealista-mas-trascendental-de-rd/') },
     ],
   },
   {
@@ -185,6 +216,21 @@ const LIST = [
     ],
   },
   {
+    slug: 'candido-bido', name: 'Cándido Bidó', born: 1936, died: 2011, place: 'Bonao',
+    heading: 'Color as identity',
+    critique: [
+      'Cándido Bidó constructed a visual language in which color functions not as decoration, but as identity itself. Through highly codified chromatic systems, his work redefined the perception of Caribbean imagery within Dominican art.',
+      'His paintings transform everyday life into symbolic structure, allowing color to become a vehicle for cultural affirmation and collective recognition.',
+    ],
+    closing: ['He does not illustrate the Dominican.', 'He encodes it.'],
+    work: 'Still Life, 1969, oil on canvas, 22 × 28 in',
+    facts: [
+      { text: 'Born in Bonao on 20 May 1936; died in Santo Domingo on 7 March 2011.', source: WIKI('C%C3%A1ndido_Bid%C3%B3') },
+      { text: 'Founded the Cándido Bidó Art Center in Santo Domingo in 1976.', source: WIKI('C%C3%A1ndido_Bid%C3%B3') },
+      { text: 'A museum in his name in Bonao keeps a permanent collection of his work.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/museo-candido-bido-2/') },
+    ],
+  },
+  {
     slug: 'ada-balcacer', name: 'Ada Balcácer', born: 1930, died: 2025, place: 'Santo Domingo',
     dates_note: 'The book lists her as living; she died in Miami on 25 December 2025. One source gives San Juan de la Maguana and 1928.',
     heading: 'Symbol as cultural activation',
@@ -200,13 +246,51 @@ const LIST = [
       { text: 'Received the Premio Nacional de Artes Plásticas (2011 award).', source: src('Acento', 'https://acento.com.do/sociales/cultura-entrega-premio-nacional-de-artes-plasticas-a-ada-balcacer-10431.html') },
     ],
   },
+  {
+    slug: 'fernando-pena-defillo', name: 'Fernando Peña Defilló', born: 1926, died: 2016, place: 'Santo Domingo',
+    dates_note: 'The book gives no dates. Most sources give 1926 as his birth year; one gives 1928.',
+    heading: 'Painting as introspection',
+    critique: [
+      'Fernando Peña Defilló transformed painting into a space of reflection and philosophical inquiry. His work displaces the figure away from narrative certainty and toward states of contemplation, ambiguity, and consciousness.',
+      'Within his compositions, form operates not as description, but as a vehicle for thought, allowing the image to function as an introspective structure.',
+    ],
+    closing: ['He does not show.', 'He reflects.'],
+    work: 'The Good and the Evil, 1980, oil on canvas, 122 × 194 cm',
+    facts: [
+      { text: 'Born in Santo Domingo; died in Jarabacoa on 18 May 2016.', source: WIKI('Fernando_Pe%C3%B1a_Defill%C3%B3') },
+      { text: 'His death was mourned as “the farewell of a master” of Dominican painting.', source: src('Diario Libre', 'https://www.diariolibre.com/revista/cultura/fernando-pena-defillo-el-adios-de-un-maestro-NA3741780') },
+      { text: 'A museum in his honor opened in Santo Domingo’s Colonial City in 2015, a year before his death.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/un-museo-en-honor-fernando-pena-defillo/') },
+    ],
+  },
 ];
 
 /** @type {readonly Master[]} In the book's order. */
 export const MASTERS = Object.freeze(LIST.map((m) => Object.freeze({ ...m, critique: Object.freeze([...m.critique]), closing: Object.freeze([...m.closing]), facts: Object.freeze(m.facts.map((f) => Object.freeze(f))) })));
 
-/** The other masters the book names in its Foundations section, whose pages are still to come. */
-export const COMING = Object.freeze(['Yoryi Morel', 'Eligio Pichardo', 'Iván Tovar', 'Cándido Bidó', 'Fernando Peña Defilló']);
+/**
+ * Museo Abreu, the museum founded by the book's author. Facts are sourced like the masters'.
+ * `holdings` lists works by the masters that the museum has confirmed it holds, by master slug:
+ * { title, year?, medium?, size? }. Empty until the museum sends its list; nothing is shown for a master without one.
+ */
+export const MUSEUM = Object.freeze({
+  slug: 'museo-abreu', name: 'Museo Abreu', place: 'Bávaro, Punta Cana, Dominican Republic', founder: 'Oscar Abreu',
+  website: 'https://museo-abreu.vercel.app/',
+  facts: Object.freeze([
+    { text: 'A museum of contemporary art in Bávaro, Punta Cana, founded by the Dominican artist Oscar Abreu. Its first phase opened in November 2021.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/critica-arte/museo-abreu-en-bavaro-punta-cana/') },
+    { text: 'It shows Dominican and Latin American art, with the aim of strengthening art and culture in the country’s eastern region.', source: src('El Caribe', 'https://www.elcaribe.com.do/gente/cultura/el-museo-abreu-una-plataforma-que-promueve-el-arte-dominicano/') },
+    { text: 'Its first anniversary, in November 2022, opened “Tabaco y Ron: Historia de la Cultura Dominicana”, large paintings and sculptures by Oscar Abreu.', source: src('El Día', 'https://eldia.com.do/exposicion-tabaco-y-ron-historia-de-la-cultura-dominicana/') },
+    { text: 'At its third anniversary it opened the Sala Freddy Javier, in tribute to the painter Freddy Javier.', source: src('El Día', 'https://eldia.com.do/freddy-javier-sera-inmortalizado-en-el-museo-abreu-arte-contemporaneo/') },
+  ].map((f) => Object.freeze(f))),
+  /** @type {Readonly<Record<string, readonly { title: string, year?: string, medium?: string, size?: string }[]>>} */
+  holdings: Object.freeze({}),
+});
+
+/** Works by a master that Museo Abreu has confirmed it holds (empty when none are confirmed). */
+export const heldWorks = (slug) => MUSEUM.holdings[slug] || [];
+
+/** Masters the book names in its Foundations section whose pages are still to come (none: all 15 are published). */
+/** @type {readonly string[]} */
+export const COMING = Object.freeze([]);
 
 export const masterBySlug = (slug) => MASTERS.find((m) => m.slug === String(slug || '').toLowerCase());
 
