@@ -160,7 +160,7 @@ test('Foundations in Spanish and French: the museum’s translation at /es/… a
   assert.match(es.html, /hreflang="fr" href="https:\/\/abremi\.app\/fr\/master\/ivan-tovar"/);
   assert.match(es.html, /hreflang="x-default"/);
   assert.match(es.html, /Ver en Abremi/);
-  assert.match(es.html, /relative of Abremi’s founder/, 'the disclosure stays');
+  assert.match(es.html, /es familiar del fundador de Abremi/, 'the disclosure stays, in Spanish');
   const en = await share('master', 'ivan-tovar');
   assert.match(en.html, /hreflang="es" href="https:\/\/abremi\.app\/es\/master\/ivan-tovar"/);
   const fr = await share('foundations', '', 'fr');

@@ -7,7 +7,7 @@
 import { esc, Icon, EmptyState, t } from '../components.js';
 import { getLang } from '../i18n.js';
 import { MASTERS, COMING, INTRO, BOOK, MUSEUM, masterBySlug, heldWorks, credit } from '../../core/foundations.js';
-import { masterText } from '../../core/foundations-tr.js';
+import { masterText, datesNote } from '../../core/foundations-tr.js';
 
 const dates = (m) => `${m.born}–${m.died}`;
 
@@ -75,7 +75,7 @@ export function masterPage(slug) {
       <p class="eyebrow">${t('Foundations')} · ${t('Dominican master')}</p>
       <h1 class="display-md">${esc(m.name)}</h1>
       <p class="master-dates">${esc(dates(m))}${m.place ? ` · ${t('Born in {place}', { place: esc(m.place) })}` : ''}</p>
-      ${m.dates_note ? `<p class="fine">${t('About the dates:')} ${esc(m.dates_note)}</p>` : ''}
+      ${m.dates_note ? `<p class="fine">${t('About the dates:')} ${esc(datesNote(m, getLang()))}</p>` : ''}
     </header>
     <section class="master-critique"${tr ? ` lang="${getLang()}"` : ''}>
       ${textHTML(tr || m)}
