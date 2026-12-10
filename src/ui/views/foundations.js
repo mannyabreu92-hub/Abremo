@@ -38,6 +38,11 @@ export function foundationsPage() {
       <div class="movement-list">${cards}</div>
       ${COMING.length ? `<p class="muted foundations-coming">${t('Coming soon: {names}.', { names: esc(COMING.join(', ')) })}</p>` : ''}
     </section>
+    <section class="movements-section"><h2 class="display-sm">${t('Contemporary artists from the book')}</h2>
+      <div class="movement-list"><a class="movement-card featured-link" href="#featured">
+        <span class="eyebrow">${esc(BOOK.title)}</span><b>${t('Featured artists')}</b>
+        <small>${t('Today’s artists, each with a critique by {author}.', { author: esc(BOOK.author) })}</small></a></div>
+    </section>
     <section class="movements-section"><h2 class="display-sm">${t('The museum')}</h2>
       <div class="movement-list"><a class="movement-card museum-card" href="#museum">
         <span class="eyebrow">${esc(MUSEUM.place)}</span><b>${esc(MUSEUM.name)}</b>

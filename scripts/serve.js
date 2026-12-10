@@ -34,7 +34,7 @@ createServer(async (req, res) => {
   }
   const lang = (path.match(/^\/(es|fr)\//) || [])[1] || 'en';
   const bare = lang === 'en' ? path : path.slice(3);
-  const share = bare.match(/^\/(art|artist|movement|master)\/([^/]+)$/) || bare.match(/^\/(foundations|museum)()$/);
+  const share = bare.match(/^\/(art|artist|movement|master|featured)\/([^/]+)$/) || bare.match(/^\/(foundations|museum|featured)()$/);
   if (share || path === '/sitemap.xml') { // the share pages and sitemap, without a database (as on a fresh deploy)
     if (share) {
       const { createShare } = await import('../api/share.js');

@@ -8,6 +8,8 @@ import { resolveConfig } from '../scripts/write-config.js';
 import { classicBySlug, CLASSIC_BLURBS } from '../src/core/movements.js';
 import { MASTERS, MUSEUM, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
 import { masterText, TR_LANGS, TR_NOTE } from '../src/core/foundations-tr.js';
+import { readFileSync } from 'node:fs';
+import { textFor, headFor, isFeaturedSlug, FEATURED_LANGS } from '../src/core/featured.js';
 
 export const SITE = 'https://abremi.app';
 export const ID_RE = /^[A-Za-z0-9_@.-]{1,80}$/;
@@ -139,6 +141,45 @@ export function foundationsShare(kind, id, lang = 'en') {
     jsonld: { '@context': 'https://schema.org', ...person(m), description: x.heading, subjectOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } } } }) };
 }
 
+// Featured artists from the book (/featured, /featured/SLUG, and /es/… /fr/…): read from src/data/featured/ (bundled
+// with this function by vercel.json includeFiles). Editorial: no prices, no images, never ranked.
+const readJSON = (name) => JSON.parse(readFileSync(new URL(`../src/data/featured/${name}.json`, import.meta.url), 'utf8'));
+let featuredIndex = null;
+export const featuredList = () => (featuredIndex ||= readJSON('index'));
+const FEATURED_UI = {
+  en: { title: 'Contemporary artists from the book', by: 'Critique by', open: 'View on Abremi', note: (l) => `Translation by Museo Abreu. The book prints this text in ${l}.`, langs: { en: 'English', es: 'Spanish', fr: 'French' },
+    lead: (n) => `${n} artists, each with a critique by ${BOOK.author}.` },
+  es: { title: 'Artistas contemporáneos del libro', by: 'Crítica de', open: 'Ver en Abremi', note: (l) => `Traducción del Museo Abreu. El libro publica este texto en ${l}.`, langs: { en: 'inglés', es: 'español', fr: 'francés' },
+    lead: (n) => `${n} artistas, cada uno con una crítica de ${BOOK.author}.` },
+  fr: { title: 'Artistes contemporains du livre', by: 'Critique de', open: 'Voir sur Abremi', note: (l) => `Traduction du Museo Abreu. Le livre publie ce texte en ${l}.`, langs: { en: 'anglais', es: 'espagnol', fr: 'français' },
+    lead: (n) => `${n} artistes, chacun avec une critique de ${BOOK.author}.` },
+};
+const FEATURED_NOTES = [`${credit()} Used with the author’s permission.`, FAMILY, 'These artists appear in the book. They are not Abremi members unless they join, they are never ranked, and nothing here is for sale.'];
+
+/** kind 'featured': id '' is the list, else an artist's slug. lang: en, es or fr. */
+export function featuredShare(id, lang = 'en') {
+  if (!FEATURED_LANGS.includes(lang)) return { status: 404, html: notFoundHTML() };
+  const ui = FEATURED_UI[lang];
+  const pre = lang === 'en' ? '' : `/${lang}`;
+  const list = featuredList();
+  if (!id) {
+    return { status: 200, html: sharePageHTML({ kind: 'featured', id: '', lang, alternates: FEATURED_LANGS, openLabel: ui.open, title: `${ui.title} — Abremi`,
+      description: clip(`${ui.lead(list.length)} ${BOOK.title}.`, 200), heading: ui.title, sub: BOOK.title,
+      list: list.map((e) => ({ text: `${e.name} — ${headFor(e, lang)}`, url: `${pre}/featured/${e.slug}` })), notes: FEATURED_NOTES,
+      jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: ui.title, url: `${SITE}${pre}/featured`, inLanguage: lang,
+        isPartOf: { '@type': 'Book', name: BOOK.title, author: { '@type': 'Person', name: BOOK.author } } } }) };
+  }
+  if (!isFeaturedSlug(id) || !list.some((e) => e.slug === id)) return { status: 404, html: notFoundHTML() };
+  const a = readJSON(id);
+  const x = textFor(a, lang);
+  return { status: 200, html: sharePageHTML({ kind: 'featured', id: a.slug, lang, alternates: FEATURED_LANGS, openLabel: ui.open, title: `${a.name} — ${x.head} — Abremi`,
+    description: clip(`${a.name}: ${x.head}. ${x.paras[0]}`, 200), heading: a.name, sub: `${ui.by} ${BOOK.author} · ${BOOK.title}`,
+    paras: [x.head, ...x.paras], notes: [...(x.translated ? [ui.note(ui.langs[a.original])] : []), ...FEATURED_NOTES],
+    jsonld: { '@context': 'https://schema.org', '@type': 'Review', name: x.head, inLanguage: x.lang, url: `${SITE}${pre}/featured/${a.slug}`,
+      author: { '@type': 'Person', name: BOOK.author }, itemReviewed: { '@type': 'Person', name: a.name, jobTitle: 'Artist' },
+      isPartOf: { '@type': 'Book', name: BOOK.title } } }) };
+}
+
 export function notFoundHTML() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found — Abremi</title><meta name="robots" content="noindex">
@@ -151,6 +192,7 @@ export function createShare(deps) {
   const db = catalogReader(deps);
   return async function share(kind, id, lang = 'en') {
     if (['foundations', 'museum', 'master'].includes(kind)) return foundationsShare(kind, id || '', lang || 'en');
+    if (kind === 'featured') return featuredShare(id || '', lang || 'en');
     if (!['art', 'artist', 'movement'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
     const classic = kind === 'movement' && classicBySlug(id);
     if (classic) {

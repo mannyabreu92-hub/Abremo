@@ -76,6 +76,30 @@
       "destination": "/api/share?kind=foundations&lang=fr"
     },
     {
+      "source": "/featured",
+      "destination": "/api/share?kind=featured"
+    },
+    {
+      "source": "/featured/:id",
+      "destination": "/api/share?kind=featured&id=:id"
+    },
+    {
+      "source": "/es/featured",
+      "destination": "/api/share?kind=featured&lang=es"
+    },
+    {
+      "source": "/fr/featured",
+      "destination": "/api/share?kind=featured&lang=fr"
+    },
+    {
+      "source": "/es/featured/:id",
+      "destination": "/api/share?kind=featured&id=:id&lang=es"
+    },
+    {
+      "source": "/fr/featured/:id",
+      "destination": "/api/share?kind=featured&id=:id&lang=fr"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
@@ -174,6 +198,12 @@
     },
     "api/assistant.js": {
       "maxDuration": 60
+    },
+    "api/share.js": {
+      "includeFiles": "src/data/featured/**"
+    },
+    "api/sitemap.js": {
+      "includeFiles": "src/data/featured/index.json"
     }
   }
 }

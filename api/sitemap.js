@@ -7,6 +7,7 @@ import { catalogReader, SITE, ID_RE } from './share.js';
 import { CLASSIC_SLUGS } from '../src/core/movements.js';
 import { MASTERS } from '../src/core/foundations.js';
 import { TR_LANGS } from '../src/core/foundations-tr.js';
+import { featuredList } from './share.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -29,6 +30,11 @@ export function sitemapXML(works, movements = []) {
   for (const l of TR_LANGS) { // the museum's Spanish and French translation of the same pages
     urls.push({ loc: `${SITE}/${l}/foundations` });
     for (const m of MASTERS) urls.push({ loc: `${SITE}/${l}/master/${m.slug}` });
+  }
+  // Featured artists from the book, in English and the museum's Spanish and French.
+  for (const pre of ['', '/es', '/fr']) {
+    urls.push({ loc: `${SITE}${pre}/featured` });
+    for (const e of featuredList()) urls.push({ loc: `${SITE}${pre}/featured/${e.slug}` });
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

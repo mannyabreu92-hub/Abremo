@@ -29,6 +29,8 @@ import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal
 import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
 import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
 import { masterBySlug } from '../core/foundations.js';
+import { featuredPage, featuredArtistPage } from './views/featured.js';
+import { FEATURED_DIR, isFeaturedSlug } from '../core/featured.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
@@ -222,7 +224,7 @@ const VIEWS = {
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
   privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
-  foundations: renderFoundations, master: renderMaster, museum: renderMuseum,
+  foundations: renderFoundations, master: renderMaster, museum: renderMuseum, featured: renderFeatured,
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -243,13 +245,13 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
-  scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
+  scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
   gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox' };
 function pageTitle(name, param) {
   if (name === 'art') {
@@ -259,6 +261,7 @@ function pageTitle(name, param) {
   }
   if (name === 'artist' && world.artistById[param]) return `${world.artistById[param].name} — Abremi`;
   if (name === 'master' && masterBySlug(param)) return `${masterBySlug(param).name} — Abremi`;
+  if (name === 'featured' && param && featured.bySlug.get(param)) return `${featured.bySlug.get(param).name} — Abremi`;
   if (name === 'movement') {
     const m = moves.pages.get(param.toLowerCase())?.m;
     const classic = STYLES.find((x) => styleSlug(x) === param.toLowerCase());
@@ -1457,6 +1460,27 @@ function renderNotFound(root) { root.innerHTML = notFoundPage(); }
 function renderFoundations(root) { root.innerHTML = foundationsPage(); }
 function renderMaster(root) { root.innerHTML = masterPage(route().param); }
 function renderMuseum(root) { root.innerHTML = museumPage(); }
+// Featured artists from the book: texts load on demand from src/data/featured/ (not part of the app download).
+const featured = { index: null, bySlug: new Map(), artists: new Map(), loading: new Set() };
+async function loadFeatured(key, url) {
+  if (featured.loading.has(key)) return;
+  featured.loading.add(key);
+  let data;
+  try { const res = await fetch(url); data = res.ok ? await res.json() : false; } catch { data = false; }
+  featured.loading.delete(key);
+  if (key === 'index') { featured.index = data; for (const e of data || []) featured.bySlug.set(e.slug, e); } else featured.artists.set(key, data);
+  if (currentView() === 'featured') renderView();
+}
+function renderFeatured(root) {
+  const slug = route().param;
+  if (featured.index === null) setTimeout(() => loadFeatured('index', `${FEATURED_DIR}/index.json`), 0);
+  if (!slug) { root.innerHTML = featuredPage(featured.index); return; }
+  if (!isFeaturedSlug(slug)) { root.innerHTML = featuredArtistPage(false); return; }
+  if (!featured.artists.has(slug)) setTimeout(() => loadFeatured(slug, `${FEATURED_DIR}/${slug}.json`), 0);
+  const list = featured.index || [];
+  const i = list.findIndex((e) => e.slug === slug);
+  root.innerHTML = featuredArtistPage(featured.artists.has(slug) ? featured.artists.get(slug) : null, { prev: list[i - 1], next: i >= 0 ? list[i + 1] : undefined });
+}
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
 const shop = { category: '', sort: 'new', limit: 24 };
@@ -2708,7 +2732,7 @@ function renderArtists(root) {
     : `${where}${tn(list.length, '{n} artist in the starter catalog', '{n} artists in the starter catalog')}`;
   root.innerHTML = `<div class="shell artists">
     <header class="page-head page-head-row">
-      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1>${COMMUNITY ? `<p><a class="link-arrow" href="#community/artists">${t('Find artists like you')} ${Icon('arrow', { size: 16 })}</a></p>` : ''}<p class="muted artists-count">${count}</p><p><a class="link-arrow" href="#foundations">${t('Masters of Dominican art')} ${Icon('arrow', { size: 16 })}</a></p></div>
+      <div><p class="eyebrow">${t('Artists')}</p><h1 class="display-lg">${t('The people behind the work')}</h1>${COMMUNITY ? `<p><a class="link-arrow" href="#community/artists">${t('Find artists like you')} ${Icon('arrow', { size: 16 })}</a></p>` : ''}<p class="muted artists-count">${count}</p><p><a class="link-arrow" href="#foundations">${t('Masters of Dominican art')} ${Icon('arrow', { size: 16 })}</a> · <a class="link-arrow" href="#featured">${t('Featured artists')} ${Icon('arrow', { size: 16 })}</a></p></div>
       ${Select('artists-country', [{ value: '', label: t('All countries') }, ...COUNTRIES.map((c) => ({ value: c.code, label: countryName(c.code) || c.name }))], artistsView.country, t('Country'))}
     </header>
     ${artistsView.country || artistsView.category ? '' : foundingHTML({ fallback: true })}
