@@ -1,10 +1,11 @@
 // /sitemap.xml: the home page plus a share page for every published member work and its artist,
 // so search engines can find them. Read with the public key: hidden and unreleased works are
 // left out by the database. Sample works are not listed. Movement pages: the classic styles and
-// every published founded movement.
+// every published founded movement. Foundations: the masters' pages and the museum.
 import { resolveConfig } from '../scripts/write-config.js';
 import { catalogReader, SITE, ID_RE } from './share.js';
 import { CLASSIC_SLUGS } from '../src/core/movements.js';
+import { MASTERS } from '../src/core/foundations.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -21,6 +22,9 @@ export function sitemapXML(works, movements = []) {
   for (const [id, day] of artists) urls.push({ loc: `${SITE}/artist/${encodeURIComponent(id)}`, lastmod: day });
   for (const m of movements) if (ID_RE.test(m.slug || '')) urls.push({ loc: `${SITE}/movement/${encodeURIComponent(m.slug)}` });
   for (const slug of CLASSIC_SLUGS) urls.push({ loc: `${SITE}/movement/${slug}` });
+  // Foundations: editorial pages from the book (never priced, never ranked).
+  urls.push({ loc: `${SITE}/foundations` }, { loc: `${SITE}/museum` });
+  for (const m of MASTERS) urls.push({ loc: `${SITE}/master/${m.slug}` });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(u.lastmod)}</lastmod>` : ''}</url>`).join('\n')}

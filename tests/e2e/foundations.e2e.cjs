@@ -60,9 +60,16 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.ok((await page.locator('.museum-page .fact-list a[target=_blank]').count()) >= 3, 'museum facts link their sources');
   assert.match(await page.textContent('.museum-page'), /Only works the museum confirms are shown/);
   assert.equal(await page.getAttribute('.museum-page a[href="https://museo-abreu.vercel.app/"]', 'target'), '_blank');
+  assert.match(await page.textContent('.museum-page'), /About the founder[\s\S]*1994 in Chicago/);
+  assert.equal(await page.locator('.museum-links a[target=_blank]').count(), 5);
   assert.match(await page.textContent('.museum-page'), /founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder/);
   assert.equal(await page.locator('.master-held').count(), 0);
   step('Museo Abreu: sourced facts, only confirmed works, relationship disclosed');
+
+  // The real address opens the same page in the app for people.
+  await page.goto(BASE.replace(/\/$/, '') + '/master/ivan-tovar');
+  await page.waitForSelector('.master-page[data-master="ivan-tovar"]');
+  step('the real address /master/ivan-tovar opens that master in the app');
 
   await page.goto(BASE + '#master/nobody');
   await page.waitForSelector('.empty-state, .empty');

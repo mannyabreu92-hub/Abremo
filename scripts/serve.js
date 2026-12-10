@@ -32,7 +32,7 @@ createServer(async (req, res) => {
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
     return;
   }
-  const share = path.match(/^\/(art|artist|movement)\/([^/]+)$/);
+  const share = path.match(/^\/(art|artist|movement|master)\/([^/]+)$/) || path.match(/^\/(foundations|museum)()$/);
   if (share || path === '/sitemap.xml') { // the share pages and sitemap, without a database (as on a fresh deploy)
     if (share) {
       const { createShare } = await import('../api/share.js');

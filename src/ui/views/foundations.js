@@ -100,6 +100,12 @@ export function museumPage() {
     <section class="master-facts"><h2 class="display-sm">${t('About the museum')}</h2>
       <ul class="fact-list">${MUSEUM.facts.map((f) => `<li>${esc(f.text)} <a class="link" href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.label)}</a></li>`).join('')}</ul>
     </section>
+    <section class="master-facts"><h2 class="display-sm">${t('About the founder')}</h2>
+      <ul class="fact-list">${MUSEUM.founderFacts.map((f) => `<li>${esc(f.text)} <a class="link" href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.label)}</a></li>`).join('')}</ul>
+    </section>
+    <section class="master-facts museum-links"><h2 class="display-sm">${t('On the museum’s website')}</h2>
+      <ul class="fact-list">${MUSEUM.links.map((l) => `<li><a class="link" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join('')}</ul>
+    </section>
     <section class="master-facts"><h2 class="display-sm">${t('Masters in the collection')}</h2>
       ${held.length ? `<div class="movement-list">${held.map((m) => `<a class="movement-card master-card" href="#master/${m.slug}"><span class="eyebrow">${esc(dates(m))}</span><b>${esc(m.name)}</b>
         <small>${esc(heldWorks(m.slug).map((w) => w.title).join(', '))}</small></a>`).join('')}</div>`

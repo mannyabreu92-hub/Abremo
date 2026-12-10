@@ -281,6 +281,20 @@ export const MUSEUM = Object.freeze({
     { text: 'Its first anniversary, in November 2022, opened “Tabaco y Ron: Historia de la Cultura Dominicana”, large paintings and sculptures by Oscar Abreu.', source: src('El Día', 'https://eldia.com.do/exposicion-tabaco-y-ron-historia-de-la-cultura-dominicana/') },
     { text: 'At its third anniversary it opened the Sala Freddy Javier, in tribute to the painter Freddy Javier.', source: src('El Día', 'https://eldia.com.do/freddy-javier-sera-inmortalizado-en-el-museo-abreu-arte-contemporaneo/') },
   ].map((f) => Object.freeze(f))),
+  /** About the founder, sourced the same way. */
+  founderFacts: Object.freeze([
+    { text: 'He created Psycho-Expressionism, which he dates to 1994 in Chicago, after reading Sigmund Freud.', source: src('EcuRed', 'https://www.ecured.cu/%C3%93scar_Abreu') },
+    { text: 'In 2016 the Galería Nacional de Bellas Artes in Santo Domingo honored his career with the exhibition “Mi Psico-Expresionismo”.', source: WIKI('Oscar_Abreu') },
+    { text: 'In June 2025 he painted live in Hamburg, Germany, during the Second Dominican Week in Germany.', source: src('El Día', 'https://eldia.com.do/oscar-abreu-deslumbra-en-alemania-con-un-performance/') },
+  ].map((f) => Object.freeze(f))),
+  /** Pages on the museum's own website. */
+  links: Object.freeze([
+    { label: 'Oscar Abreu', url: 'https://museo-abreu.vercel.app/oscar-abreu' },
+    { label: 'Psycho-Expressionism', url: 'https://museo-abreu.vercel.app/psycho-expressionism' },
+    { label: 'Exhibitions', url: 'https://museo-abreu.vercel.app/exhibitions' },
+    { label: 'Bibliography & Press', url: 'https://museo-abreu.vercel.app/press' },
+    { label: 'Visit & VIP Tour', url: 'https://museo-abreu.vercel.app/visit' },
+  ].map((l) => Object.freeze(l))),
   /** @type {Readonly<Record<string, readonly { title: string, year?: string, medium?: string, size?: string }[]>>} */
   holdings: Object.freeze({}),
 });
