@@ -50,8 +50,7 @@ test('foundations: every page credits the book, says it is used with permission,
   assert.match(credit(), /^From Top 100 Artists: ART GABANGI 2026/);
   if (BOOK.author) assert.ok(credit().includes(`by ${BOOK.author}`));
   const view = read('src/ui/views/foundations.js');
-  assert.match(view, /Used with the author’s permission\./);
-  assert.match(view, /The book’s author is a relative of Abremi’s founder\./);
+  assert.doesNotMatch(view, /Used with the author’s permission|relative of Abremi’s founder/, 'no credit or family line');
   assert.match(view, /nothing here is for sale/);
 });
 
@@ -66,7 +65,7 @@ test('foundations: Museo Abreu has sourced facts, and lists only works it has co
     }
   }
   assert.deepEqual(heldWorks('nobody'), []);
-  assert.match(read('src/ui/views/foundations.js'), /Museo Abreu was founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder\./);
+  assert.match(read('src/ui/views/foundations.js'), /Museo Abreu was founded by Oscar Abreu, the author of the book\./);
 });
 
 test('foundations: a confirmed work shows under “In the collection of Museo Abreu”, escaped, with no price', () => {

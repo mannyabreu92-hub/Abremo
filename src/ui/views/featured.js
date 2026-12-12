@@ -6,16 +6,9 @@
 import { esc, Icon, EmptyState, t } from '../components.js';
 import { getLang } from '../i18n.js';
 import { textFor, headFor } from '../../core/featured.js';
-import { BOOK, credit } from '../../core/foundations.js';
+import { BOOK } from '../../core/foundations.js';
 
 const langName = (code) => ({ es: t('Spanish'), fr: t('French') })[code] || t('English');
-
-function creditHTML() {
-  return `<footer class="foundations-credit">
-    <p>${esc(credit())} ${t('Used with the author’s permission.')}</p>
-    <p class="fine">${t('The book’s author is a relative of Abremi’s founder.')}</p>
-  </footer>`;
-}
 
 const notMember = () => `<p class="fine foundations-note">${Icon('info', { size: 14 })} ${t('These artists appear in the book. They are not Abremi members unless they join, they are never ranked, and nothing here is for sale.')}</p>`;
 
@@ -36,7 +29,6 @@ export function featuredPage(index) {
       <b>${esc(e.name)}</b><small>${esc(headFor(e, lang))}</small></a>`).join('');
   return `<div class="shell featured-page">${head}
     <section class="movements-section"><div class="movement-list">${cards}</div></section>
-    ${creditHTML()}
   </div>`;
 }
 
@@ -59,7 +51,6 @@ export function featuredArtistPage(a, nav = {}) {
       ${body(x)}
       ${x.translated ? `<p class="fine master-tr-note">${t('Translation by Museo Abreu. The book prints this text in {language}.', { language: langName(a.original) })}</p>
       <details class="master-original" lang="${esc(a.original)}"><summary>${t('Read the original')}</summary>${body(orig)}</details>` : ''}
-      ${creditHTML()}
     </section>
     ${notMember()}
     <nav class="master-nav">${nav.prev ? `<a class="link-arrow" href="#featured/${esc(nav.prev.slug)}">${Icon('back', { size: 14 })} ${esc(nav.prev.name)}</a>` : '<span></span>'}
