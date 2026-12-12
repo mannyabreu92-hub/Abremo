@@ -49,8 +49,7 @@ test('featured views: credit, disclosure, not members, original one tap away; es
   useDictionary('en', {});
   const list = featuredPage(index);
   assert.equal((list.match(/class="movement-card master-card featured-card"/g) || []).length, 84);
-  assert.match(list, /by Oscar Abreu\. Used with the author’s permission\./);
-  assert.match(list, /relative of Abremi’s founder/);
+  assert.doesNotMatch(list, /Used with the author’s permission|relative of Abremi’s founder/, 'no credit or family line');
   assert.match(list, /not Abremi members unless they join/);
   assert.doesNotMatch(list, /price|\$/i);
   const herrera = read('roberto-herrera.json');
@@ -73,7 +72,7 @@ test('featured Google pages: /featured, /featured/SLUG and /es/… /fr/…, with
   assert.match(en.html, /<link rel="canonical" href="https:\/\/abremi\.app\/featured\/wilson-abreu">/);
   assert.match(en.html, /hreflang="es" href="https:\/\/abremi\.app\/es\/featured\/wilson-abreu"/);
   assert.match(en.html, /"@type":"Review"/);
-  assert.match(en.html, /relative of Abremi’s founder/);
+  assert.doesNotMatch(en.html, /relative of Abremi’s founder|Used with the author/);
   assert.match(en.html, /data-to="\/#featured\/wilson-abreu"/);
   assert.doesNotMatch(en.html, /og:image:width|price/i, 'no artwork image, no price');
   const es = await share('featured', 'wilson-abreu', 'es');
@@ -89,15 +88,15 @@ test('featured Google pages: /featured, /featured/SLUG and /es/… /fr/…, with
   for (const u of ['/featured', '/es/featured', '/featured/gerard-ellis', '/fr/featured/roberto-herrera']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
 });
 
-test('Spanish and French Google pages: the credit, family disclosure, “not members” and date notes are in that language', async () => {
+test('Spanish and French Google pages: the “not members” and date notes are in that language; no credit or family line', async () => {
   const share = createShare({ fetchImpl: async () => { throw new Error('no database needed'); }, supabaseUrl: '', supabaseKey: '' });
   const es = (await share('featured', 'wilson-abreu', 'es')).html;
-  assert.match(es, /Usado con permiso del autor\./);
-  assert.match(es, /es familiar del fundador de Abremi\./);
+  assert.doesNotMatch(es, /familiar del fundador|Usado con permiso/);
   assert.match(es, /No son miembros de Abremi a menos que se unan/);
   assert.doesNotMatch(es, /Used with the author|relative of Abremi|not Abremi members/);
   const fr = (await share('featured', '', 'fr')).html;
-  assert.match(fr, /Utilisé avec l’autorisation de l’auteur\./);
+  assert.match(fr, /ne sont pas membres d’Abremi/);
+  assert.doesNotMatch(fr, /Utilisé avec l’autorisation|proche parent/);
   assert.doesNotMatch(fr, /Used with the author|relative of Abremi|not Abremi members/);
   const tovar = (await share('master', 'ivan-tovar', 'es')).html;
   assert.match(tovar, /Las fuentes dan días distintos para su nacimiento/);
@@ -106,6 +105,6 @@ test('Spanish and French Google pages: the credit, family disclosure, “not mem
   const list = (await share('foundations', '', 'fr')).html;
   assert.doesNotMatch(list, /Used with the author|relative of Abremi|not Abremi members/);
   const en = (await share('master', 'ivan-tovar')).html;
-  assert.match(en, /Used with the author’s permission\./);
+  assert.doesNotMatch(en, /Used with the author|relative of Abremi/);
   assert.match(en, /Sources give different days for his birth/);
 });

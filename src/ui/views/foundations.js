@@ -6,18 +6,14 @@
 
 import { esc, Icon, EmptyState, t } from '../components.js';
 import { getLang } from '../i18n.js';
-import { MASTERS, COMING, INTRO, BOOK, MUSEUM, masterBySlug, heldWorks, credit } from '../../core/foundations.js';
+import { MASTERS, COMING, INTRO, BOOK, MUSEUM, masterBySlug, heldWorks } from '../../core/foundations.js';
 import { masterText, datesNote } from '../../core/foundations-tr.js';
 
 const dates = (m) => `${m.born}–${m.died}`;
 
-/** The credit, the relationship note and, in other languages without the museum's translation, why the text is in English. */
+/** In other languages without the museum's translation: why the text is in English. */
 function creditHTML(translated = false) {
-  return `<footer class="foundations-credit">
-    <p>${esc(credit())} ${t('Used with the author’s permission.')}</p>
-    <p class="fine">${t('The book’s author is a relative of Abremi’s founder.')}</p>
-    ${getLang() === 'en' || translated ? '' : `<p class="fine">${t('The book’s text is shown in its original English.')}</p>`}
-  </footer>`;
+  return getLang() === 'en' || translated ? '' : `<footer class="foundations-credit"><p class="fine">${t('The book’s text is shown in its original English.')}</p></footer>`;
 }
 
 const notMember = () => `<p class="fine foundations-note">${Icon('info', { size: 14 })} ${t('Historical masters are not Abremi members. They are never ranked, and nothing here is for sale.')}</p>`;
@@ -120,6 +116,6 @@ export function museumPage() {
         <small>${esc(heldWorks(m.slug).map((w) => w.title).join(', '))}</small></a>`).join('')}</div>`
         : `<p class="muted">${t('The museum’s list of works by these masters is being prepared. Only works the museum confirms are shown.')}</p>`}
     </section>
-    <footer class="foundations-credit"><p class="fine">${t('Museo Abreu was founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder.')}</p></footer>
+    <footer class="foundations-credit"><p class="fine">${t('Museo Abreu was founded by Oscar Abreu, the author of the book.')}</p></footer>
   </article>`;
 }

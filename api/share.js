@@ -6,7 +6,7 @@
 // invisible (row-level security), and nothing private is shown.
 import { resolveConfig } from '../scripts/write-config.js';
 import { classicBySlug, CLASSIC_BLURBS } from '../src/core/movements.js';
-import { MASTERS, MUSEUM, BOOK, INTRO, masterBySlug, credit } from '../src/core/foundations.js';
+import { MASTERS, MUSEUM, BOOK, INTRO, masterBySlug } from '../src/core/foundations.js';
 import { masterText, TR_LANGS, TR_NOTE, datesNote } from '../src/core/foundations-tr.js';
 import { readFileSync } from 'node:fs';
 import { textFor, headFor, isFeaturedSlug, FEATURED_LANGS } from '../src/core/featured.js';
@@ -93,18 +93,15 @@ ${(p.notes || []).map((x) => `<p class="fine">${esc(x)}</p>`).join('\n')}
 </main></body></html>`;
 }
 
-const FAMILY = 'The book’s author, Oscar Abreu, is a relative of Abremi’s founder.';
-const BOOK_NOTES = [`${credit()} Used with the author’s permission.`, FAMILY, 'These masters are not Abremi members: they are never ranked, and nothing here is for sale.'];
-/** The credit, the family disclosure and the "not members" note, in the page's language. */
+const BOOK_NOTES = ['These masters are not Abremi members: they are never ranked, and nothing here is for sale.'];
+/** The "not members" note, in the page's language. */
 const NOTES_TR = {
-  es: { credit: `De ${BOOK.title}, de ${BOOK.author}. Usado con permiso del autor.`, family: `El autor del libro, ${BOOK.author}, es familiar del fundador de Abremi.`,
-    masters: 'Estos maestros no son miembros de Abremi: nunca se clasifican y nada aquí está a la venta.',
+  es: { masters: 'Estos maestros no son miembros de Abremi: nunca se clasifican y nada aquí está a la venta.',
     artists: 'Estos artistas aparecen en el libro. No son miembros de Abremi a menos que se unan, nunca se clasifican y nada aquí está a la venta.' },
-  fr: { credit: `Extrait de ${BOOK.title}, par ${BOOK.author}. Utilisé avec l’autorisation de l’auteur.`, family: `L’auteur du livre, ${BOOK.author}, est un proche parent du fondateur d’Abremi.`,
-    masters: 'Ces maîtres ne sont pas membres d’Abremi : ils ne sont jamais classés et rien ici n’est à vendre.',
+  fr: { masters: 'Ces maîtres ne sont pas membres d’Abremi : ils ne sont jamais classés et rien ici n’est à vendre.',
     artists: 'Ces artistes figurent dans le livre. Ils ne sont pas membres d’Abremi sauf s’ils s’inscrivent, ne sont jamais classés et rien ici n’est à vendre.' },
 };
-const bookNotes = (lang) => (NOTES_TR[lang] ? [NOTES_TR[lang].credit, NOTES_TR[lang].family, NOTES_TR[lang].masters] : BOOK_NOTES);
+const bookNotes = (lang) => (NOTES_TR[lang] ? [NOTES_TR[lang].masters] : BOOK_NOTES);
 const person = (m) => ({ '@type': 'Person', name: m.name, url: `${SITE}/master/${m.slug}`, birthDate: String(m.born), deathDate: String(m.died),
   ...(m.place ? { birthPlace: { '@type': 'Place', name: `${m.place}, Dominican Republic` } } : {}), nationality: { '@type': 'Country', name: 'Dominican Republic' }, jobTitle: 'Artist' });
 
@@ -136,7 +133,7 @@ export function foundationsShare(kind, id, lang = 'en') {
     const facts = [...m.facts, ...m.founderFacts];
     return { status: 200, html: sharePageHTML({ kind, id: '', title: `${m.name} — Abremi`, description: clip(`${m.name}, ${m.place}. ${m.facts[0].text}`, 200),
       heading: m.name, sub: m.place, list: [...facts.map((f) => ({ text: f.text, label: f.source.label, url: f.source.url })), { text: 'The museum’s website', url: m.website }],
-      notes: [`${m.name} was founded by ${m.founder}, the author of the book and a relative of Abremi’s founder.`],
+      notes: [`${m.name} was founded by ${m.founder}, the author of the book.`],
       jsonld: { '@context': 'https://schema.org', '@type': 'Museum', name: m.name, url: m.website, sameAs: [`${SITE}/museum`],
         address: { '@type': 'PostalAddress', addressLocality: 'Bávaro, Punta Cana', addressCountry: 'DO' }, founder: { '@type': 'Person', name: m.founder } } }) };
   }
@@ -164,8 +161,8 @@ const FEATURED_UI = {
   fr: { title: 'Artistes contemporains du livre', by: 'Critique de', open: 'Voir sur Abremi', note: (l) => `Traduction du Museo Abreu. Le livre publie ce texte en ${l}.`, langs: { en: 'anglais', es: 'espagnol', fr: 'français' },
     lead: (n) => `${n} artistes, chacun avec une critique de ${BOOK.author}.` },
 };
-const FEATURED_NOTES = [`${credit()} Used with the author’s permission.`, FAMILY, 'These artists appear in the book. They are not Abremi members unless they join, they are never ranked, and nothing here is for sale.'];
-const featuredNotes = (lang) => (NOTES_TR[lang] ? [NOTES_TR[lang].credit, NOTES_TR[lang].family, NOTES_TR[lang].artists] : FEATURED_NOTES);
+const FEATURED_NOTES = ['These artists appear in the book. They are not Abremi members unless they join, they are never ranked, and nothing here is for sale.'];
+const featuredNotes = (lang) => (NOTES_TR[lang] ? [NOTES_TR[lang].artists] : FEATURED_NOTES);
 
 /** kind 'featured': id '' is the list, else an artist's slug. lang: en, es or fr. */
 export function featuredShare(id, lang = 'en') {

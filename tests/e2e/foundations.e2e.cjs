@@ -1,5 +1,5 @@
 // End-to-end test of Foundations: the masters of Dominican art (#foundations, #master/SLUG).
-// Editorial pages with the book's critiques, credited and disclosed, and sourced facts. Never ranked,
+// Editorial pages with the book's critiques, with Oscar Abreu’s critiques, and sourced facts. Never ranked,
 // priced or sold. Needs a running server (npm start) and Playwright:  node tests/e2e/foundations.e2e.cjs [baseUrl]
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -20,12 +20,11 @@ const step = (name) => console.log(`✓ ${name}`);
   await page.waitForSelector('.foundations-page');
   assert.equal(await page.locator('.master-card').count(), 15);
   assert.match(await page.textContent('.foundations-page'), /never ranked, and nothing here is for sale/);
-  assert.match(await page.textContent('.foundations-credit'), /From Top 100 Artists: ART GABANGI 2026, by Oscar Abreu\. Used with the author’s permission\./);
-  assert.match(await page.textContent('.foundations-credit'), /relative of Abremi’s founder/);
+  assert.doesNotMatch(await page.textContent('.foundations-page'), /Used with the author’s permission|relative of Abremi’s founder/);
   assert.equal(await page.locator('.foundations-coming').count(), 0, 'all 15 masters are published');
   assert.ok(await page.locator('a[href="#master/fernando-pena-defillo"]').count(), 'the last master in the book is listed');
   assert.equal(await page.title(), 'Masters of Dominican art — Abremi');
-  step('the Artists page links to Foundations: 15 masters, credited, disclosed, not for sale');
+  step('the Artists page links to Foundations: 15 masters, not for sale');
 
   await page.click('a[href="#master/clara-ledesma"]');
   await page.waitForSelector('.master-page[data-master="clara-ledesma"]');
@@ -62,7 +61,7 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.equal(await page.getAttribute('.museum-page a[href="https://museo-abreu.vercel.app/"]', 'target'), '_blank');
   assert.match(await page.textContent('.museum-page'), /About the founder[\s\S]*1994 in Chicago/);
   assert.equal(await page.locator('.museum-links a[target=_blank]').count(), 5);
-  assert.match(await page.textContent('.museum-page'), /founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder/);
+  assert.match(await page.textContent('.museum-page'), /founded by Oscar Abreu, the author of the book\./);
   assert.equal(await page.locator('.master-held').count(), 0);
   step('Museo Abreu: sourced facts, only confirmed works, relationship disclosed');
 

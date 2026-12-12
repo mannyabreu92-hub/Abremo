@@ -1,5 +1,5 @@
 // End-to-end test of the featured artists from the book (#featured, #featured/SLUG): Oscar Abreu's critiques of
-// 84 contemporary artists, credited and disclosed. They are not Abremi members, never ranked, nothing for sale.
+// 84 contemporary artists, with Oscar Abreu’s critiques. They are not Abremi members, never ranked, nothing for sale.
 // Needs a running server (npm start) and Playwright:  node tests/e2e/featured.e2e.cjs [baseUrl]
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -23,9 +23,9 @@ const step = (name) => console.log(`✓ ${name}`);
   const text = await page.textContent('.featured-page');
   assert.match(text, /84 artists, each with a critique by Oscar Abreu\./);
   assert.match(text, /not Abremi members unless they join, they are never ranked, and nothing here is for sale/);
-  assert.match(text, /relative of Abremi’s founder/);
+  assert.doesNotMatch(text, /relative of Abremi’s founder|Used with the author/);
   assert.equal(await page.locator('.featured-page img, .featured-page .price').count(), 0, 'no artwork images, no prices');
-  step('the Artists page links to the 84 featured artists: credited, disclosed, not members, no images or prices');
+  step('the Artists page links to the 84 featured artists: not members, no images or prices');
 
   await page.click('a[href="#featured/wilson-abreu"]');
   await page.waitForSelector('.featured-artist[data-featured="wilson-abreu"]');
@@ -35,7 +35,7 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.equal(await page.locator('.master-original').count(), 0, 'in English it is the original');
   assert.equal(await page.locator('.featured-artist [data-act=react], .featured-artist [data-act*=buy], .featured-artist .price').count(), 0, 'nothing to buy or rank');
   assert.ok(await page.locator('.master-nav a').count() >= 1, 'next and previous artists');
-  step('an artist’s page: the book’s critique, credited, nothing to buy or rank');
+  step('an artist’s page: the book’s critique, nothing to buy or rank');
 
   // Roberto Herrera's critique is printed in Spanish; in English it is the museum's translation.
   await page.goto(BASE + '#featured/roberto-herrera');

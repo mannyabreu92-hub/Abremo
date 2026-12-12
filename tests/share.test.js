@@ -124,8 +124,7 @@ test('Foundations share pages: real addresses with the book’s text, sourced fa
   assert.match(m.html, /<link rel="canonical" href="https:\/\/abremi\.app\/master\/ivan-tovar">/);
   assert.match(m.html, /He does not describe reality\. He constructs the invisible\./);
   assert.match(m.html, /<a href="https:\/\/www\.diariolibre\.com\/[^"]+" rel="noopener">Diario Libre<\/a>/, 'facts link their sources');
-  assert.match(m.html, /by Oscar Abreu\. Used with the author’s permission\./);
-  assert.match(m.html, /relative of Abremi’s founder/);
+  assert.doesNotMatch(m.html, /Used with the author’s permission|relative of Abremi’s founder/);
   assert.match(m.html, /"@type":"Person","name":"Iván Tovar"/);
   assert.match(m.html, /data-to="\/#master\/ivan-tovar"/);
   assert.doesNotMatch(m.html, /price|\$|og:image:width/i, 'no prices and no artwork image');
@@ -141,7 +140,7 @@ test('Foundations share pages: real addresses with the book’s text, sourced fa
   assert.match(mu.html, /"@type":"Museum"/);
   assert.match(mu.html, /1994 in Chicago/);
   assert.match(mu.html, /href="https:\/\/museo-abreu\.vercel\.app\/"/);
-  assert.match(mu.html, /founded by Oscar Abreu, the author of the book and a relative of Abremi’s founder/);
+  assert.match(mu.html, /founded by Oscar Abreu, the author of the book\./);
 
   const xml = sitemapXML([]);
   for (const u of ['/foundations', '/museum', '/master/alejandro-bonilla', '/master/fernando-pena-defillo']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
@@ -160,7 +159,7 @@ test('Foundations in Spanish and French: the museum’s translation at /es/… a
   assert.match(es.html, /hreflang="fr" href="https:\/\/abremi\.app\/fr\/master\/ivan-tovar"/);
   assert.match(es.html, /hreflang="x-default"/);
   assert.match(es.html, /Ver en Abremi/);
-  assert.match(es.html, /es familiar del fundador de Abremi/, 'the disclosure stays, in Spanish');
+  assert.doesNotMatch(es.html, /familiar del fundador|Usado con permiso/);
   const en = await share('master', 'ivan-tovar');
   assert.match(en.html, /hreflang="es" href="https:\/\/abremi\.app\/es\/master\/ivan-tovar"/);
   const fr = await share('foundations', '', 'fr');
