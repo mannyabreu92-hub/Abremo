@@ -909,6 +909,7 @@ function artworkSheet(id) {
         ${IconButton('share', 'Share this artwork', { act: 'share-artwork', attrs: `data-id="${id}"` })}
         ${w.member && w.image ? IconButton('download', 'Share card for Instagram', { act: 'share-card', attrs: `data-id="${id}"` }) : ''}
       </div>
+      ${canBuy(w) ? `<p class="fine buy-terms">${t('Final sale, unless it arrives damaged or not as described (report within 14 days).')} <a href="/terms">${t('Buying and refunds')}</a></p>` : ''}
       ${myReview ? `<blockquote class="quote"><span class="stars-static">${'★'.repeat(myReview.rating)}${'☆'.repeat(5 - myReview.rating)}</span>${esc(myReview.text)}</blockquote>` : ''}
       <div class="stat-row">
         <div><b>${globalRank ?? '—'}</b><small>${t('Worldwide')}</small></div>
@@ -1440,8 +1441,9 @@ function renderMovement(root) {
 }
 
 // ——— Privacy, Terms, Contact (real addresses) and "Page not found" ———
-function renderPrivacy(root) { root.innerHTML = privacyPage(); }
-function renderTerms(root) { root.innerHTML = termsPage(); }
+const salesOpen = () => COMMUNITY && Boolean(member.flags?.sales_enabled);
+function renderPrivacy(root) { root.innerHTML = privacyPage({ salesOn: salesOpen() }); }
+function renderTerms(root) { root.innerHTML = termsPage({ salesOn: salesOpen() }); }
 const contact = { email: null, loaded: false, loading: false };
 async function loadContact() {
   if (contact.loading || !cloud) return; // the page renders again once the backend is connected
@@ -4251,7 +4253,7 @@ const ACTIONS = {
   'checkout-buy': async (el) => {
     if (!me) return openSignIn();
     el.disabled = true;
-    try { const { url } = await cloud.checkout('buy', { artworkId: el.dataset.id }); location.assign(url); }
+    try { const { url } = await cloud.checkout('buy', { artworkId: el.dataset.id, lang: getLang() }); location.assign(url); }
     catch (e) { el.disabled = false; toast(e?.message || 'Could not start checkout.', { force: true }); }
   },
   'payouts-setup': async (el) => {

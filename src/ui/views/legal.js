@@ -4,7 +4,7 @@
 
 import { esc, Icon, t } from '../components.js';
 
-export const LEGAL_UPDATED = '7 December 2026';
+export const LEGAL_UPDATED = '13 December 2026';
 
 /** title and paragraphs arrive translated (each is a t('…') call, so tests/i18n-keys.js finds them). */
 const section = (title, paras) => `<section class="legal-section"><h2 class="display-sm">${title}</h2>${paras.map((p) => `<p>${p}</p>`).join('')}</section>`;
@@ -15,7 +15,8 @@ const page = (eyebrow, title, intro, body) => `<div class="shell legal-page">
   <p class="legal-foot"><a class="link-arrow" href="/contact">${t('Questions? Contact us')} ${Icon('arrow', { size: 14 })}</a></p>
 </div>`;
 
-export function privacyPage() {
+/** salesOn: the database's sales_enabled flag (app_flags), so the page says what checkout does right now. */
+export function privacyPage({ salesOn = false } = {}) {
   return page(t('Privacy'), t('Privacy policy'), t('What Abremi stores about you, why, and for how long.'), [
     section(t('Signing in'), [
       t('You sign in with your email address. We send you a one-time sign-in link (a magic link) or code; there are no passwords.'),
@@ -36,7 +37,11 @@ export function privacyPage() {
     section(t('Ask Abremi and the Career Coach'), [
       t('What you type into Ask Abremi or the Career Coach is sent to our AI provider (Anthropic) to write the reply. Conversations are not stored: we keep only the time, the kind of request and whether it worked, for up to 400 days.'),
     ]),
-    section(t('Payments'), [
+    section(t('Payments'), salesOn ? [
+      t('Payments are made on Stripe’s checkout page. Abremi never sees or stores your card details. Artists receive their payouts through Stripe.'),
+      t('When you buy a work, the shipping address you give Stripe is kept with the order and shown only to you and the artist, so they can ship it.'),
+      t('Auctions are in test mode: bids are practice only and no money moves.'),
+    ] : [
       t('Sales are switched off. Abremi does not take payments and does not process any card or bank details. Auctions are in test mode: bids are practice only and no money moves.'),
     ]),
     section(t('Who helps us run Abremi'), [
@@ -48,7 +53,8 @@ export function privacyPage() {
   ].join(''));
 }
 
-export function termsPage() {
+/** salesOn as in privacyPage. The buying rules are shown either way, so people can read them before sales open. */
+export function termsPage({ salesOn = false } = {}) {
   return page(t('Terms'), t('Terms of use'), t('The rules for using Abremi, in plain words.'), [
     section(t('The rankings'), [
       t('Rankings are organic: they come only from real members’ admirations and treasures, Art Battle votes and critic reviews.'),
@@ -60,7 +66,16 @@ export function termsPage() {
     ]),
     section(t('Auctions and sales'), [
       t('Auctions are in test mode: bids are practice only, nobody is charged, winning does not create a sale, and no money moves.'),
-      t('Sales are switched off: no purchases happen on Abremi at the moment. Inquiries and offers are messages between members.'),
+      salesOn ? t('Inquiries and offers are messages between members. A purchase happens only when you pay with the Buy button.')
+        : t('Sales are switched off: no purchases happen on Abremi at the moment. Inquiries and offers are messages between members.'),
+    ]),
+    section(t('Buying and refunds'), [
+      ...(salesOn ? [] : [t('Sales are not open yet. When they open, these rules apply to every purchase.')]),
+      t('You pay on Stripe’s checkout page. The artist receives the price minus Abremi’s 20% commission, ships the work to you and adds the tracking to your order.'),
+      t('Works are final sale: there are no returns because you changed your mind.'),
+      t('If a work arrives damaged or is not as described, use Report a problem on the order (Orders page) within 14 days of delivery. A moderator reviews every report and may ask you for photos.'),
+      t('If your report is approved, you get a full refund, including Abremi’s commission, and the artist pays to ship the work back.'),
+      t('If sales tax or VAT applies, it is shown on the checkout page before you pay. Import duties and customs fees that your country charges on delivery are not included and are paid by the buyer.'),
     ]),
     section(t('What you upload and post'), [
       t('You are responsible for what you upload and post. Only publish artwork you made or have the right to show, and keep posts, comments and messages lawful and respectful: no harassment, no impersonation, no spam.'),

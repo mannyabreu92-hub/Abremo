@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { createCheckout, SHIP_TO } from '../api/checkout.js';
+import { createCheckout, SHIP_TO, SALE_NOTICE, saleNotice } from '../api/checkout.js';
 import { createWebhook } from '../api/stripe-webhook.js';
 
 const ENV = { SALES_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', SUPABASE_URL: 'https://db.example.co',
@@ -51,6 +51,7 @@ test('buy: the database creates the order; the session pays the artist directly 
   assert.equal(form.get('metadata[order_id]'), 'o-1');
   assert.equal(form.get('shipping_address_collection[allowed_countries][0]'), SHIP_TO[0]);
   assert.equal(form.get('automatic_tax[enabled]'), null, 'no automatic tax (handled with the accountant)');
+  assert.equal(form.get('custom_text[submit][message]'), SALE_NOTICE.en, 'final-sale and refund rules shown above the Pay button');
   assert.ok(calls.some((c) => c.url.endsWith('/rpc/attach_checkout_session')));
   const refused = stand({ purchaseError: 'Someone is already buying this work' });
   const r = await createCheckout({ fetchImpl: refused.fetchImpl, env: ENV })({ method: 'POST', token: 't', body: { action: 'buy', artworkId: 'u_1' } });
@@ -129,4 +130,41 @@ test('payout setup: artists outside the US get a cross-border "recipient" accoun
   const full = new URLSearchParams(us.calls.find((c) => c.url.endsWith('/v1/accounts')).body);
   assert.equal(full.get('capabilities[card_payments][requested]'), 'true');
   assert.equal(full.get('tos_acceptance[service_agreement]'), null, 'US artists keep the full account');
+});
+
+test('buy: the final-sale notice follows the buyer’s language, and every language states the same rules', async () => {
+  const { fetchImpl, calls } = stand();
+  await createCheckout({ fetchImpl, env: ENV })({ method: 'POST', token: 't', body: { action: 'buy', artworkId: 'u_1', lang: 'es' } });
+  assert.equal(new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).body).get('custom_text[submit][message]'), SALE_NOTICE.es);
+  assert.equal(saleNotice('de'), SALE_NOTICE.en);
+  assert.equal(saleNotice(undefined), SALE_NOTICE.en);
+  for (const [lang, text] of Object.entries(SALE_NOTICE)) {
+    assert.match(text, /14/, `${lang}: the 14-day window`);
+    assert.ok(text.length <= 1200, `${lang}: within Stripe’s limit`);
+  }
+});
+
+test('buy with Stripe Tax on: tax is added on top and stays with Abremi; the artist gets exactly price minus 20%', async () => {
+  const { fetchImpl, calls } = stand();
+  const out = await createCheckout({ fetchImpl, env: { ...ENV, STRIPE_AUTOMATIC_TAX: 'true' } })({ method: 'POST', token: 't', body: { action: 'buy', artworkId: 'u_1' } });
+  assert.equal(out.status, 200);
+  const form = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).body);
+  assert.equal(form.get('automatic_tax[enabled]'), 'true');
+  assert.equal(form.get('billing_address_collection'), 'required');
+  assert.equal(form.get('line_items[0][price_data][tax_behavior]'), 'exclusive');
+  assert.equal(form.get('payment_intent_data[transfer_data][destination]'), 'acct_1');
+  assert.equal(form.get('payment_intent_data[transfer_data][amount]'), '72000', '90000 minus the 18000 fee');
+  assert.equal(form.get('payment_intent_data[application_fee_amount]'), null, 'no fee: it would hand the tax to the artist');
+  const off = stand();
+  await createCheckout({ fetchImpl: off.fetchImpl, env: { ...ENV, STRIPE_AUTOMATIC_TAX: 'yes' } })({ method: 'POST', token: 't', body: { action: 'buy', artworkId: 'u_1' } });
+  assert.equal(new URLSearchParams(off.calls.find((c) => c.url.endsWith('/checkout/sessions')).body).get('automatic_tax[enabled]'), null, 'only the exact value "true" turns it on');
+});
+
+test('the webhook checks the order price without the tax Stripe collected', async () => {
+  const { fetchImpl, calls } = stand();
+  const hook = createWebhook({ fetchImpl, env: ENV, now: () => 5000 });
+  const paid = JSON.stringify({ id: 'evt_2', type: 'checkout.session.completed', data: { object: { id: 'cs_2', mode: 'payment', payment_status: 'paid',
+    payment_intent: 'pi_2', amount_total: 97200, total_details: { amount_tax: 7200 }, metadata: { order_id: 'o-1' } } } });
+  assert.equal((await hook(paid, sign(paid, 4999))).status, 200);
+  assert.equal(JSON.parse(calls.find((c) => c.url.endsWith('/rpc/complete_order')).body).p_amount, 90000);
 });

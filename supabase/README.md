@@ -137,7 +137,9 @@ To switch payments off again at any time: `update app_settings set payments_enab
 
 ## Selling artworks (checkout)
 
-Built and **switched off**. Buyers pay with Stripe Checkout; artists are paid by **Stripe Connect Express** (Stripe verifies them and pays them directly; Abremi never holds their money) and Abremi keeps a **20% commission**. Artists ship and add tracking; buyers confirm delivery and can report a problem up to 14 days after; moderators decide (refunds are made in the Stripe dashboard and recorded automatically). Editions are prints the artist makes and ships (set the edition size when editing a work). **Taxes are not calculated by Abremi**: agree how sales tax/VAT is handled with your accountant before switching on.
+Built and **switched off**. Buyers pay with Stripe Checkout; artists are paid by **Stripe Connect Express** (Stripe verifies them and pays them directly; Abremi never holds their money) and Abremi keeps a **20% commission**. Artists ship and add tracking; buyers confirm delivery and can report a problem up to 14 days after; moderators decide (refunds are made in the Stripe dashboard and recorded automatically). Editions are prints the artist makes and ships (set the edition size when editing a work). **Taxes are off by default**: agree how sales tax/VAT is handled with your accountant before switching on (see *Sales tax* below).
+
+The buying rules (Terms → *Buying and refunds*, and the note above Stripe's Pay button): works are final sale, with no returns for a change of mind. If a work arrives damaged or not as described and the buyer reports it within 14 days of delivery, a moderator decides. An approved report gets a **full refund, including Abremi's 20% commission**, and **the artist pays the return shipping**. Import duties and customs fees are paid by the buyer.
 
 To switch on (test mode first):
 
@@ -148,6 +150,10 @@ To switch on (test mode first):
 5. As an artist: Orders → Set up payouts (Stripe's test onboarding). As another member: buy with a test card (`4242 4242 4242 4242`), then ship, confirm delivery and try a refund.
 
 **Artists outside the US.** Abremi's Stripe account is in the US. Artists who choose another country when setting up payouts get a Stripe "recipient" account and are paid by [cross-border payouts](https://docs.stripe.com/connect/cross-border-payouts) (many countries, including the Dominican Republic; Stripe charges a per-payout fee by country). New Connect platforms must turn on **Accounts v1 support** in Stripe (Settings → Developers → API policies), in test mode and again in live mode. If the platform ever moves, set `STRIPE_PLATFORM_COUNTRY` in Vercel.
+
+**Refunding an approved report (moderators).** In the Stripe dashboard, open the payment → **Refund** → full amount, and tick **Reverse the transfer** (takes the artist's share back from their Stripe balance) and, if shown, **Refund the application fee** (returns Abremi's commission). Abremi marks the order refunded and tells both people automatically. Agree the return shipping with the artist in messages: they pay for it.
+
+**Sales tax (optional, off by default).** With your accountant, register Abremi where it must collect tax and set up [Stripe Tax](https://docs.stripe.com/tax) (origin address and registrations). Then set `STRIPE_AUTOMATIC_TAX=true` in Vercel and redeploy. Checkout then adds tax on top of the price and asks for a billing address. The artist still gets exactly the price minus 20% (a fixed transfer instead of an application fee), so the tax stays with Abremi to file. The same variable already turns on tax for subscriptions.
 
 To switch off at any time: `update app_settings set sales_enabled = false;`
 
