@@ -303,6 +303,25 @@ function renderView() {
   if (footer) footer.innerHTML = footerHTML(); // on every view
   observeImpressions();
   renderGuide();
+  openUploadLink();
+}
+
+/** abremi.app/#upload: the Profile page with "Upload several works at once" already open (sign-in first if needed). */
+const uploadLink = { pending: false, afterSignIn: false };
+function takeUploadHash() {
+  if (location.hash.slice(1).split('?')[0] !== 'upload') return;
+  uploadLink.pending = true;
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#profile`);
+}
+function openUploadLink() {
+  if (!uploadLink.pending || (COMMUNITY && !cloud)) return; // still connecting: the next render tries again
+  uploadLink.pending = false;
+  if (COMMUNITY && !me) { uploadLink.afterSignIn = true; openSignIn(); return; }
+  openBatchIfArtist();
+}
+function openBatchIfArtist() {
+  if (state.user.role !== 'artist' && !world.artistById[myArtistId()]) return; // the Profile page shows how to become an artist
+  ACTIONS['batch-open']();
 }
 
 // ——— Analytics (community mode): impressions, artwork views and profile visits of member work ———
@@ -348,6 +367,7 @@ function observeImpressions() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushEvents(); });
 
 function navigate() {
+  takeUploadHash();
   // On a page with its own address (/privacy, a mistyped path), going to an app page moves to the home address.
   const hashName = location.hash.slice(1).split('?')[0].split('/')[0];
   if (pathView() && VIEWS[HASH_ALIASES[hashName] || hashName]) history.replaceState(history.state, '', `/${location.hash}`);
@@ -1950,6 +1970,7 @@ async function becomeArtist() {
 
 function afterSignInIntent() {
   if (me && joinIntent.take()) becomeArtist();
+  if (me && uploadLink.afterSignIn) { uploadLink.afterSignIn = false; openBatchIfArtist(); }
 }
 
 /** A 1080×1350 card (Instagram portrait) of a member's work with its title, artist and the Abremi mark. */
@@ -5155,5 +5176,6 @@ pwa = initPWA({
 // Load the visitor's language before the first page is drawn.
 try { await setLang(detectLang()); } catch { await setLang('en'); }
 applyStaticText();
+takeUploadHash();
 renderView();
 connectCommunity();

@@ -101,6 +101,20 @@ const step = (name) => console.log(`✓ ${name}`);
   await ana.waitForFunction(() => document.querySelectorAll('#studio .work-row').length === 4);
   step('artists upload several works at once, with shared details and per-work checks');
 
+  // ——— Direct link: abremi.app/#upload ———
+  await ana.goto(BASE + '#upload');
+  await ana.waitForSelector('#batch-files', { state: 'attached' });
+  assert.equal(await ana.evaluate(() => location.hash), '#profile', 'the link lands on Profile, so a reload does not reopen it');
+  await ana.click('.modal-close');
+  await ana.goto(BASE + '#home');
+  await ana.waitForSelector('#view section');
+  await ana.evaluate(() => { location.hash = 'upload'; });
+  await ana.waitForSelector('#batch-files', { state: 'attached' });
+  await ana.click('.modal-close');
+  await visitor.goto(BASE + '#upload');
+  await visitor.waitForSelector('#auth-email');
+  step('abremi.app/#upload opens the bulk upload, asking signed-out visitors to sign in first');
+
   // ——— Active since ———
   await ana.goto(BASE + '#artist/m_u-ana@example.com');
   await ana.waitForSelector('.artist-header');
