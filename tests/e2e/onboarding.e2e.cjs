@@ -117,6 +117,25 @@ const countIs = (page, re) => page.waitForFunction((src) => new RegExp(src).test
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 360, 'fits a 360px phone');
   step('a signed-in member becomes an artist in one tap; the checklist fits a phone');
 
+  // ——— The email's button: opening the page alone never signs in (mail scanners open links too) ———
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await fresh.addInitScript(mock);
+  const linked = await fresh.newPage();
+  linked.on('pageerror', (e) => errors.push(e.message));
+  await linked.goto(BASE + '#signin?t=goodhash0000');
+  await linked.waitForSelector('[data-act=confirm-link]');
+  assert.equal(await linked.evaluate(() => location.hash), '#home', 'the one-time hash leaves the address at once');
+  assert.equal(await linked.evaluate(() => sessionStorage.getItem('mockcloud-session') || localStorage.getItem('mockcloud-session')), null, 'not signed in until the tap');
+  await linked.click('[data-act=confirm-link]');
+  await linked.waitForFunction(() => document.querySelector('#nav-profile .avatar') && document.querySelector('#sheet').hidden);
+  await linked.evaluate(() => localStorage.removeItem('mockcloud-session'));
+  const stale = await fresh.newPage();
+  await stale.goto(BASE + '#signin?t=usedhash1234');
+  await stale.click('[data-act=confirm-link]');
+  await stale.waitForSelector('#auth-email');
+  assert.match(await stale.locator('.form-error').textContent(), /expired/);
+  step('the email button opens Abremi and signs in only on the person’s tap; a used link asks for a new email');
+
   assert.deepEqual(errors, []);
   console.log('All onboarding e2e checks passed');
   await browser.close();

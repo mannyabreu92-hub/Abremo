@@ -58,7 +58,7 @@ let me = null; // signed-in account { id, email }
 let pendingWrites = 0;
 let pwa = null; // install + offline support, set up after the first render's helpers exist
 let isAdmin = false; // can review Critic & Collector applications (checked by the server)
-const auth = { stage: 'email', email: '', invite: '', busy: false, error: '' };
+const auth = { stage: 'email', email: '', invite: '', tokenHash: '', busy: false, error: '' };
 if (COMMUNITY) state.community ||= emptyCommunity();
 
 /** What the rankings are computed from: this device's actions, or the whole community's. */
@@ -3594,7 +3594,7 @@ function openSignIn() {
   if (!cloud) return toast('Connecting to Abremi… try again in a moment.');
   if (me) { location.hash = 'profile'; return; }
   Object.assign(auth, { error: '', busy: false });
-  if (auth.stage !== 'sent') auth.stage = 'email';
+  if (auth.stage !== 'sent' && auth.stage !== 'link') auth.stage = 'email';
   openSheet(signInSheet);
 }
 
@@ -3620,6 +3620,29 @@ async function sendLink() {
     Object.assign(auth, { busy: false, error: /rate|seconds/i.test(e?.message || '') ? 'Too many emails requested. Wait a minute, then try again.' : e?.message || 'Could not send the email. Try again.' });
   }
   refreshSheet();
+}
+
+/** abremi.app/#signin?t=… (the email's button). Taken from the address before anything else runs, so it is never shown or shared. */
+function takeSignInLink() {
+  const [name, query = ''] = location.hash.slice(1).split('?');
+  if (name !== 'signin') return;
+  const hash = new URLSearchParams(query).get('t') || '';
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#home`);
+  if (/^[A-Za-z0-9_-]{10,200}$/.test(hash)) Object.assign(auth, { stage: 'link', tokenHash: hash, error: '', busy: false });
+}
+
+async function confirmLink() {
+  if (!auth.tokenHash || auth.busy) return;
+  Object.assign(auth, { busy: true, error: '' });
+  refreshSheet();
+  try {
+    const user = await cloud.verifyLink(auth.tokenHash);
+    auth.tokenHash = '';
+    await signedIn(user);
+  } catch {
+    Object.assign(auth, { stage: 'email', tokenHash: '', busy: false, error: 'That sign-in link has expired. Request a new one.' });
+    refreshSheet();
+  }
 }
 
 async function verifyCode() {
@@ -3821,6 +3844,7 @@ async function connectCommunity() {
     if (hadTokens) history.replaceState(null, '', `${location.pathname}${location.search}#home`);
     if (errorText) toast(/expired/i.test(errorText) ? 'That sign-in link has expired. Request a new one.' : errorText, { duration: 5000 });
     if (user) {
+      if (auth.stage === 'link') Object.assign(auth, { stage: 'email', tokenHash: '' }); // already signed in
       const switched = state.account && state.account.id !== user.id;
       me = user;
       await syncAccount({ importGuest: !state.account || switched });
@@ -3829,6 +3853,7 @@ async function connectCommunity() {
     } else {
       if (state.account) signedOut(); // session expired elsewhere
       await refreshCommunity();
+      if (auth.stage === 'link') openSheet(signInSheet);
     }
     cloud.onAuth((u, event) => {
       if (event === 'SIGNED_OUT' && me) signedOut();
@@ -5028,6 +5053,7 @@ const ACTIONS = {
   'pwa-update': () => pwa.applyUpdate(),
   'send-link': () => sendLink(),
   'verify-code': () => verifyCode(),
+  'confirm-link': () => confirmLink(),
   'auth-back': () => { Object.assign(auth, { stage: 'email', error: '' }); refreshSheet(); },
   'sign-out': () => signOut(),
   'close-sheet': () => closeSheet(),
@@ -5155,5 +5181,6 @@ pwa = initPWA({
 // Load the visitor's language before the first page is drawn.
 try { await setLang(detectLang()); } catch { await setLang('en'); }
 applyStaticText();
+takeSignInLink();
 renderView();
 connectCommunity();

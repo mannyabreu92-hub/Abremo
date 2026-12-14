@@ -92,6 +92,13 @@ export async function createSupabaseCloud(url, key) {
       return user;
     },
 
+    /** The email's button: a one-time hash, used only when the person taps "Sign in" on Abremi (mail scanners only open the page). */
+    async verifyLink(tokenHash) {
+      const data = check(await sb.auth.verifyOtp({ token_hash: tokenHash, type: 'email' }));
+      user = toUser(data.session);
+      return user;
+    },
+
     async signOut() {
       check(await sb.auth.signOut());
       user = null;

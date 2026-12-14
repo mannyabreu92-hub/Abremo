@@ -173,7 +173,9 @@ Migration `0018_seasons.sql` adds:
 
 Supabase's built-in email sender is limited to a few sign-in emails per hour. Before inviting real users, set up a custom SMTP provider under **Authentication → Emails → SMTP Settings**. Resend and Postmark both have free tiers.
 
-To let people type a code instead of tapping the link (handy when the link opens in a different browser), add `{{ .Token }}` to the **Magic Link** email template under **Authentication → Emails → Templates**.
+**Email templates:** paste `email/magic-link.html` into **Magic Link** and `email/confirm-signup.html` into **Confirm signup** (Authentication → Emails → Templates). Both show the code (`{{ .Token }}`) and a **Sign in** button.
+
+The button goes to `https://abremi.app/#signin?t={{ .TokenHash }}`, not to Supabase's one-time `{{ .ConfirmationURL }}`. Outlook, Hotmail and work mail scanners open links before the person does. With the old link, that visit used up the one-time sign-in, and the person's own tap then said "expired". Now the page opens Abremi and only signs in when the person taps **Sign in** there. The app removes the hash from the address straight away. Each new request replaces the earlier code, so only the newest email works.
 
 ## Weekly email
 

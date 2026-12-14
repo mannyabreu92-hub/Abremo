@@ -51,6 +51,15 @@ export function iosInstallHTML(host) {
  * @param {{ auth: { stage: string, email: string, invite?: string, busy: boolean, error: string }, standalone: boolean, local: number, inviteRequired: boolean }} o
  */
 export function signInHTML({ auth, standalone, local, inviteRequired }) {
+  if (auth.stage === 'link') {
+    return `<div class="auth">
+      <p class="eyebrow">${t('Check your inbox')}</p>
+      <h2 class="display-md" id="modal-title">${t('Finish signing in')}</h2>
+      <p class="muted">${t('Tap below to sign in to Abremi on this device.')}</p>
+      ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
+      <div class="detail-actions">${PremiumButton(auth.busy ? 'Checking…' : 'Sign in', { act: 'confirm-link', size: 'lg', attrs: auth.busy ? 'disabled' : '' })}</div>
+    </div>`;
+  }
   if (auth.stage === 'sent') {
     return `<div class="auth">
       <p class="eyebrow">${t('Check your inbox')}</p>
@@ -65,7 +74,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired }) {
         ${PremiumButton(auth.busy ? 'Checking…' : 'Verify code', { act: 'verify-code', attrs: auth.busy ? 'disabled' : '' })}
         ${PremiumButton('Use a different email', { act: 'auth-back', variant: 'ghost' })}
       </div>
-      <p class="fine">${t('No email after a minute? Check spam, or go back and send it again.')}</p>
+      <p class="fine">${t('No email after a minute? Check spam, or go back and send it again.')} ${t('Use the newest email: asking again cancels the earlier code.')}</p>
     </div>`;
   }
   return `<div class="auth">
