@@ -297,6 +297,15 @@ window.__abremiCloud = async () => {
       setTimeout(() => listener(user, 'SIGNED_IN'), 0);
       return user;
     },
+    async verifyLink(hash) {
+      await wait();
+      if (hash !== 'goodhash0000') throw new Error('Email link is invalid or has expired');
+      user = { id: `u-${window.__lastEmail || 'link@example.com'}`, email: window.__lastEmail || 'link@example.com' };
+      localStorage.setItem(SESSION, JSON.stringify(user));
+      profileOf(load(), user.id);
+      setTimeout(() => listener(user, 'SIGNED_IN'), 0);
+      return user;
+    },
     async signOut() { user = null; localStorage.removeItem(SESSION); setTimeout(() => listener(null, 'SIGNED_OUT'), 0); },
     async snapshot() {
       await wait();
