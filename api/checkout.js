@@ -14,6 +14,16 @@ export const SHIP_TO = ['US', 'CA', 'MX', 'PR', 'DO', 'JM', 'TT', 'BS', 'BB', 'G
 
 const json = (status, body) => ({ status, body });
 
+// Shown above Stripe's Pay button. Same rules as "Buying and refunds" in the Terms (src/ui/views/legal.js).
+export const SALE_NOTICE = {
+  en: 'Final sale: no returns for a change of mind. If the work arrives damaged or not as described, report it within 14 days of delivery for a full refund. Import duties and customs fees are not included.',
+  es: 'Venta final: no hay devoluciones por cambio de opinión. Si la obra llega dañada o no es como se describe, avísanos en los 14 días siguientes a la entrega para un reembolso completo. Los aranceles e impuestos de aduana no están incluidos.',
+  fr: 'Vente définitive : pas de retour pour simple changement d’avis. Si l’œuvre arrive abîmée ou non conforme à sa description, signalez-le dans les 14 jours suivant la livraison pour un remboursement intégral. Les droits de douane ne sont pas inclus.',
+  pt: 'Venda final: não há devoluções por mudança de ideia. Se a obra chegar danificada ou diferente da descrição, avise-nos até 14 dias após a entrega para um reembolso total. Impostos de importação e taxas alfandegárias não estão incluídos.',
+  zh: '最终销售：不接受因改变主意的退货。如作品送达时损坏或与描述不符，请在送达后 14 天内告知我们，即可全额退款。价格不含进口关税和海关费用。',
+};
+export const saleNotice = (lang) => SALE_NOTICE[String(lang || '').slice(0, 2).toLowerCase()] || SALE_NOTICE.en;
+
 /** deps: { fetchImpl, env } */
 
 export function createCheckout({ fetchImpl, env }) {
@@ -54,12 +64,23 @@ export function createCheckout({ fetchImpl, env }) {
         }
         const target = await service('order_payout_target', { p_order: order.order_id });
         if (!target) return json(400, { error: 'This artist can’t take payments yet.' });
+        // Stripe Tax is off unless STRIPE_AUTOMATIC_TAX=true (after the accountant registers Abremi where it must
+        // collect). With tax on, the artist's share is a fixed transfer (price minus the 20% fee), so the tax stays
+        // with Abremi to remit, instead of an application fee that would hand the tax to the artist.
+        const tax = env.STRIPE_AUTOMATIC_TAX === 'true';
         const session = await stripe('checkout/sessions', {
           mode: 'payment',
           client_reference_id: order.order_id,
           metadata: { order_id: order.order_id },
-          line_items: [{ quantity: 1, price_data: { currency: order.currency, unit_amount: order.amount_cents, product_data: { name: order.title } } }],
-          payment_intent_data: { application_fee_amount: order.fee_cents, transfer_data: { destination: target }, metadata: { order_id: order.order_id } },
+          line_items: [{ quantity: 1, price_data: { currency: order.currency, unit_amount: order.amount_cents, product_data: { name: order.title },
+            ...(tax ? { tax_behavior: 'exclusive' } : {}) } }],
+          payment_intent_data: {
+            ...(tax ? { transfer_data: { destination: target, amount: order.amount_cents - order.fee_cents } }
+              : { application_fee_amount: order.fee_cents, transfer_data: { destination: target } }),
+            metadata: { order_id: order.order_id },
+          },
+          ...(tax ? { automatic_tax: { enabled: 'true' }, billing_address_collection: 'required' } : {}),
+          custom_text: { submit: { message: saleNotice(body.lang) } },
           shipping_address_collection: { allowed_countries: SHIP_TO },
           success_url: `${cfg.siteUrl}/#orders?paid=1`,
           cancel_url: `${cfg.siteUrl}/#art/${encodeURIComponent(String(body.artworkId))}`,

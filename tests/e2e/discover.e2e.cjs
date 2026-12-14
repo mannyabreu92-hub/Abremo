@@ -101,8 +101,8 @@ const step = (name) => console.log(`✓ ${name}`);
   // ——— Filters, more styles, phones ———
   await guest.click('.pill-row .chip[data-v=photography]');
   await guest.waitForSelector('.pill-row .chip.is-on[data-v=photography]');
-  const metas = await guest.locator('.discover-row .art-meta').allTextContents();
-  assert.ok(metas.every((m) => /Photography/.test(m)), 'the medium filter applies to every row');
+  const metas = await guest.locator('.discover-row .art-card').evaluateAll((cards) => cards.map((c) => c.dataset.category));
+  assert.ok(metas.every((m) => m === 'photography'), 'the medium filter applies to every row');
   await guest.click('.pill-row .chip[data-v=""]');
   if (await guest.locator('[data-act=discover-more]').count()) {
     const before = await guest.locator('.discover-row[data-row^=style-]').count();

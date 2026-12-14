@@ -27,7 +27,7 @@ export function featuredPage(index) {
   if (!index) return `<div class="shell featured-page">${head}${EmptyState({ icon: 'compass', title: 'Couldn’t load the artists', body: 'Check your connection and try again.' })}</div>`;
   const cards = index.map((e) => `<a class="movement-card master-card featured-card" href="#featured/${esc(e.slug)}">
       <b>${esc(e.name)}</b><small>${esc(headFor(e, lang))}</small></a>`).join('');
-  return `<div class="shell featured-page">${head}
+  return `<div class="shell featured-page edge-mark" data-edge="${esc(BOOK.title)}">${head}
     <section class="movements-section"><div class="movement-list">${cards}</div></section>
   </div>`;
 }

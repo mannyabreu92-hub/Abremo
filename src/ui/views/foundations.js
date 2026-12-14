@@ -23,7 +23,7 @@ export function foundationsPage() {
       <span class="eyebrow">${esc(dates(m))}</span>
       <b>${esc(m.name)}</b>
       <small>${esc(masterText(m.slug, getLang())?.heading || m.heading)}</small></a>`).join('');
-  return `<div class="shell foundations-page">
+  return `<div class="shell foundations-page edge-mark" data-edge="${esc(BOOK.title)}">
     <header class="page-head"><p class="eyebrow">${t('Foundations')}</p>
       <h1 class="display-md">${t('Masters of Dominican art')}</h1>
       <p class="muted">${t('The artists who made Dominican art possible, with critiques from the book {title}.', { title: BOOK.title })}</p>

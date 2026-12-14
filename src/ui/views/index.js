@@ -1,7 +1,7 @@
 // The Abremi Index (#index): the weekly public chart, its archive, and the artist's embeddable badge.
 // Pure HTML builders; the chart itself is frozen on the server every Monday (migration 0016).
 
-import { esc, fmt, flag, countryName, PremiumButton, EmptyState, SectionHeader } from '../components.js';
+import { esc, fmt, flag, countryName, PremiumButton, EmptyState, SectionHeader, lotNumber } from '../components.js';
 import { CATEGORIES } from '../../core/seed.js';
 
 const MEDIUM = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
@@ -31,12 +31,12 @@ export function indexPage(d, { thumb }) {
     <div class="index-grid">
       <section>${SectionHeader({ eyebrow: chartLabel(d.chart), title: 'Works' })}
         ${d.artworks.length ? `<ol class="rank-list">${d.artworks.slice(0, 50).map((w) => `<li><button class="rank-row" data-act="artwork" data-id="${esc(w.id)}">
-          <span class="rank-num">${w.rank}</span><span class="rank-thumb">${thumb(w.id)}</span>
+          <span class="rank-num">${lotNumber(w.rank)}</span><span class="rank-thumb">${thumb(w.id)}</span>
           <span class="rank-text"><b>${esc(w.title)}</b><small>${esc(w.artist)}</small></span><span class="rank-score">${fmt(w.score)}</span></button></li>`).join('')}</ol>`
           : '<p class="muted">No works in this chart this week.</p>'}</section>
       <section>${SectionHeader({ eyebrow: chartLabel(d.chart), title: 'Artists' })}
         ${d.artists.length ? `<ol class="rank-list">${d.artists.slice(0, 50).map((a) => `<li><button class="rank-row" data-act="artist" data-id="${esc(a.id)}">
-          <span class="rank-num">${a.rank}</span><span class="rank-text"><b>${esc(a.name)} <span class="flag">${flag(a.country)}</span></b><small>${esc(countryName(a.country) || '')}</small></span>
+          <span class="rank-num">${lotNumber(a.rank)}</span><span class="rank-text"><b>${esc(a.name)} <span class="flag">${flag(a.country)}</span></b><small>${esc(countryName(a.country) || '')}</small></span>
           <span class="rank-score">${fmt(a.score)}</span></button></li>`).join('')}</ol>`
           : '<p class="muted">No artists in this chart this week.</p>'}</section>
     </div>

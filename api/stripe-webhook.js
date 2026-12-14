@@ -14,6 +14,8 @@ const SALES = ['checkout.session.completed', 'charge.refunded', 'account.updated
 export function createWebhook({ fetchImpl, env, now }) {
   const cfg = billingConfig(env);
   const service = (name, args) => rpc(fetchImpl, { supabaseUrl: cfg.supabaseUrl, key: cfg.serviceKey }, name, args);
+  // The order's price is checked without tax: with Stripe Tax on, amount_total also holds the tax collected.
+  const preTax = (o) => (Number.isInteger(o.amount_total) ? o.amount_total - (o.total_details?.amount_tax || 0) : o.amount_total);
   /** Artwork sales: a paid Checkout, a refund, or an artist's payout account changing. */
   async function sale(event) {
     const o = event.data?.object || {};
@@ -24,7 +26,7 @@ export function createWebhook({ fetchImpl, env, now }) {
         const ship = o.collected_information?.shipping_details || o.shipping_details || null;
         const result = await service('complete_order', {
           p_session: o.id, p_payment_intent: typeof o.payment_intent === 'string' ? o.payment_intent : o.payment_intent?.id || null,
-          p_amount: o.amount_total, p_shipping: ship ? { name: ship.name || null, address: ship.address || null } : null,
+          p_amount: preTax(o), p_shipping: ship ? { name: ship.name || null, address: ship.address || null } : null,
         });
         return { status: 200, body: { result } };
       }

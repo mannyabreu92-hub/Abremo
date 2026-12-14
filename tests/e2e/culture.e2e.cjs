@@ -38,8 +38,8 @@ const step = (name) => console.log(`✓ ${name}`);
     assert.deepEqual(pills.slice(0, 7), ['All', 'Painting', 'Photography', 'Digital Art', 'Sculpture', 'Street Art', 'Mixed Media']);
     await page.click('.pill-row .chip[data-v="photography"]');
     await page.waitForSelector('.pill-row .chip.is-on[data-v="photography"]');
-    const metas = await page.locator('.discover-row .art-meta').allTextContents();
-    assert.ok(metas.length && metas.every((m) => /Photography/.test(m)), 'every row shows only photography');
+    const metas = await page.locator('.discover-row .art-card').evaluateAll((cards) => cards.map((c) => c.dataset.category));
+    assert.ok(metas.length && metas.every((m) => m === 'photography'), 'every row shows only photography');
     await page.click('.pill-row .chip[data-v=""]');
     step(`${label}: Discover shows many style rows; medium pills filter every row`);
 
