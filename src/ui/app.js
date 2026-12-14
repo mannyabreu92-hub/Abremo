@@ -42,7 +42,7 @@ import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML
 import {
   esc, fmt, money, flag, countryName, initials, Icon, ArtImage, Avatar, PremiumButton, IconButton, AbremiSymbol,
   ArtworkCard, ArtworkGrid, ArtistCard, CategoryFilter, Select, SearchBar,
-  ArtBattleCard, BattleArena, CollectionCard, EmptyState, LoadingSkeleton, SectionHeader, Movement,
+  ArtBattleCard, BattleArena, CollectionCard, EmptyState, LoadingSkeleton, SectionHeader, Movement, lotNumber,
 } from './components.js';
 
 // ——— State ———
@@ -876,7 +876,10 @@ function artworkSheet(id) {
   const myReview = state.reviews.find((x) => x.artworkId === id);
   const following = !!state.follows[a.id];
   return `<div class="detail-grid">
-    <div class="detail-art">${ArtImage(w, { eager: true })}</div>
+    <figure class="detail-figure">
+      <div class="detail-art">${ArtImage(w, { eager: true })}</div>
+      <figcaption class="wall-label detail-label"><i class="art-title">${esc(w.title)}</i><span class="art-artist">${esc(a.name)}</span><span class="art-meta">${esc(w.medium)}${w.year ? `, ${w.year}` : ''}</span></figcaption>
+    </figure>
     <div class="detail-body">
       <p class="eyebrow">${esc(t(categoryById[w.category].label))} · <a class="eyebrow-link" href="#movement/${styleSlug(w.style)}">${esc(t(w.style))}</a></p>
       <h2 class="display-md" id="modal-title">${esc(w.title)}</h2>
@@ -1963,11 +1966,11 @@ async function shareCard(w) {
   const iw = img.naturalWidth * scale, ih = img.naturalHeight * scale;
   g.drawImage(img, box.x + (box.w - iw) / 2, box.y + (box.h - ih) / 2, iw, ih);
   g.strokeStyle = 'rgba(214,173,104,.55)'; g.lineWidth = 2; g.strokeRect(60, 60, 960, 1230);
-  g.fillStyle = '#f3efe7'; g.font = '500 54px "Playfair Display", Georgia, serif';
+  g.fillStyle = '#f3efe7'; g.font = '400 54px Fraunces, Georgia, serif';
   g.fillText(w.title.length > 30 ? `${w.title.slice(0, 29)}…` : w.title, 90, 1110, 900);
   g.fillStyle = '#b9b3a8'; g.font = '400 32px Inter, Helvetica, Arial, sans-serif';
   g.fillText(artistOf(w)?.name || '', 90, 1162, 900);
-  g.fillStyle = '#d6ad68'; g.font = '500 24px Inter, Helvetica, Arial, sans-serif';
+  g.fillStyle = '#c6a15b'; g.font = '500 24px Inter, Helvetica, Arial, sans-serif';
   g.fillText(`ON ABREMI  ·  ${location.host}`.toUpperCase(), 90, 1236, 900);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
@@ -2418,14 +2421,14 @@ function rankRow(r, kind, previous, { elo = false } = {}) {
   if (kind === 'artist') {
     const a = r.item;
     return `<li class="${r.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="artist" data-id="${a.id}">
-      <span class="rank-num">${crown}${r.rank}</span>${previous !== undefined ? move : ''}
+      <span class="rank-num">${crown}${lotNumber(r.rank)}</span>${previous !== undefined ? move : ''}
       ${Avatar(a, 'md')}<span class="rank-text"><b>${esc(a.name)} <span class="flag">${flag(a.country)}</span>${a.isMe ? ` <em>${t('you')}</em>` : ''}</b><small>${esc(t(categoryById[a.category]?.label || ''))} ${signalChips(a.id, { compact: true })}</small></span>
       <span class="rank-score">${fmt(r.score)}</span></button></li>`;
   }
   const w = r.item, a = artistOf(w);
   const cred = elo ? '' : `<small>${t('{pct}% credible', { pct: Math.round(credOf(w) * 100) })}</small>`;
   return `<li class="${r.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="artwork" data-id="${w.id}">
-    <span class="rank-num">${crown}${r.rank}</span>${previous !== undefined ? move : ''}
+    <span class="rank-num">${crown}${lotNumber(r.rank)}</span>${previous !== undefined ? move : ''}
     <span class="rank-thumb">${ArtImage(w)}</span><span class="rank-text"><b class="serif-title">${esc(w.title)}</b><small>${esc(a.name)} · ${esc(t(categoryById[w.category].label))}</small></span>
     <span class="rank-score">${elo ? Math.round(r.score) : fmt(r.score)}${cred}</span></button></li>`;
 }
@@ -2459,7 +2462,7 @@ function memberRow(row) {
   const crown = row.rank === 1 ? `<span class="crown">${Icon('crown', { size: 14 })}</span>` : '';
   const person = { name: row.name, palette: hashString(row.name) % PALETTES.length };
   return `<li class="${row.rank <= 3 ? 'is-podium' : ''}${row.me ? ' is-me' : ''}"><div class="rank-row">
-    <span class="rank-num">${crown}${row.rank}</span>${Avatar(person, 'md')}
+    <span class="rank-num">${crown}${lotNumber(row.rank)}</span>${Avatar(person, 'md')}
     <span class="rank-text"><b>${esc(row.name)} <span class="flag">${flag(row.country)}</span>${row.me ? ` <em>${t('you')}</em>` : ''}</b><small>${esc(MEMBER_BOARDS[row.board].detail(row.detail))}</small></span>
     <span class="rank-score">${row.board === 'discoverers' ? `${row.score}<small>/ 100</small>` : fmt(row.score)}</span></div></li>`;
 }
@@ -2519,7 +2522,7 @@ function countryRow(row) {
   const c = countryByCode[row.country];
   const crown = row.rank === 1 ? `<span class="crown">${Icon('crown', { size: 14 })}</span>` : '';
   return `<li class="${row.rank <= 3 ? 'is-podium' : ''}"><button class="rank-row" data-act="chart-country" data-v="${row.country}">
-    <span class="rank-num">${crown}${row.rank}</span><span class="country-flag">${c?.flag || ''}</span>
+    <span class="rank-num">${crown}${lotNumber(row.rank)}</span><span class="country-flag">${c?.flag || ''}</span>
     <span class="rank-text"><b>${esc(c?.name || row.country)}</b><small>${tn(row.artists, '{n} artist', '{n} artists')} · ${esc(t('led by {name}', { name: row.topArtist?.name || '—' }))}</small></span>
     <span class="rank-score">${fmt(row.score)}</span></button></li>`;
 }

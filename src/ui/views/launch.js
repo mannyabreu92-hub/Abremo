@@ -50,7 +50,7 @@ export function joinPage({ community, signedIn, isArtist, salesOn, invite = '' }
   const invited = invite && community && !signedIn ? `<p class="invite-banner" role="status">${Icon('spark', { size: 18 })}<span><b>${t('You’re invited to Abremi.')}</b> ${t('Your invite code {code} is filled in for you.', { code: `<b class="invite-code">${esc(invite)}</b>` })}</span></p>` : '';
   return `<div class="shell join-page">
     <header class="page-head join-hero">${invited}<p class="eyebrow">${t('For artists')}</p>
-      <h1 class="display-lg">${t('Be discovered for the work itself.')}</h1>
+      <h1 class="display-xl join-manifesto">${t('Be discovered for the work itself.')}</h1>
       <p class="lede">${t('On Abremi, an unknown artist’s first piece stands beside an established name on equal terms. Collectors, critics and art lovers decide, and their judgement is weighed by experience, not bought.')}</p>
       ${cta}</header>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'What you get', title: 'A career, not just a profile' })}

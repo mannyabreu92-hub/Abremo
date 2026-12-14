@@ -125,6 +125,9 @@ export function IconButton(icon, label, { act, attrs = '', className = '' } = {}
 }
 
 // ——— Artwork ———
+/** A rank set like an auction lot number: 1 → "001". */
+export const lotNumber = (n) => String(n).padStart(3, '0');
+
 /**
  * ctx: { artist, reaction: 'like'|'super'|'pass'|undefined, rank, score, meta }
  */
@@ -134,20 +137,20 @@ export function ArtworkCard(art, ctx = {}) {
   const cat = categoryById[art.category];
   const liked = reaction === 'like' || reaction === 'super';
   const saved = reaction === 'super';
-  return `<article class="art-card">
+  return `<article class="art-card" data-category="${esc(art.category || '')}">
     <button class="art-frame" data-act="artwork" data-id="${art.id}" aria-label="${esc(t('View {title}', { title: art.title }))}">
       ${ArtImage(art, { eager })}
-      ${rank ? `<span class="rank-tag">${t('No. {n}', { n: rank })}</span>` : ''}
+      ${rank ? `<span class="rank-tag">${t('No. {n}', { n: lotNumber(rank) })}</span>` : ''}
     </button>
     <div class="art-quick">
       <button class="quick-btn${liked ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${art.id}" aria-pressed="${liked}" aria-label="${esc(t('Admire {title}', { title: art.title }))}">${Icon('admire', { size: 18 })}</button>
       <button class="quick-btn${saved ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${art.id}" aria-pressed="${saved}" aria-label="${saved ? t('Remove from collection') : t('Treasure')}">${Icon('bookmark', { size: 18 })}</button>
     </div>
     <div class="art-caption">
-      <div class="art-caption-main">
+      <div class="art-caption-main wall-label">
         <h3 class="art-title"><button data-act="artwork" data-id="${art.id}">${esc(art.title)}</button></h3>
         ${artist ? `<button class="art-artist" data-act="artist" data-id="${artist.id}">${esc(artist.name)}</button>` : ''}
-        <p class="art-meta">${details ? `${esc(art.medium || t(cat?.label || ''))}${art.year ? ` · ${art.year}` : ''}` : `${esc(t(cat?.label || ''))}${art.year ? `, ${art.year}` : ''}`}</p>
+        <p class="art-meta">${esc(art.medium || t(cat?.label || ''))}${art.year ? `, ${art.year}` : ''}</p>
         ${price != null && !art.sample ? `<p class="art-price">${money(price)}</p>` : ''}
       </div>
       ${score != null ? `<span class="art-score">${score}</span>` : ''}
