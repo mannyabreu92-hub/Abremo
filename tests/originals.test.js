@@ -5,8 +5,12 @@ import assert from 'node:assert/strict';
 import { buildSeedWorld, STYLES, CATEGORIES } from '../src/core/seed.js';
 import { sampleCatalog } from '../src/core/community.js';
 import { createWorld } from '../src/core/world.js';
-import { originalsCatalog, STUDIO_ID, STUDIO_NAME, STUDIO_MEDIUM, MOODS, moodOf, isRetiredSampleArtist } from '../src/core/originals.js';
-import { paintedSVG, handFor } from '../src/ui/art-painted.js';
+import { originalsCatalog, STUDIO_ID, STUDIO_NAME, STUDIO_MEDIUM, MOODS, moodOf, isRetiredSampleArtist, LIFE_SERIES } from '../src/core/originals.js';
+import { paintedSVG, handFor, hasLifeScene } from '../src/ui/art-painted.js';
+import es from '../src/i18n/es.js';
+import fr from '../src/i18n/fr.js';
+import pt from '../src/i18n/pt.js';
+import zh from '../src/i18n/zh.js';
 import { artSVG } from '../src/ui/art.js';
 
 const catalog = sampleCatalog(buildSeedWorld());
@@ -29,8 +33,12 @@ test('every starter work is credited to the one real studio; no made-up artist r
     assert.equal(w.mood, moodOf(w.style));
     assert.ok(!names.has(w.title));
   }
-  // Ids and titles are unchanged, so admirations and treasures members already gave still apply.
-  assert.deepEqual(originals.artworks.map((w) => [w.id, w.title]), catalog.artworks.map((w) => [w.id, w.title]));
+  // Ids are unchanged, so admirations and treasures members already gave still apply; titles are too,
+  // except the twelve works that became A Life in Pictures.
+  assert.deepEqual(originals.artworks.map((w) => w.id), catalog.artworks.map((w) => w.id));
+  const retitled = originals.artworks.filter((w, i) => w.title !== catalog.artworks[i].title);
+  assert.equal(retitled.length, LIFE_SERIES.length);
+  assert.ok(retitled.every((w) => w.series === 'life'));
   assert.ok(isRetiredSampleArtist('a12') && !isRetiredSampleArtist('studio') && !isRetiredSampleArtist('m_123'));
 });
 
@@ -106,4 +114,35 @@ test('Originals are dealt their scenes in turn: neighbours in a movement never s
     }
     for (let i = n; i < keys.length; i++) assert.notEqual(keys[i].time, keys[i - n].time, `${style}: a repeated scene comes at another time of day`);
   }
+});
+
+test('A Life in Pictures: each work of the series is in the catalog once, opens its movement and has a scene of its own', () => {
+  const works = originalsCatalog(catalog).artworks;
+  const life = works.filter((w) => w.series === 'life');
+  assert.equal(life.length, LIFE_SERIES.length);
+  assert.equal(new Set(life.map((w) => w.scene)).size, LIFE_SERIES.length, 'no scene is used twice');
+  for (const entry of LIFE_SERIES) {
+    const w = life.find((x) => x.scene === entry.scene);
+    assert.ok(w, entry.scene);
+    assert.equal(w.title, entry.title);
+    assert.equal(w.style, entry.style);
+    assert.ok(hasLifeScene(w), `${entry.scene} has a painted scene`);
+    assert.ok(w.variant < 6, `${entry.title} is among the first works of ${entry.style}`);
+    assert.notEqual(w.category, 'street');
+    assert.notEqual(w.category, 'sculpture');
+    assert.equal(w.price, null, 'no price on an Original');
+    const svg = paintedSVG(w);
+    assert.match(svg, /^<svg /);
+    assert.ok(svg.length > 20000, `${entry.title} is fully painted`);
+  }
+  // Every other work is untouched by the series.
+  assert.ok(works.filter((w) => !w.series).every((w) => !w.scene && !w.story));
+});
+
+test('A Life in Pictures: the wall texts name no one and are translated into every language', () => {
+  for (const entry of LIFE_SERIES) {
+    assert.doesNotMatch(entry.story, /Manny|Oscar|Abreu/i);
+    for (const [lang, dict] of Object.entries({ es, fr, pt, zh })) assert.ok(dict[entry.story], `${lang}: ${entry.title}`);
+  }
+  for (const dict of [es, fr, pt, zh]) assert.ok(dict['From the series A Life in Pictures']);
 });

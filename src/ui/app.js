@@ -110,7 +110,9 @@ let battlePair = null;
 let battleOutcome = null; // { winner: index, res, crowd }
 const charts = { tab: 'global', expanded: '', country: '', category: '', memberCountry: '', memberSeason: '', memberMedium: '' };
 const explore = { category: '', style: '', country: '', sort: 'trending', limit: 24 };
-const artistsView = { country: '', category: '', limit: 24 };
+// A phone shows twelve artists at a time (two to a row); wider screens show twenty-four.
+const artistsPage = () => (typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches ? 12 : 24);
+const artistsView = { country: '', category: '', limit: artistsPage() };
 const homeFeed = { category: '', mode: 'trending' };
 let sheetRenderer = null;
 
@@ -911,6 +913,10 @@ function renderDiscover(root) {
       note: t('Artists on a paid Abremi plan. A plan only puts work in this row: it never changes the other rows or the rankings.') }),
     forYou: discoverRowHTML({ key: 'for-you', eyebrow: t('Your taste'), title: t('Picked for you'), works: rows.forYou,
       note: t('From the styles and mediums you admire and asked to see.') }),
+    // A Life in Pictures: the Originals series from the founder's own story (only when Originals are on).
+    life: discoverRowHTML({ key: 'life', eyebrow: t('Abremi Originals'), title: t('A Life in Pictures'),
+      works: catalog().filter((w) => w.series === 'life' && (!discover.category || w.category === discover.category)),
+      note: t('Growing up in Santo Domingo, young fatherhood and the U.S. Army: twelve works from the founder’s own story.') }),
     styles: styles.map((r) => discoverRowHTML({ key: `style-${r.style}`, eyebrow: t('Style'), title: esc(t(r.style)), works: r.works })),
   }).join('');
   root.innerHTML = `<div class="shell discover">
@@ -954,7 +960,7 @@ function artworkSheet(id) {
         <button class="artist-line" data-act="artist" data-id="${a.id}">${Avatar(a, 'sm')}<span><b>${esc(a.name)}${verifiedBadge(a.id)}</b><small>${esc(countryName(a.country))}</small></span></button>
         ${a.isMe ? '' : `<button class="follow-btn${following ? ' is-on' : ''}" data-act="follow" data-id="${a.id}" aria-pressed="${following}">${following ? t('Following') : t('Follow')}</button>`}
       </div>
-      ${w.description ? `<p class="artwork-description">${esc(w.description)}</p>` : ''}
+      ${w.story ? `<p class="eyebrow life-series">${t('From the series A Life in Pictures')}</p><p class="artwork-description">${esc(t(w.story))}</p>` : w.description ? `<p class="artwork-description">${esc(w.description)}</p>` : ''}
       <dl class="spec">
         <div><dt>${t('Medium')}</dt><dd>${esc(w.original ? t(w.medium) : w.medium)}</dd></div>
         <div><dt>${t('Year')}</dt><dd>${w.year}</dd></div>
@@ -3064,7 +3070,7 @@ function renderArtists(root) {
     <div class="artist-grid">${shown.map((r) => ArtistCard(r.item, { cover: coverOf(r.item.id), following: !!state.follows[r.item.id], score: r.score, rank: r.rank })).join('')}</div>
     ${list.length > shown.length ? `<div class="section-foot center">${PremiumButton('Show more artists', { act: 'artists-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
-  $('#artists-country', root).addEventListener('change', (e) => { artistsView.country = e.target.value; artistsView.limit = 24; renderView(); });
+  $('#artists-country', root).addEventListener('change', (e) => { artistsView.country = e.target.value; artistsView.limit = artistsPage(); renderView(); });
 }
 
 // ——— Collections ———
@@ -5512,8 +5518,8 @@ const ACTIONS = {
   'explore-cat': (el) => { explore.category = el.dataset.v; explore.limit = 24; renderView(); },
   'explore-clear': (el) => { explore[el.dataset.v] = ''; renderView(); },
   'explore-more': () => { explore.limit += 24; renderView(); },
-  'artists-cat': (el) => { artistsView.category = el.dataset.v; artistsView.limit = 24; renderView(); },
-  'artists-more': () => { artistsView.limit += 24; renderView(); },
+  'artists-cat': (el) => { artistsView.category = el.dataset.v; artistsView.limit = artistsPage(); renderView(); },
+  'artists-more': () => { artistsView.limit += artistsPage(); renderView(); },
   'open-collection': (el) => openSheet(() => collectionSheet(el.dataset.v), { wide: true }),
   'open-style': (el) => { Object.assign(explore, { style: el.dataset.v, country: '', category: '', limit: 24 }); location.hash = 'explore'; },
   'open-country': (el) => { Object.assign(explore, { country: el.dataset.v, style: '', category: '', limit: 24 }); location.hash = 'explore'; },

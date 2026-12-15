@@ -33,6 +33,7 @@ test('Featured sits lower on Discover, after your rows and the first styles', ()
   assert.deepEqual(order, ['Y', 'S', 'a', 'b', 'F', 'c', 'd']);
   assert.deepEqual(arrangeDiscover({ featured: 'F', styles: ['a'] }), ['a', 'F'], 'few styles: still shown, at the end');
   assert.deepEqual(arrangeDiscover({ featured: '', forYou: 'Y', styles: [] }), ['Y'], 'empty rows drop out');
+  assert.deepEqual(arrangeDiscover({ featured: 'F', forYou: 'Y', life: 'L', styles: ['a', 'b', 'c'] }), ['Y', 'L', 'a', 'b', 'F', 'c'], 'A Life in Pictures comes before the style rows');
 });
 
 test('the homepage leads with a strong work: a real photo or a finished Original, never a street mural', () => {

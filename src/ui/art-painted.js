@@ -1119,6 +1119,482 @@ function mural(c, inner) {
   return { ...inner, ground: wall, brick };
 }
 
+// ——— A life in pictures (the LIFE_SERIES Originals) ———
+// Santo Domingo, young fatherhood, U.S. Army service and the Caribbean, each with a scene of its own.
+// Colours here are named pigments chosen for the place (the island's painted walls, olive drab, the
+// two flags) rather than dealt from the movement's box, so the series reads as one hand's memories.
+
+const CARIB = {
+  turquoise: mix(PIG.cerulean, PIG.viridian, 0.35), coral: mix(PIG.cadRed, PIG.rose, 0.5),
+  mango: mix(PIG.cadYellow, PIG.naples, 0.35), pink: mix(PIG.rose, PIG.white, 0.3), mint: mix(PIG.viridian, PIG.white, 0.45),
+  ochre: mix(PIG.ochre, PIG.cadYellow, 0.3), palm: mix(PIG.sap, PIG.viridian, 0.5),
+  olive: mix(PIG.sap, PIG.umber, 0.45), flagBlue: mix(PIG.ultra, PIG.prussian, 0.3), flagRed: mix(PIG.cadRed, PIG.alizarin, 0.2),
+};
+const fract = (v) => v - Math.floor(v);
+/** Distance from a point to a segment. */
+function segDist(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, t = clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1));
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+}
+/** A painted line (a kite string, a held hand, a flagpole). */
+function line(ax, ay, bx, by, wdt, col) {
+  const x0 = Math.min(ax, bx) - wdt, x1 = Math.max(ax, bx) + wdt, y0 = Math.min(ay, by) - wdt, y1 = Math.max(ay, by) + wdt;
+  return { hit: (x, y) => (x < x0 || x > x1 || y < y0 || y > y1 ? null : segDist(x, y, ax, ay, bx, by) < wdt ? col : null), dir: () => Math.atan2(by - ay, bx - ax) };
+}
+/** Put things in front of a finished scene. */
+function overlay(base, items, focal) {
+  return {
+    ...base,
+    col(x, y) { for (const it of items) { const h = it.hit(x, y); if (h) return h; } return base.col(x, y); },
+    dir(x, y) { for (const it of items) if (it.hit(x, y)) return it.dir(x, y); return base.dir(x, y); },
+    focal: focal || base.focal,
+  };
+}
+
+/** A coconut palm: a leaning ringed trunk and drooping, feathered fronds. */
+function palm(c, bx, by, ht, lean = 0.3, green = mix(CARIB.palm, PIG.prussian, 0.2)) {
+  const { r } = c;
+  const k = ht / 200, cx = bx + lean * ht * 0.35, cy = by - ht;
+  const trunkCol = mix(PIG.rawUmber, PIG.naples, 0.3);
+  const fronds = [];
+  for (let i = 0; i < 8; i++) fronds.push([-Math.PI + (i + 0.5) * (Math.PI / 8) + (r() - 0.5) * 0.3, ht * (0.34 + r() * 0.14), 0.5 + r() * 0.35]);
+  fronds.push([0.35, ht * 0.3, 0.6], [Math.PI - 0.35, ht * 0.3, 0.6]);
+  const frondAt = (x, y) => {
+    const dx = x - cx, dy = y - cy;
+    if (Math.abs(dx) > ht * 0.55 || dy < -ht * 0.5 || dy > ht * 0.45) return null;
+    for (const [th, len, droop] of fronds) {
+      const ux = Math.cos(th), uy = Math.sin(th), s = dx * ux + dy * uy;
+      if (s < 0 || s > len) continue;
+      const ox = cx + ux * s, oy = cy + uy * s + droop * (s * s) / len;
+      const pd = Math.hypot(x - ox, y - oy), wd = ht * 0.085 * (Math.sin(Math.PI * Math.min(1, s / len + 0.08)) * 0.9 + 0.1);
+      if (pd < wd * (0.35 + 0.65 * Math.abs(Math.sin(s * 0.8 / k)))) return [th, s / len, pd / wd, uy];
+    }
+    return null;
+  };
+  const nuts = [sphere(c, cx - 4 * k, cy + 6 * k, 4.5 * k, mix(PIG.sap, PIG.ochre, 0.5), 0.3), sphere(c, cx + 4 * k, cy + 7 * k, 4.5 * k, mix(PIG.sap, PIG.ochre, 0.4), 0.3)];
+  return {
+    hit(x, y) {
+      const f = frondAt(x, y);
+      if (f) return c.shade(green, 0.3 - f[1] * 0.35 - f[2] * 0.25 + (f[3] < -0.3 ? 0.15 : -0.1) + Math.cos(f[0]) * c.L2[0] * 0.25);
+      for (const n of nuts) { const h = n.hit(x, y); if (h) return h; }
+      if (y > cy && y < by) {
+        const t = (by - y) / ht, tx = bx + lean * ht * 0.35 * t * t, half = (8 - 3.5 * t) * k;
+        const nx = (x - tx) / half;
+        if (Math.abs(nx) <= 1) return c.shade(fract((by - y) / (7 * k)) < 0.18 ? mix(trunkCol, PIG.umber, 0.4) : trunkCol, nx * c.L2[0] * 0.8 - 0.1);
+      }
+      return null;
+    },
+    dir(x, y) { const f = frondAt(x, y); return f ? f[0] + f[1] * 0.6 : Math.PI / 2 + lean * 0.3; },
+    shadow: [bx - c.L2[0] * ht * 0.3, by + 2, ht * 0.28, ht * 0.05],
+  };
+}
+
+/** A soldier seen from behind: a figure in olive drab with a patrol cap. */
+function soldier(c, fx, by, ht) {
+  const body = figure(c, fx, by, ht, CARIB.olive);
+  const hy = by - ht * 0.9, hr = ht * 0.075, cap = mix(CARIB.olive, PIG.black, 0.25);
+  return {
+    hit(x, y) {
+      if (y > hy - hr * 1.15 && y < hy - hr * 0.25 && Math.abs(x - fx) < hr * 1.1) return c.shade(cap, (x - fx) / hr * c.L2[0] * 0.5);
+      return body.hit(x, y);
+    },
+    dir: body.dir,
+    shadow: body.shadow,
+  };
+}
+
+/** A small child: a bigger head for the body, a bright shirt, arms up when running to someone. */
+function child(c, fx, by, ht, shirt, armsUp = false) {
+  const body = figure(c, fx, by, ht, shirt);
+  const skin = mix(PIG.umber, PIG.burntSienna, 0.4);
+  const arms = armsUp ? [line(fx - ht * 0.1, by - ht * 0.72, fx - ht * 0.26, by - ht * 1.02, ht * 0.035, skin), line(fx + ht * 0.1, by - ht * 0.72, fx + ht * 0.26, by - ht * 1.02, ht * 0.035, skin)] : [];
+  const head = sphere(c, fx, by - ht * 0.88, ht * 0.11, mix(PIG.umber, PIG.burntSienna, 0.35), 0.15);
+  return {
+    hit(x, y) { for (const a of arms) { const h = a.hit(x, y); if (h) return c.shade(h, -0.1); } return head.hit(x, y) || body.hit(x, y); },
+    dir: body.dir,
+    shadow: body.shadow,
+  };
+}
+
+/** Santo Domingo's old city: painted colonial houses, a cobbled street, a boy flying a kite. */
+function colonial(c) {
+  const { r } = c;
+  const rows = H * 0.74;
+  const sky = skyFn(c, rows, mix(PIG.cerulean, PIG.ultra, 0.25), mix(PIG.white, PIG.cerulean, 0.35), 0.25);
+  const paints = [CARIB.turquoise, CARIB.coral, CARIB.mango, CARIB.pink, CARIB.mint, CARIB.ochre];
+  const items = [];
+  const bx = c.fx, bby = rows + 64, kx = bx + (c.side < 0 ? -1 : 1) * 60, ky = H * 0.13;
+  items.push({
+    hit(x, y) {
+      const dx = Math.abs(x - kx) / 20, dy = Math.abs(y - ky) / 28;
+      if (dx + dy < 1) return (x < kx) === (y < ky) ? mix(PIG.cadRed, PIG.rose, 0.2) : mix(PIG.cadYellow, PIG.naples, 0.2);
+      for (let i = 0; i < 4; i++) { const tx = kx + Math.sin(i * 1.3) * 8, ty = ky + 36 + i * 13; if (Math.abs(x - tx) < 5 && Math.abs(y - ty) < 2.6) return i % 2 ? CARIB.turquoise : PIG.cadRed; }
+      return null;
+    },
+    dir: () => 0.3,
+  });
+  items.push(line(bx + 7, bby - 34, kx, ky + 28, 0.9, mix(PIG.white, PIG.naples, 0.3)));
+  items.push(child(c, bx, bby, 62, mix(PIG.white, PIG.naples, 0.15)));
+  items.push(palm(c, c.side < 0 ? W - 26 : 26, rows + 26, 250, c.side < 0 ? -0.25 : 0.25));
+  let x = -14, i = Math.floor(r() * paints.length);
+  while (x < W + 10) {
+    const w = 48 + r() * 28, h = 110 + r() * 70;
+    items.push(block(c, x, rows - h, w, h, 0, paints[i++ % paints.length], 0, [2, 3, false]));
+    x += w + 1;
+  }
+  const cob = mix(PIG.rawUmber, PIG.naples, 0.45);
+  const bg = (xx, y) => {
+    if (y < rows) return sky(xx, y);
+    const t = (y - rows) / (H - rows), v = (y - rows) / (4 + t * 8), u = xx / (7 + t * 12) + (Math.floor(v) % 2) * 0.5;
+    const joint = fract(u) < 0.12 || fract(v) < 0.16;
+    return c.shade(cob, (joint ? -0.45 : 0.05) + (c.n2(Math.floor(u), Math.floor(v)) - 0.5) * 0.4 - t * 0.15);
+  };
+  return { ...compose(c, bg, (xx, y) => (y < rows ? skyDir(c)(xx, y) : 0), items, rows), focal: [bx, rows + 10] };
+}
+
+/** The Malecón at dusk: the seawall, palms, a grown-up and a boy watching the sea. */
+function malecon(c) {
+  const hz = H * 0.46, wallTop = H * 0.7, wallBot = H * 0.77;
+  const sky = skyFn(c, hz, mix(PIG.cerulean, PIG.ultra, 0.3), mix(PIG.naples, PIG.rose, 0.4), 0.35);
+  const sx = c.side < 0 ? W * 0.28 : W * 0.72, sy = hz - 24, sr = 15;
+  const stone = mix(PIG.naples, PIG.rawUmber, 0.35), walk = mix(PIG.rose, PIG.rawUmber, 0.4);
+  const fx = W * 0.5 + (c.side < 0 ? 22 : -22);
+  const items = [
+    figure(c, fx, wallTop + 22, 74, mix(PIG.ultra, PIG.payne, 0.4)),
+    child(c, fx + 26, wallTop + 22, 46, PIG.cadRed),
+    palm(c, 34, H - 6, 270, 0.35), palm(c, W - 40, H - 2, 240, -0.3),
+  ];
+  const bg = (x, y) => {
+    const ds = Math.hypot(x - sx, y - sy);
+    if (y < hz) return ds < sr ? mix(PIG.cadYellow, PIG.white, 0.4) : mix(sky(x, y), PIG.cadYellow, clamp01(1 - ds / (sr * 5)) * 0.35);
+    if (y < wallTop) {
+      const t = (y - hz) / (wallTop - hz), wave = c.n2(x * 0.03, y * 0.3 / (0.2 + t));
+      let col = mix(mix(PIG.cerulean, PIG.prussian, 0.3), CARIB.turquoise, t);
+      const path = clamp01(1 - Math.abs(x - sx) / (14 + t * 50));
+      if (path > 0 && wave > 0.45) col = mix(col, mix(PIG.cadYellow, PIG.naples, 0.3), path * 0.8);
+      return c.shade(col, (wave - 0.5) * 0.45);
+    }
+    if (y < wallBot) {
+      const v = (y - wallTop) / (wallBot - wallTop);
+      const joint = v > 0.18 && (fract(x / 28 + (v > 0.6 ? 0.5 : 0)) < 0.05 || Math.abs(v - 0.6) < 0.05);
+      return c.shade(stone, v < 0.18 ? 0.45 : joint ? -0.5 : -0.05 + (c.fbm(x * 0.06, y * 0.1) - 0.5) * 0.4);
+    }
+    return c.shade(walk, -0.1 + (fract(x / 24 + y / 60) < 0.06 ? -0.3 : 0) + (c.fbm(x * 0.03, y * 0.08) - 0.5) * 0.3);
+  };
+  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : y < wallTop ? (c.n2(x * 0.02, y * 0.08) - 0.5) * 0.2 : 0), items, wallBot), focal: [fx + 10, wallTop - 10] };
+}
+
+/** A Dominican kitchen counter: the greca on the stove, a small cup of café, a mango, shutters open to a palm. */
+function abuela(c) {
+  const ty = H * 0.64, gx = c.fx, gby = ty + 26, gw = 32, gh = 112;
+  const plaster = mix(CARIB.mango, PIG.white, 0.15), bare = mix(PIG.naples, PIG.rawUmber, 0.35);
+  const wx0 = c.side < 0 ? W * 0.56 : W * 0.1, ww = W * 0.34, wy0 = H * 0.1, wh = H * 0.36;
+  const sky = skyFn(c, wy0 + wh, PIG.cerulean, mix(PIG.white, PIG.cerulean, 0.3), 0.3);
+  const outside = palm(c, wx0 + ww * 0.55, wy0 + wh + 70, 190, 0.2);
+  const metal = mix(PIG.white, PIG.payne, 0.3), hs = c.L2[0] > 0 ? -1 : 1;
+  const greca = {
+    hit(x, y) {
+      const t = (gby - y) / gh;
+      if (t > 1 && t < 1.1 && Math.abs(x - gx) < 4) return mix(PIG.black, metal, 0.2);
+      if (t < 0 || t > 1) {
+        return null;
+      }
+      const hw = t < 0.46 ? gw * (1 - (0.3 * t) / 0.46) : t < 0.54 ? gw * 0.7 : gw * (0.7 + (0.3 * (t - 0.54)) / 0.46) * (t > 0.95 ? 1 - (t - 0.95) * 4 : 1);
+      const nx = (x - gx) / hw;
+      if (Math.abs(nx) > 1) {
+        const hx = gx + hs * (gw * 0.95 + 11), hy = gby - gh * 0.74, d = Math.hypot((x - hx) / 12, (y - hy) / 20);
+        return Math.abs(d - 1) < 0.3 && (x - gx) * hs > 0 ? mix(PIG.black, PIG.umber, 0.3) : null;
+      }
+      const f = Math.round(nx * 4) / 4, lam = f * c.L3[0] + Math.sqrt(Math.max(0, 1 - f * f)) * c.L3[2];
+      if (Math.abs(t - 0.5) < 0.04) return c.shade(metal, -0.6);
+      const col = c.shade(metal, lam * 1.3 - 0.45);
+      return lam > 0.85 ? mix(col, PIG.white, 0.5) : col;
+    },
+    dir: (x, y) => ((gby - y) / gh > 0.5 ? Math.PI / 2 : Math.PI / 2 + 0.1),
+    shadow: [gx - c.L2[0] * gw * 1.6, gby - 2, gw * 1.6, 6],
+  };
+  const cupX = gx + (c.side < 0 ? -64 : 64);
+  const saucer = { hit: (x, y) => (Math.hypot((x - cupX) / 24, (y - gby - 4) / 5) < 1 ? c.shade(PIG.white, 0.1 - (y - gby) * 0.05) : null), dir: () => 0 };
+  const items = [greca, vessel(c, cupX, gby, 13, 22, mix(PIG.white, PIG.naples, 0.2)), saucer, sphere(c, gx + (c.side < 0 ? 52 : -52), gby - 12, 15, mix(PIG.cadYellow, PIG.cadRed, 0.4), 0.4)];
+  const steam = (x, y) => y < gby - 26 && y > gby - 80 && Math.abs(x - cupX - Math.sin(y * 0.12) * 4) < 1.4 && c.n2(x * 0.3, y * 0.1) > 0.4;
+  const bg = (x, y) => {
+    if (steam(x, y)) return mix(plaster, PIG.white, 0.6);
+    if (x > wx0 && x < wx0 + ww && y > wy0 && y < wy0 + wh) {
+      const u = (x - wx0) / ww;
+      if (u < 0.05 || u > 0.95 || (y - wy0) / wh < 0.04 || (y - wy0) / wh > 0.96) return c.shade(mix(PIG.white, CARIB.mint, 0.3), 0.1);
+      return outside.hit(x, y) || mix(sky(x, y), c.lightCol, 0.25);
+    }
+    const shut = (x > wx0 - ww * 0.28 && x < wx0) || (x > wx0 + ww && x < wx0 + ww * 1.28);
+    if (shut && y > wy0 && y < wy0 + wh) return c.shade(CARIB.mint, fract((y - wy0) / 7) < 0.3 ? -0.4 : 0.1);
+    if (y < ty) {
+      const flake = c.fbm(x * 0.03, y * 0.03, 3) > 0.72;
+      return c.shade(flake ? bare : plaster, 0.2 - Math.abs(x - (wx0 + ww / 2)) / W * 0.6 + (c.fbm(x * 0.02, y * 0.02) - 0.5) * 0.3);
+    }
+    const u = x / 44, v = (y - ty) / 30, tile = (Math.floor(u) + Math.floor(v)) % 2 ? mix(PIG.white, PIG.naples, 0.3) : mix(CARIB.turquoise, PIG.white, 0.45);
+    return c.shade(tile, (fract(u) < 0.04 || fract(v) < 0.05 ? -0.3 : 0) - (y - ty) / H * 0.8);
+  };
+  return { ...compose(c, bg, (x, y) => (y < ty ? Math.PI / 2 + (c.n2(x * 0.02, y * 0.02) - 0.5) : 0), items, ty), focal: [gx, ty - 30] };
+}
+
+/** Leaving the island: a plane climbing over the coast, palms on the shore below. */
+function farewell(c) {
+  const hz = H * 0.6;
+  const sky = skyFn(c, hz, mix(PIG.cerulean, PIG.ultra, 0.2), mix(PIG.naples, PIG.rose, 0.35), 0.35);
+  const px = W * (c.side < 0 ? 0.62 : 0.38), py = H * 0.2, dirn = c.side < 0 ? 1 : -1, a = -0.28 * dirn, ca = Math.cos(a), sa = Math.sin(a);
+  const local = (x, y) => [((x - px) * ca + (y - py) * sa) * dirn, -(x - px) * sa + (y - py) * ca];
+  const body = mix(PIG.white, PIG.payne, 0.15);
+  const plane = {
+    hit(x, y) {
+      const [u, v] = local(x, y);
+      if (Math.abs(u) > 30 || Math.abs(v) > 20) return null;
+      if (u > -22 && u < 22 && Math.abs(v) < 2.8 * (u > 17 ? (22 - u) / 5 : 1)) return c.shade(body, -v * 0.12);
+      if (Math.abs(v) < 17 && u > -5 + Math.abs(v) * 0.5 && u < 2 + Math.abs(v) * 0.5) return c.shade(body, -0.2);
+      if (u > -22 && u < -15 && v < 0 && v > -8 + (u + 22) * 0.4) return c.shade(body, -0.1);
+      return null;
+    },
+    dir: () => a,
+  };
+  const shoreY = (x) => H * 0.76 + (dirn > 0 ? x / W : 1 - x / W) * H * 0.3 + (c.fbm(x * 0.02, 2) - 0.5) * 16;
+  const land = mix(CARIB.palm, PIG.ochre, 0.3), sand = mix(PIG.naples, PIG.white, 0.2);
+  const items = [plane];
+  for (let i = 0; i < 3; i++) { const bx = dirn > 0 ? 30 + i * 42 : W - 30 - i * 42; items.push(palm(c, bx, shoreY(bx) + 30 + i * 8, 150 - i * 20, dirn * (0.2 + i * 0.1))); }
+  const bg = (x, y) => {
+    if (y < hz) {
+      const [u, v] = local(x, y);
+      const s = sky(x, y);
+      if (u < -24 && u > -220 && Math.abs(v + (u + 24) * 0.0) < 1.3 + (-u - 24) * 0.02) return mix(s, PIG.white, 0.65 * (1 + (u + 24) / 196));
+      return s;
+    }
+    const sy = shoreY(x);
+    if (y > sy + 8) return c.shade(land, (c.fbm(x * 0.04, y * 0.05) - 0.5) * 0.6 - 0.1);
+    if (y > sy) return c.shade(sand, 0.2);
+    const t = (y - hz) / (H - hz), wave = c.n2(x * 0.03, y * 0.3 / (0.2 + t));
+    return c.shade(mix(mix(PIG.cerulean, PIG.prussian, 0.3), CARIB.turquoise, t * 1.4), (wave - 0.5) * 0.4 + (y > sy - 3 ? 0.5 : 0));
+  };
+  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : (c.n2(x * 0.02, y * 0.08) - 0.5) * 0.2), items, H), focal: [px, py + 10] };
+}
+
+/** Three in the morning: a young father walks the floor with his newborn; the crib waits in the lamplight. */
+function firstnight(c) {
+  const floorY = H * 0.82, wall = mix(PIG.prussian, PIG.ultra, 0.4), floor = mix(PIG.umber, PIG.prussian, 0.3);
+  const winL = c.side < 0, wx0 = winL ? W * 0.08 : W * 0.6, ww = W * 0.32, wy0 = H * 0.12, wh = H * 0.36;
+  const mx = wx0 + ww * 0.7, my = wy0 + wh * 0.3;
+  const lampX = winL ? W * 0.88 : W * 0.12, lampY = H * 0.5;
+  const cx0 = winL ? W * 0.62 : W * 0.04, cw = W * 0.34, cTop = H * 0.56;
+  const fx = W * 0.5, ht = 210, by = floorY + 24;
+  const bundle = { hit: (x, y) => (Math.hypot((x - fx - ht * 0.1) / (ht * 0.1), (y - by + ht * 0.76) / (ht * 0.07)) < 1 + (c.n2(x * 0.2, y * 0.2) - 0.5) * 0.15 ? c.shade(mix(PIG.rose, PIG.white, 0.5), (x - fx) * 0.01 * c.L2[0] - 0.1) : null), dir: () => 0.4 };
+  const baby = sphere(c, fx + ht * 0.06, by - ht * 0.83, ht * 0.042, mix(PIG.burntSienna, PIG.naples, 0.3), 0.15);
+  const items = [baby, bundle, figure(c, fx, by, ht, mix(PIG.payne, PIG.black, 0.3))];
+  const bg = (x, y) => {
+    const glow = clamp01(1 - Math.hypot(x - lampX, (y - lampY) * 1.2) / 150);
+    if (x > wx0 && x < wx0 + ww && y > wy0 && y < wy0 + wh) {
+      const u = (x - wx0) / ww, v = (y - wy0) / wh;
+      if (Math.abs(u - 0.5) < 0.03 || Math.abs(v - 0.5) < 0.03 || u < 0.04 || u > 0.96 || v < 0.04 || v > 0.96) return mix(wall, PIG.black, 0.3);
+      if (Math.hypot(x - mx, y - my) < 10) return mix(PIG.naples, PIG.white, 0.4);
+      const star = c.n2(x * 0.9, y * 0.9) > 0.93;
+      return star ? mix(PIG.naples, PIG.white, 0.5) : mix(mix(PIG.prussian, PIG.black, 0.35), PIG.ultra, v * 0.4);
+    }
+    if (x > cx0 && x < cx0 + cw && y > cTop && y < floorY) {
+      const bar = fract((x - cx0) / 10) < 0.22 || y < cTop + 6 || Math.abs(y - floorY + 30) < 3;
+      if (bar) return c.shade(mix(PIG.white, PIG.naples, 0.4), glow * 1.2 - 0.6);
+    }
+    if (y > floorY) return c.shade(floor, glow * 0.6 - 0.4 + (fract(x / 34) < 0.04 ? -0.3 : 0));
+    if (Math.hypot(x - lampX, y - lampY) < 9) return mix(PIG.cadYellow, PIG.white, 0.4);
+    return mix(c.shade(wall, (c.fbm(x * 0.02, y * 0.02) - 0.5) * 0.4 - 0.3), mix(PIG.cadYellow, PIG.ochre, 0.4), glow * 0.75);
+  };
+  return { ...compose(c, bg, (x, y) => (y > floorY ? 0 : Math.atan2(y - lampY, x - lampX) + Math.PI / 2), items, floorY), focal: [fx + 10, by - ht * 0.8] };
+}
+
+/** Walking to school: a tall figure and a small one, hand in hand, long shadows toward us. */
+function twoshadows(c) {
+  const { r } = c;
+  const hz = H * 0.42, vx = W * 0.5;
+  const sky = skyFn(c, hz, mix(PIG.cerulean, PIG.naples, 0.2), mix(PIG.naples, PIG.cadYellow, 0.4), 0.25);
+  const road = mix(PIG.naples, PIG.rawUmber, 0.3), verge = mix(CARIB.palm, PIG.ochre, 0.35);
+  const by = H * 0.84, fx = vx - 20, kx = vx + 18;
+  const dad = figure(c, fx, by, 130, mix(PIG.ultra, PIG.payne, 0.3)), kid = child(c, kx, by, 72, mix(PIG.cerulean, PIG.white, 0.3));
+  dad.shadow = [fx, by + 70, 11, 70]; kid.shadow = [kx, by + 40, 8, 40];
+  const pack = { hit: (x, y) => (Math.abs(x - kx) < 9 && y > by - 54 && y < by - 30 ? c.shade(PIG.cadRed, (x - kx) * 0.04 * c.L2[0]) : null), dir: () => Math.PI / 2 };
+  const items = [pack, line(fx + 15, by - 60, kx - 8, by - 32, 1.8, mix(PIG.umber, PIG.burntSienna, 0.4)), kid, dad];
+  for (let i = 0; i < 4; i++) {
+    const t = (i + 1) / 5, y = hz + Math.pow(t, 1.6) * (H - hz) * 0.9, spread = (y - hz) * 1.5 + 8;
+    for (const sd of [-1, 1]) items.push(i % 2 ? tree(c, vx + sd * spread, y, 6 + t * 18, mix(CARIB.palm, PIG.prussian, 0.2)) : palm(c, vx + sd * spread, y, 30 + t * 150, sd * 0.2));
+  }
+  items.push(block(c, vx - 22, hz - 26, 44, 26, 6, mix(PIG.cadYellow, PIG.naples, 0.3), 8, [3, 1, false]));
+  const sunX = vx + (r() - 0.5) * 20;
+  const bg = (x, y) => {
+    if (y < hz) return mix(sky(x, y), PIG.cadYellow, clamp01(1 - Math.hypot(x - sunX, y - hz + 8) / 90) * 0.5);
+    const half = (y - hz) * 0.6 + 2;
+    if (Math.abs(x - vx) < half) return c.shade(road, (c.fbm(x * 0.05, y * 0.2) - 0.5) * 0.4 - (y - hz) / H * 0.2);
+    return c.shade(verge, (c.fbm(x * 0.02, y * 0.05) - 0.5) * 0.6 - 0.05);
+  };
+  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : Math.atan2(y - hz, x - vx)), items, hz), focal: [vx, by - 60] };
+}
+
+/** Formation at dawn: ranks of soldiers on the parade field, the flag up, barracks on the horizon. */
+function formation(c) {
+  const hz = H * 0.52;
+  const sky = skyFn(c, hz, mix(PIG.payne, PIG.ultra, 0.3), mix(PIG.rose, PIG.naples, 0.5), 0.3);
+  const field = mix(PIG.sap, PIG.naples, 0.35);
+  const items = [];
+  for (let k = 2; k >= 0; k--) {
+    const by = H * (0.66 + k * 0.12), ht = 46 + k * 20, gap = ht * 0.62, n = 5;
+    for (let i = 0; i < n; i++) items.unshift(soldier(c, W * 0.44 + (i - (n - 1) / 2) * gap + (c.side < 0 ? 10 : -10), by, ht));
+  }
+  const poleX = c.side < 0 ? W * 0.86 : W * 0.14, top = H * 0.1, fw = 48, fh = 28, fd = c.side < 0 ? -1 : 1;
+  items.push(line(poleX, top - 2, poleX, hz + 20, 1.3, mix(PIG.white, PIG.payne, 0.4)));
+  items.push({
+    hit(x, y) {
+      const u = (x - poleX) * fd;
+      if (u < 0 || u > fw) return null;
+      const yy = y - Math.sin(u * 0.16) * 3 * (u / fw);
+      if (yy < top || yy > top + fh) return null;
+      const v = (yy - top) / fh;
+      if (u < fw * 0.42 && v < 0.54) return c.shade(CARIB.flagBlue, c.n2(u * 0.6, v * 9) > 0.7 ? 0.8 : 0);
+      return c.shade(Math.floor(v * 13) % 2 ? mix(PIG.white, PIG.naples, 0.2) : CARIB.flagRed, Math.cos(u * 0.16) * 0.3);
+    },
+    dir: () => 0,
+  });
+  for (let x = -10; x < W; x += 70) items.push(block(c, x, hz - 22, 60, 22, 0, mix(PIG.naples, PIG.rawUmber, 0.4), 0, [6, 1, true]));
+  const bg = (x, y) => (y < hz ? sky(x, y) : c.shade(field, (c.fbm(x * 0.02, y * 0.06) - 0.5) * 0.5 - (y - hz) / H * 0.3 + (fract((y - hz) / 30) < 0.05 ? -0.15 : 0)));
+  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : 0), items, hz), focal: [W * 0.44, H * 0.62] };
+}
+
+/** Dog tags on olive drab beside a newborn's hospital bracelet. */
+function dogtags(c) {
+  const cloth = mix(CARIB.olive, PIG.black, 0.2), steel = mix(PIG.white, PIG.payne, 0.25);
+  const tag = (cx, cy, a) => {
+    const ca = Math.cos(a), sa = Math.sin(a), hw = 36, hh = 22, rr = 9;
+    return {
+      hit(x, y) {
+        const u = (x - cx) * ca + (y - cy) * sa, v = -(x - cx) * sa + (y - cy) * ca;
+        const qx = Math.max(Math.abs(u) - (hw - rr), 0), qy = Math.max(Math.abs(v) - (hh - rr), 0);
+        if (Math.hypot(qx, qy) > rr) return null;
+        if (Math.hypot(u + hw - 8, v) < 3.2) return null;
+        if (u > hw - 4 && Math.abs(v) < 4) return null;
+        if (rr - Math.hypot(qx, qy) < 1.4 || hw - Math.abs(u) < 1.4 || hh - Math.abs(v) < 1.4) return mix(PIG.black, steel, 0.25);
+        const rim = rr - Math.hypot(qx, qy) < 2.4 || Math.abs(Math.abs(u) - hw) < 2.4 || Math.abs(Math.abs(v) - hh) < 2.4;
+        const emb = Math.abs(v) < 13 && u > -hw + 14 && u < hw - 8 && fract((v + 13) / 6.5) > 0.45 && c.n2(u * 0.6, v) > 0.35;
+        const brush = (c.n2(u * 0.05, v * 2.5) - 0.5) * 0.4;
+        return c.shade(steel, (rim ? 0.55 * Math.sign(-v * c.L2[1] - u * c.L2[0] + 0.1) : 0.1) + brush + (emb ? -0.35 : 0) + u * 0.006 * c.L2[0]);
+      },
+      dir: () => a,
+      shadow: [cx - c.L2[0] * 6, cy + 6, hw * 1.05, hh * 1.05],
+    };
+  };
+  const t1 = tag(W * 0.46, H * 0.44, -0.35), t2 = tag(W * 0.64, H * 0.6, 0.3);
+  const balls = [];
+  for (let i = 0; i < 70; i++) {
+    const t = i / 69, x = lerp(W * 0.5 - 30, W * 0.2, t) + Math.sin(t * Math.PI) * 60, y = lerp(H * 0.42, -10, t) + Math.sin(t * 6) * 6;
+    balls.push(sphere(c, x, y, 2.4, steel, 0.8));
+  }
+  const chain = { hit(x, y) { if (x > W * 0.6 || y > H * 0.48) return null; for (const b of balls) { const h = b.hit(x, y); if (h) return h; } return null; }, dir: () => 1 };
+  const bcx = W * 0.32, bcy = H * 0.76, band = mix(PIG.cerulean, PIG.white, 0.5);
+  const bracelet = {
+    hit(x, y) {
+      const d = Math.hypot((x - bcx) / 40, (y - bcy) / 17);
+      if (Math.abs(x - bcx - 18) < 12 && Math.abs(y - bcy - 15) < 5) return c.shade(PIG.white, 0.2);
+      return Math.abs(d - 1) < 0.14 ? c.shade(band, (y - bcy) / 17 * -c.L2[1] * 0.4) : null;
+    },
+    dir: (x, y) => Math.atan2(y - bcy, x - bcx) + Math.PI / 2,
+    shadow: [bcx, bcy + 6, 42, 18],
+  };
+  const fold = (x, y) => Math.sin(x * 0.025 + c.fbm(x * 0.01, y * 0.01) * 4 + y * 0.012);
+  const bg = (x, y) => c.shade(cloth, fold(x, y) * 0.35 - 0.1 + (c.n2(x * 0.6, y * 0.6) - 0.5) * 0.1);
+  return { ...compose(c, bg, (x, y) => 0.4 + fold(x, y) * 0.3, [chain, t2, t1, bracelet], 0), focal: [W * 0.54, H * 0.5] };
+}
+
+/** Combat boots by the door and the small red sneakers beside them. */
+function boots(c) {
+  const floorY = H * 0.56, wall = mix(PIG.cadYellow, PIG.naples, 0.3), wood = mix(PIG.naples, PIG.ochre, 0.45);
+  const doorX = c.side < 0 ? W * 0.72 : W * 0.04, doorW = W * 0.24;
+  const boot = (x, by, s, col, sole, low = false) => {
+    const sh = low ? 0.45 : 1.05;
+    return {
+      hit(px, py) {
+        const u = (px - x) / s, v = (by - py) / s;
+        if (v < 0 || v > sh || u < -0.08 || u > 1.05) return null;
+        if (v < 0.09 && u < 1.02) return c.shade(sole, -0.2);
+        const foot = v < 0.36 && ((u - 0.48) / 0.56) ** 4 + ((v - 0.18) / 0.2) ** 2 < 1;
+        const shaft = u > 0.02 && u < 0.5 && v < sh;
+        if (!foot && !shaft) return null;
+        if (shaft && u > 0.3 && u < 0.48 && v > 0.3 && fract(v * 9 + (u - 0.3) * 4) < 0.25) return mix(sole, PIG.white, 0.2);
+        return c.shade(col, (u - 0.4) * c.L2[0] * 0.9 + (v > sh - 0.06 ? -0.3 : 0) + (c.n2(px * 0.3, py * 0.3) - 0.5) * 0.2);
+      },
+      dir: () => Math.PI / 2,
+      shadow: [x + s * 0.45 - c.L2[0] * s * 0.4, by + 2, s * 0.65, s * 0.08],
+    };
+  };
+  const tan = mix(PIG.ochre, PIG.umber, 0.5), dark = mix(PIG.umber, PIG.black, 0.5);
+  const bx = c.side < 0 ? W * 0.14 : W * 0.22;
+  const items = [
+    boot(bx + 106, floorY + 126, 54, PIG.cadRed, PIG.white, true), boot(bx + 136, floorY + 136, 54, PIG.cadRed, PIG.white, true),
+    boot(bx - 6, floorY + 140, 116, tan, dark), boot(bx - 30, floorY + 104, 108, mix(tan, PIG.umber, 0.25), dark),
+  ];
+  const bg = (x, y) => {
+    if (y > floorY) {
+      const t = (y - floorY) / (H - floorY), plank = fract(y / (8 + t * 18)) < 0.08 || fract(x / 90 + Math.floor(y / (8 + t * 18)) * 0.37) < 0.01;
+      return c.shade(wood, plank ? -0.45 : (c.fbm(x * 0.01, y * 0.2) - 0.5) * 0.4 - t * 0.2);
+    }
+    if (x > doorX && x < doorX + doorW) {
+      const u = (x - doorX) / doorW;
+      return u < 0.1 || u > 0.9 ? c.shade(PIG.white, 0.2) : c.shade(mix(PIG.burntSienna, PIG.umber, 0.4), (Math.abs(u - 0.5) < 0.3 && fract(y / 90) < 0.05) ? -0.4 : -0.1);
+    }
+    if (y > floorY - 10) return c.shade(PIG.white, 0.1);
+    return c.shade(wall, 0.2 - Math.hypot(x - W * 0.5, y - H * 0.2) / W * 0.6 + (c.n2(x * 0.3, y * 0.3) > 0.8 ? 0.15 : 0));
+  };
+  return { ...compose(c, bg, (x, y) => (y > floorY ? 0 : Math.PI / 2), items, floorY), focal: [bx + 70, floorY + 60] };
+}
+
+/** Homecoming: a soldier with a duffel on the path, a child running out of the house with arms raised. */
+function homecoming(c) {
+  const hz = H * 0.5;
+  const sky = skyFn(c, hz, mix(PIG.cerulean, PIG.naples, 0.15), mix(PIG.naples, PIG.cadYellow, 0.45), 0.3);
+  const yard = mix(CARIB.palm, PIG.ochre, 0.35), path = mix(PIG.naples, PIG.rawUmber, 0.35);
+  const hx = c.side < 0 ? W * 0.18 : W * 0.44, house = block(c, hx, hz - 70, 120, 84, 10, CARIB.turquoise, 26, [3, 2, false]);
+  const doorX = hx + 60, sx = c.side < 0 ? W * 0.68 : W * 0.26, sby = H * 0.94, ht = 170;
+  const duffel = { hit: (x, y) => { const u = x - sx - ht * 0.1, v = y - sby + ht * 0.66, a = 0.6; const p = u * Math.cos(a) + v * Math.sin(a), q = -u * Math.sin(a) + v * Math.cos(a); return Math.hypot(p / (ht * 0.2), q / (ht * 0.07)) < 1 ? c.shade(mix(CARIB.olive, PIG.ochre, 0.2), -q * 0.03 * c.L2[1] - 0.05) : null; }, dir: () => 0.6 };
+  const items = [duffel, soldier(c, sx, sby, ht), child(c, doorX + (sx - doorX) * 0.35, hz + 60, 62, PIG.cadYellow, true), palm(c, hx + (c.side < 0 ? 150 : -24), hz + 30, 200, 0.25), house];
+  const bg = (x, y) => {
+    if (y < hz) return sky(x, y);
+    const t = (y - hz) / (sby - hz), cxp = lerp(doorX, sx, clamp01(t));
+    if (Math.abs(x - cxp) < 6 + t * 30) return c.shade(path, (c.fbm(x * 0.05, y * 0.1) - 0.5) * 0.4);
+    return c.shade(yard, (c.fbm(x * 0.02, y * 0.06) - 0.5) * 0.6 - 0.05);
+  };
+  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : 0.2), items, hz), focal: [lerp(doorX, sx, 0.4), hz + 50] };
+}
+
+/** Two flags in one picture, broken into planes: the Dominican cross and quarters, the American stripes. */
+function twoflags(c) {
+  const blue = CARIB.flagBlue, red = CARIB.flagRed, white = mix(PIG.white, PIG.naples, 0.25);
+  const split = (x) => H * 0.58 - (x - W / 2) * 0.55;
+  const inner = {
+    col(x, y) {
+      if (y < split(x)) {
+        const cx = W * 0.42, cy = H * 0.3;
+        if (Math.abs(x - cx) < 10 || Math.abs(y - cy) < 10) return Math.hypot(x - cx, y - cy) < 14 ? mix(PIG.sap, PIG.ochre, 0.4) : white;
+        return (x < cx) === (y < cy) ? blue : red;
+      }
+      if (x > W * 0.52 && y < split(x) + 110) return fract(x / 14) < 0.3 && fract(y / 14) < 0.3 ? white : blue;
+      return Math.floor(y / 22) % 2 ? white : red;
+    },
+    dir: (x, y) => (y < split(x) ? 0.3 : 0),
+    focal: [W * 0.48, H * 0.45],
+  };
+  return facets(c, inner);
+}
+
+/** Sunday at Boca Chica: the beach, with palms leaning over the sand. */
+function sundaybeach(c) {
+  const base = beach(c);
+  return overlay(base, [palm(c, 26, H + 10, 300, 0.3), palm(c, W - 20, H + 20, 260, -0.35)]);
+}
+
+const LIFE_SCENES = { colonial, malecon, abuela, farewell, firstnight, twoshadows, formation, dogtags, boots, homecoming, twoflags, sundaybeach };
+const LIGHTS = { day: 0, golden: 1, dusk: 2, overcast: 3, dawn: 4 };
+/** Whether the painter has a dedicated scene for a work (the life series). */
+export const hasLifeScene = (art) => !!(art && LIFE_SCENES[art.scene]);
+
 // ——— Hands ———
 
 const HANDS = {
@@ -1478,12 +1954,14 @@ export function paintedSVG(art) {
   // neighbours never share a scene; without a variant they are chosen at random.
   const subjects = SUBJECTS[art.style] || SUBJECTS.Realism;
   const v = Number.isInteger(art.variant) ? art.variant : Math.floor(r() * 1e6);
-  const tod = TIMES[(Math.floor(v / subjects.length) + hashString(String(art.style)) ) % TIMES.length];
+  const life = LIFE_SCENES[art.scene];
+  const tod = life ? TIMES[LIGHTS[art.light] ?? 0] : TIMES[(Math.floor(v / subjects.length) + hashString(String(art.style)) ) % TIMES.length];
   const c = makeCtx(art, r, tod);
   const hand = HANDS[handFor(art)];
   c.flat = !!hand.flat;
   let scene;
-  if (art.category === 'sculpture') scene = study(c, v);
+  if (life) scene = life(c);
+  else if (art.category === 'sculpture') scene = study(c, v);
   else scene = subjects[v % subjects.length](c);
   if (art.category === 'street') scene = mural(c, scene);
   const id = `p${String(art.id).replace(/[^a-z0-9]/gi, '')}`;

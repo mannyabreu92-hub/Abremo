@@ -33,8 +33,8 @@ export function isBackSwipe(start, end) {
  * Discover row order: your own rows first, then the first styles, then Featured, then the rest.
  * Only the position on the page changes; what is in each row does not.
  */
-export function arrangeDiscover({ featured = '', subscribers = '', forYou = '', styles = [] }, featuredAfterStyles = 2) {
-  return [forYou, subscribers, ...styles.slice(0, featuredAfterStyles), featured, ...styles.slice(featuredAfterStyles)].filter(Boolean);
+export function arrangeDiscover({ featured = '', subscribers = '', forYou = '', life = '', styles = [] }, featuredAfterStyles = 2) {
+  return [forYou, subscribers, life, ...styles.slice(0, featuredAfterStyles), featured, ...styles.slice(featuredAfterStyles)].filter(Boolean);
 }
 
 /**

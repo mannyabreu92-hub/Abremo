@@ -16,7 +16,7 @@ import { CLASSIC_BLURBS } from '../src/core/movements.js';
 import { PLANS, EVERY_PLAN, planBenefits } from '../src/core/plans.js';
 import { OPPORTUNITY_KINDS } from '../src/ui/views/careers.js';
 import { FEEDBACK_KINDS } from '../src/ui/views/membership.js';
-import { MOODS, STUDIO_MEDIUM } from '../src/core/originals.js';
+import { MOODS, STUDIO_MEDIUM, LIFE_SERIES } from '../src/core/originals.js';
 import { PAID_FEATURES, TIER_COMING, TIER_NAMES, TIERS, tierIncludes } from '../src/ui/views/tiers.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -104,6 +104,8 @@ export function collectKeys() {
     read('src/ui/views/studio.js'),
     slice('src/ui/views/membership.js', 'export function gallerySummaryHTML')]) { add(tKeys(part)); add(autoKeys(part)); }
   add(Object.values(FEEDBACK_KINDS));
+  // The wall texts of A Life in Pictures, shown on each work of the series.
+  add(LIFE_SERIES.map((e) => e.story));
   add([...Object.values(MOODS), STUDIO_MEDIUM]); // Abremi Originals: Mood and Medium
   // Paid tiers (0036): names, what each includes (with and without a set Elite rate), coming next, the walls.
   const someRates = { free: 0.2, pro: null, elite: 0.15 }, noRates = { free: 0.2, pro: null, elite: null };
