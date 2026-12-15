@@ -37,6 +37,8 @@ import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardH
 import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from './views/launch.js';
 import { artistChecklist, inviteFromLink, needsProfileSetup, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
 import { profileSetupSheet } from './views/setup.js';
+import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
+import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
@@ -226,6 +228,7 @@ const VIEWS = {
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
   privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
   foundations: renderFoundations, master: renderMaster, museum: renderMuseum, featured: renderFeatured,
+  taste: renderTaste, tastemap: renderSharedTaste, // behind the switches discovery_loop / taste_map (0030)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -246,14 +249,14 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -737,7 +740,8 @@ function renderHome(root) {
 
     <div class="shell">
       ${quickLinksHTML([['#shop', 'collection', 'Shop original art', true], ['#auctions', 'clock', 'Live auctions', true], ['#discover', 'compass', 'Discover', false],
-        ['#community', 'user', 'Community', false], ['#battle', 'swords', 'Arena', false], ['#charts', 'chart', 'Rankings', false]])}
+        ['#community', 'user', 'Community', false], ['#battle', 'swords', 'Arena', false], ['#charts', 'chart', 'Rankings', false],
+        ...(featureOn('discovery_loop') ? [['#taste', 'compass', t('Find your taste'), false]] : [])])}
       ${welcomed() ? '' : welcomeCardHTML()}
       ${masterpieceHTML(mp)}
       ${foundingHTML()}
@@ -1462,6 +1466,93 @@ function renderContact(root) {
   root.innerHTML = contactPage({ email: contact.email, loading: COMMUNITY && !contact.loaded, community: COMMUNITY });
 }
 function renderNotFound(root) { root.innerHTML = notFoundPage(); }
+
+// ——— Discovery loop and Taste Map (switches discovery_loop and taste_map, migration 0030) ———
+// Picks are personal and never touch rankings, battles or the Index. Guests pick on this device; their
+// picks move to their account when they sign in. With the switches off, these pages don't exist.
+const featureOn = (key) => COMMUNITY && Boolean(member.features?.[key]);
+const taste = { pair: null, recent: [], choices: null, share: null, loadedFor: null, busy: false, shared: new Map() };
+const tasteChoices = () => (me ? taste.choices || [] : loadGuestChoices());
+const tastePool = () => world.artworks.filter((w) => !isMine(w));
+function tasteMapFor(choices) {
+  const map = tasteMap(choices, (id) => world.artworkById[id]);
+  // Medium is stored as an id (oil, photography…): show its name.
+  return { ...map, dims: map.dims.map((d) => ({ ...d, rows: d.rows.map((r) => ({ ...r, value: d.key === 'category' ? categoryById[r.value]?.label || r.value : r.value })) })) };
+}
+function nextTastePair() {
+  taste.pair = pickPair(tastePool(), { recent: taste.recent });
+  if (taste.pair) taste.recent = [...taste.pair.map((w) => w.id), ...taste.recent].slice(0, 24);
+}
+async function loadTaste() {
+  if (!me || taste.loadedFor === me.id) return;
+  taste.loadedFor = me.id;
+  try {
+    const guest = loadGuestChoices();
+    if (guest.length) {
+      await cloud.importTasteChoices(guest.map(({ winner, loser }) => ({ winner, loser })));
+      clearGuestChoices();
+    }
+    const [choices, share] = await Promise.all([cloud.myTasteChoices(), cloud.myTasteShare().catch(() => null)]);
+    Object.assign(taste, { choices, share });
+  } catch (e) {
+    taste.loadedFor = null;
+    toast(e?.message || t('Your picks couldn’t be loaded. Try again.'), { force: true });
+  }
+  if (currentView() === 'taste') renderView();
+}
+const tasteShareURL = (id) => `${location.origin}${location.pathname}#tastemap/${id}`;
+function renderTaste(root) {
+  if (!featureOn('discovery_loop')) return renderNotFound(root);
+  if (me && taste.loadedFor !== me.id) loadTaste();
+  if (!taste.pair || taste.pair.some((w) => !world.artworkById[w.id])) nextTastePair();
+  const choices = tasteChoices();
+  const card = (w) => {
+    const artist = world.artistById[w.artistId];
+    return pickCardHTML(w, { artist, reaction: reactionOf(w.id), following: Boolean(state.follows[w.artistId]) });
+  };
+  const title = (id) => world.artworkById[id]?.title;
+  root.innerHTML = tastePage({
+    pair: taste.pair, cards: taste.pair ? taste.pair.map(card) : [], map: tasteMapFor(choices), showMap: featureOn('taste_map'),
+    signedIn: Boolean(me), guestCount: me ? 0 : choices.length, busy: taste.busy,
+    picks: choices.map((c) => ({ id: c.id, winnerTitle: title(c.winner), loserTitle: title(c.loser) })).filter((p) => p.winnerTitle && p.loserTitle),
+    share: me && taste.share ? tasteShareURL(taste.share) : '',
+  });
+}
+async function renderSharedTaste(root) {
+  if (!featureOn('taste_map')) return renderNotFound(root);
+  const id = route().param;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) { root.innerHTML = sharedTasteMissing(); return; }
+  if (!taste.shared.has(id)) {
+    root.innerHTML = `<div class="shell taste"><p class="muted">${t('Loading…')}</p></div>`;
+    const data = await cloud.publicTasteMap(id).catch(() => null);
+    taste.shared.set(id, data);
+    if (currentView() !== 'tastemap' || route().param !== id) return;
+  }
+  const data = taste.shared.get(id);
+  root.innerHTML = data ? sharedTastePage({ name: data.name, map: tasteMapFor(data.choices || []) }) : sharedTasteMissing();
+}
+async function tastePick(winnerId) {
+  if (taste.busy || !taste.pair) return;
+  const loser = taste.pair.find((w) => w.id !== winnerId);
+  if (!loser || !taste.pair.some((w) => w.id === winnerId)) return;
+  taste.busy = true;
+  $('.taste-pair')?.classList.add('is-leaving');
+  try {
+    if (me) {
+      const id = await cloud.recordTasteChoice(winnerId, loser.id);
+      taste.choices = [{ id, winner: winnerId, loser: loser.id, created_at: new Date().toISOString() }, ...(taste.choices || [])];
+    } else {
+      saveGuestChoices([{ id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, winner: winnerId, loser: loser.id, at: Date.now() }, ...loadGuestChoices()]);
+    }
+  } catch (e) {
+    toast(e?.message || t('That pick wasn’t saved. Try again.'), { force: true });
+  }
+  // A deliberate pause between pairs (none when the visitor prefers less motion).
+  await new Promise((ok) => setTimeout(ok, reducedMotion.matches ? 0 : 420));
+  taste.busy = false;
+  nextTastePair();
+  if (currentView() === 'taste') renderView();
+}
 // Foundations: the masters of Dominican art (editorial; never ranked, priced or counted as members).
 function renderFoundations(root) { root.innerHTML = foundationsPage(); }
 function renderMaster(root) { root.innerHTML = masterPage(route().param); }
@@ -4312,6 +4403,39 @@ const ACTIONS = {
   'tour-next': (el) => { tourStep = Number(el.dataset.v) || 0; refreshSheet(); },
   'tour-done': () => { markWelcomed(); closeSheet(); location.hash = 'discover'; },
   'welcome-dismiss': () => { markWelcomed(); renderView(); },
+  // Discovery loop and Taste Map (0030)
+  'taste-pick': (el) => tastePick(el.dataset.v),
+  'taste-skip': () => { if (taste.busy) return; nextTastePair(); renderView(); },
+  'taste-remove': async (el) => {
+    const id = el.dataset.id;
+    try {
+      if (me) { await cloud.deleteTasteChoice(id); taste.choices = (taste.choices || []).filter((c) => c.id !== id); }
+      else saveGuestChoices(loadGuestChoices().filter((c) => c.id !== id));
+      toast(t('Pick removed.'), { force: true });
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+    renderView();
+  },
+  'taste-reset': async () => {
+    if (!confirm(t('Remove all your picks and start your Taste Map again?'))) return;
+    try {
+      if (me) { await cloud.resetTaste(); taste.choices = []; } else clearGuestChoices();
+      toast(t('Your Taste Map was reset.'), { force: true });
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+    renderView();
+  },
+  'taste-share': async (el) => {
+    if (!me) return openSignIn();
+    const on = /** @type {HTMLInputElement} */ (el).checked;
+    try {
+      taste.share = await cloud.setTasteSharing(on);
+      toast(on ? t('Your Taste Map link is on.') : t('Your Taste Map link is off.'), { force: true });
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+    renderView();
+  },
+  'taste-share-copy': async () => {
+    try { await navigator.clipboard.writeText($('#taste-share-url').value); toast(t('Link copied'), { force: true }); }
+    catch { $('#taste-share-url')?.select(); }
+  },
   'setup-skip': () => {
     try { localStorage.setItem(SETUP_SKIP_KEY(me.id), '1'); } catch { /* private mode: asked again next time */ }
     closeSheet();

@@ -1887,3 +1887,47 @@ a.post-count:hover { color: var(--text); }
 .movement-card:hover { background: transparent; border-color: var(--line-strong); }
 .master-card b, .featured-card b { font-family: var(--serif); font-size: 21px; font-weight: 300; line-height: 1.25; }
 .publish-cta { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 20px; }
+
+/* ——— Discovery loop and Taste Map (behind feature switches; 0030) ——— */
+.taste .page-head { max-width: 720px; }
+.taste-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 24px;
+  transition: opacity 420ms var(--ease, ease), transform 420ms var(--ease, ease); }
+.taste-pair.is-leaving { opacity: 0; transform: translateY(6px); }
+.taste-or { align-self: center; font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 18px; }
+.taste-card { margin: 0; display: grid; gap: 12px; }
+.taste-pick { display: block; width: 100%; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; border-radius: var(--r-md);
+  overflow: hidden; transition: border-color var(--dur, 200ms) var(--ease, ease); }
+.taste-pick:hover, .taste-pick:focus-visible { border-color: var(--gold-line); }
+.taste-pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.taste-frame { display: block; aspect-ratio: 4 / 5; }
+.taste-frame img, .taste-frame .art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.taste-card .wall-label { display: grid; gap: 2px; }
+.taste-card .wall-label small { color: var(--muted); }
+.taste-sample { font-style: normal; color: var(--gold); }
+.taste-card-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
+.taste-skip { margin-top: 16px; text-align: center; }
+.taste-guest { margin-top: 20px; text-align: center; }
+.taste-learning, .taste-map { display: grid; gap: 10px; max-width: 640px; }
+.taste-learning .meter, .taste-rows .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; display: block; }
+.taste-learning .meter i, .taste-rows .meter i { display: block; height: 100%; background: var(--gold); }
+.taste-dim { margin-top: 8px; }
+.taste-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.taste-rows li { display: grid; gap: 4px; }
+.taste-rows small { color: var(--muted); }
+.taste-history { margin-top: 20px; }
+.taste-history-list { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; gap: 8px; }
+.taste-history-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.taste-share { margin-top: 20px; display: grid; gap: 8px; max-width: 640px; }
+.taste-share-link { display: flex; gap: 8px; }
+.taste-share-link input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  /* Both works stay on screen together, side by side. */
+  .taste-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+  .taste-or { display: none; }
+  .taste-frame { aspect-ratio: 3 / 4; }
+  .taste-card .wall-label b { font-size: 14px; }
+  .taste-card .wall-label span, .taste-card .wall-label small { font-size: 12px; }
+  .taste-card-actions { gap: 8px; }
+  .taste-card-actions .link-arrow { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .taste-pair { transition: none; } }

@@ -1194,7 +1194,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
       'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
-      'feature_flags']; // 0029: which switches are on (read-only)
+      'feature_flags', // 0029: which switches are on (read-only)
+      'public_taste_map']; // 0030: a Taste Map its owner chose to share
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2149,6 +2150,60 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.match(src(), /Set a price/);
     as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
+  });
+
+  // ——— 0030: discovery loop and Taste Map ———
+  await t.test('taste picks: private to each member, never touch rankings, removable, and shared only by choice', () => {
+    const [w1, w2, w3] = psql(`select string_agg(id, ',' order by id) from (select id from artworks where owner_id is null order by id limit 3) x`).split(',');
+    const snapshot = () => psql(`select (select count(*) from reactions) || '|' || (select count(*) from battle_votes) || '|' || (select coalesce(sum(base_elo), 0) from artworks)`);
+    const before = snapshot();
+    // Guests can't save picks (they keep them on their device until they sign in).
+    fails('anon', `select record_taste_choice('${w1}', '${w2}')`, /permission denied/);
+    fails('anon', 'select count(*) from taste_choices', /permission denied/);
+    fails(A, 'select count(*) from taste_choices', /permission denied/);
+    fails(A, `insert into taste_choices (user_id, winner, loser) values ('${A}', '${w1}', '${w2}')`, /permission denied/);
+    // Picks
+    const p1 = as(A, `select record_taste_choice('${w1}', '${w2}')`);
+    as(A, `select record_taste_choice('${w3}', '${w1}')`);
+    fails(A, `select record_taste_choice('${w1}', '${w1}')`, /can’t be compared/);
+    fails(A, `select record_taste_choice('${w1}', 'no-such-work')`, /can’t be compared/);
+    const hidden = psql(`select id from artworks where owner_id is not null order by id limit 1`);
+    psql(`update artworks set hidden = true where id = '${hidden}'`);
+    fails(A, `select record_taste_choice('${w1}', '${hidden}')`, /can’t be compared/);
+    psql(`update artworks set hidden = false where id = '${hidden}'`);
+    assert.equal(as(A, 'select count(*) from my_taste_choices()'), '2');
+    assert.equal(as(B, 'select count(*) from my_taste_choices()'), '0', 'nobody else sees your picks');
+    // Guest picks move to the account on sign-in, at most 100 at a time, bad ones skipped.
+    assert.equal(as(B, `select import_taste_choices('[{"winner":"${w1}","loser":"${w2}"},{"winner":"${w2}","loser":"${w2}"},{"winner":"x","loser":"${w1}"}]'::jsonb)`), '1');
+    fails(B, `select import_taste_choices((select jsonb_agg(jsonb_build_object('winner', '${w1}', 'loser', '${w2}')) from generate_series(1, 101)))`, /Too many/);
+    // Picks never move rankings, battles or the Index.
+    assert.equal(snapshot(), before);
+    // Remove one pick (only your own), then reset.
+    as(B, `select delete_taste_choice('${p1}')`);
+    assert.equal(as(A, 'select count(*) from my_taste_choices()'), '2', 'someone else can’t remove your pick');
+    as(A, `select delete_taste_choice('${p1}')`);
+    assert.equal(as(A, 'select count(*) from my_taste_choices()'), '1');
+    // Sharing: off by default; a link when turned on; the link dies when turned off.
+    assert.equal(as(A, 'select my_taste_share()'), '');
+    assert.equal(as('anon', `select public_taste_map(gen_random_uuid())`), '');
+    const share = as(A, 'select set_taste_sharing(true)');
+    assert.equal(as(A, 'select set_taste_sharing(true)'), share, 'turning it on again keeps the same link');
+    const pub = JSON.parse(as('anon', `select public_taste_map('${share}')`));
+    assert.equal(pub.choices.length, 1);
+    assert.deepEqual(Object.keys(pub).sort(), ['choices', 'name'], 'name and picks only: no email, no ids of people');
+    assert.doesNotMatch(JSON.stringify(pub), /@/);
+    as(A, 'select set_taste_sharing(false)');
+    assert.equal(as('anon', `select public_taste_map('${share}')`), '', 'an old link stops working');
+    as(A, 'select reset_taste()');
+    assert.equal(as(A, 'select count(*) from my_taste_choices()'), '0');
+    assert.equal(as(B, 'select count(*) from my_taste_choices()'), '1', 'reset only clears your own');
+  });
+
+  await t.test('0030 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0030_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('taste_choices', 'taste_shares')`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('taste_choices', 'taste_shares')`), '2');
   });
 
   // ——— 0029: feature switches ———

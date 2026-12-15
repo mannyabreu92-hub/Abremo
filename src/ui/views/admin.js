@@ -105,8 +105,8 @@ export function plansAdminHTML(holders, { query, results }) {
 /** Feature switches (0029): new surfaces ship off; an admin turns each one on or off here, no redeploy. */
 const FEATURE_LABELS = {
   signup_profile: ['Profile at sign-up', 'After their first sign-in, new members are asked for their name, country and Fan or Artist.'],
-  discovery_loop: ['Discovery loop', 'Not built yet: switching it on does nothing.'],
-  taste_map: ['Taste Map', 'Not built yet: switching it on does nothing.'],
+  discovery_loop: ['Discovery loop', 'A “Find your taste” page: pick between two works. Guests can play; picks never change rankings.'],
+  taste_map: ['Taste Map', 'On the Find your taste page: what someone leans toward after 10 picks, with reset and opt-in sharing. Needs Discovery loop on.'],
   context_rankings: ['Contextual rankings', 'Not built yet: switching it on does nothing.'],
   collection_share: ['Shareable collections', 'Not built yet: switching it on does nothing.'],
   artist_insights: ['Artist insights', 'Not built yet: switching it on does nothing.'],
