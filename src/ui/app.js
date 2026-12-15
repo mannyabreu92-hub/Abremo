@@ -289,10 +289,10 @@ function renderView() {
   const r = role();
   const navProfile = $('#nav-profile');
   if (COMMUNITY && !me) {
-    navProfile.innerHTML = '<span class="nav-signin">Sign in</span>';
+    navProfile.innerHTML = `<span class="nav-signin">${t('Sign in')}</span>`;
     navProfile.dataset.act = 'sign-in';
   } else {
-    navProfile.innerHTML = `<span class="avatar avatar-sm avatar-me">${esc(initials(state.user.name))}</span><span class="nav-role">${r.label} <b>×${r.weight}</b></span>`;
+    navProfile.innerHTML = `<span class="avatar avatar-sm avatar-me">${esc(initials(state.user.name))}</span><span class="nav-role">${t(r.label)} <b>×${r.weight}</b></span>`;
     delete navProfile.dataset.act;
   }
   updateNotificationDot();
@@ -2975,7 +2975,7 @@ function renderCollections(root) {
   root.innerHTML = `<div class="shell collections">
     <header class="collector-head">
       <span class="avatar avatar-lg avatar-me">${esc(initials(state.user.name))}</span>
-      <div><p class="muted">${greeting},</p><h1 class="display-sm">${esc(state.user.name)}</h1>
+      <div><p class="muted">${greeting},</p><h1 class="display-sm">${esc(state.user.name === 'You' ? t('You') : state.user.name)}</h1>
         <p class="collector-tags"><span class="tag">${t(role().label)} ×${role().weight}</span>${collectorElite ? `<span class="tag tag-gold">${Icon('crown', { size: 14 })} ${t('Collector Elite')}</span>` : ''}${taste.score != null ? `<span class="tag tag-gold">${esc(t(taste.tier))}</span>` : ''}</p></div>
     </header>
 

@@ -25,25 +25,27 @@ export const EVERY_PLAN = [
 ];
 
 /**
- * The plan's benefits, in plain words, for the Plans page.
+ * The plan's benefits, in plain words, for the Plans page: each is English text (the translation
+ * key) and the numbers to fill in.
  * @param {Plan} p
- * @returns {string[]}
+ * @returns {[string, Record<string, string | number>?][]}
  */
 export function planBenefits(p) {
+  /** @type {[string, Record<string, string | number>?][]} */
   const out = [];
   if (p.audience === 'gallery') {
-    out.push('A verified gallery page');
-    if (p.direct_opportunities) out.push('Opportunities published without waiting for review (10 a day)');
-    out.push(`${p.coach_monthly} Career Coach requests a month (for gallery artists’ texts)`);
-    out.push(`${p.assistant_daily} Abremi Guide messages a day`);
+    out.push(['A verified gallery page']);
+    if (p.direct_opportunities) out.push(['Opportunities published without waiting for review (10 a day)']);
+    out.push(['{n} Career Coach requests a month (for gallery artists’ texts)', { n: p.coach_monthly }]);
+    out.push(['{n} Abremi Guide messages a day', { n: p.assistant_daily }]);
     return out;
   }
-  if (p.coach_monthly) out.push(`The Career Coach: ${p.coach_monthly} drafts a month`);
-  out.push(`${p.assistant_daily} Abremi Guide messages a day`);
-  out.push(p.analytics_days >= 365 ? 'Analytics for up to a year' : 'Analytics for up to 90 days');
-  out.push(`${p.max_upcoming_drops} upcoming drop${p.max_upcoming_drops === 1 ? '' : 's'} at a time`);
-  if (p.priority_review) out.push('Exhibitions reviewed first for your Passport');
-  if (p.badge) out.push(`${/^[AEIOU]/.test(p.badge) ? 'An' : 'A'} ${p.badge} badge on your artist page`);
+  if (p.coach_monthly) out.push(['The Career Coach: {n} drafts a month', { n: p.coach_monthly }]);
+  out.push(['{n} Abremi Guide messages a day', { n: p.assistant_daily }]);
+  out.push([p.analytics_days >= 365 ? 'Analytics for up to a year' : 'Analytics for up to 90 days']);
+  out.push([p.max_upcoming_drops === 1 ? '{n} upcoming drop at a time' : '{n} upcoming drops at a time', { n: p.max_upcoming_drops }]);
+  if (p.priority_review) out.push(['Exhibitions reviewed first for your Passport']);
+  if (p.badge) out.push([/^[AEIOU]/.test(p.badge) ? 'An {badge} badge on your artist page' : 'A {badge} badge on your artist page', { badge: p.badge }]);
   return out;
 }
 

@@ -5,6 +5,7 @@
 import { esc, Icon, PremiumButton, EmptyState, SectionHeader, flag, countryName } from '../components.js';
 import { PLANS, EVERY_PLAN, planBenefits } from '../../core/plans.js';
 import { opportunityCard } from './careers.js';
+import { t, formatDate } from '../i18n.js';
 
 const day = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -16,35 +17,35 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
   const current = mine?.plan?.code || 'free';
   const verifiedGallery = gallery?.status === 'verified';
   const status = mine && current !== 'free'
-    ? `<p class="plan-status">${Icon('check', { size: 16 })} <span>You’re on <b>${esc(mine.plan.name)}</b>${mine.ends_at ? ` until ${esc(day(mine.ends_at))}` : ''}${mine.source === 'grant' ? ', granted by Abremi' : ''}.</span>
+    ? `<p class="plan-status">${Icon('check', { size: 16 })} <span>${t('You’re on {plan}', { plan: `<b>${esc(mine.plan.name)}</b>` })}${mine.ends_at ? ` ${esc(t('until {date}', { date: formatDate(mine.ends_at) }))}` : ''}${mine.source === 'grant' ? esc(t(', granted by Abremi')) : ''}.</span>
        ${mine.manage ? PremiumButton(busy === 'manage' ? 'Opening…' : 'Manage or cancel', { act: 'plan-manage', variant: 'ghost', attrs: busy ? 'disabled' : '' }) : ''}</p>
      ${mine.plan.badge ? `<p class="plan-badge-switch"><button class="switch" role="switch" data-act="plan-badge" aria-pressed="${mine.show_badge !== false}" aria-checked="${mine.show_badge !== false}"><span></span></button>
-       Show my ${esc(mine.plan.badge)} badge on my artist page</p>` : ''}`
+       ${esc(t('Show my {badge} badge on my artist page', { badge: mine.plan.badge }))}</p>` : ''}`
     : '';
   const action = (p) => {
-    if (p.code === current) return '<span class="tag tag-gold">Your plan</span>';
+    if (p.code === current) return `<span class="tag tag-gold">${t('Your plan')}</span>`;
     if (p.code === 'free') return '';
     if (p.code === 'gallery' && !verifiedGallery) {
-      return community && signedIn ? PremiumButton(gallery ? 'Your gallery application' : 'Apply as a gallery', { act: 'gallery-open', variant: 'secondary' }) : '<span class="tag">For verified galleries</span>';
+      return community && signedIn ? PremiumButton(gallery ? 'Your gallery application' : 'Apply as a gallery', { act: 'gallery-open', variant: 'secondary' }) : `<span class="tag">${t('For verified galleries')}</span>`;
     }
-    if (!community || !payments) return '<span class="tag">Coming soon</span>';
+    if (!community || !payments) return `<span class="tag">${t('Coming soon')}</span>`;
     if (!signedIn) return PremiumButton('Sign in to choose', { act: 'sign-in', variant: 'secondary' });
-    return PremiumButton(busy === p.code ? 'Opening checkout…' : `Choose ${p.name}`, { act: 'plan-checkout', variant: p.code === 'pro' ? 'primary' : 'secondary', attrs: `data-v="${p.code}"${busy ? ' disabled' : ''}` });
+    return PremiumButton(busy === p.code ? 'Opening checkout…' : t('Choose {plan}', { plan: p.name }), { act: 'plan-checkout', variant: p.code === 'pro' ? 'primary' : 'secondary', attrs: `data-v="${p.code}"${busy ? ' disabled' : ''}` });
   };
   return `<div class="shell plans-page">
-    <header class="page-head"><p class="eyebrow">Membership</p><h1 class="display-lg">Plans</h1>
-      <p class="muted">Every plan sees and is seen the same way. Plans add tools for your practice; they never change how work is ranked.</p></header>
-    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.</p>` : ''}
-    ${!community ? `<p class="notice">${Icon('info', { size: 16 })} This is the on-device preview. Plans come with accounts.</p>` : ''}
+    <header class="page-head"><p class="eyebrow">${t('Membership')}</p><h1 class="display-lg">${t('Plans')}</h1>
+      <p class="muted">${t('Every plan sees and is seen the same way. Plans add tools for your practice; they never change how work is ranked.')}</p></header>
+    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
+    ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
     ${status}
     <div class="plan-grid plan-grid-4">${PLANS.map((p) => `<div class="plan${p.code === current ? ' is-on' : ''}">
       <p class="plan-name">${esc(p.name)}</p>
-      <p class="plan-price">${p.code === 'free' ? 'Free' : '<small class="plan-tba">Price to be announced</small>'}</p>
-      <ul>${planBenefits(p).map((x) => `<li>${Icon('check', { size: 16 })}${esc(x)}</li>`).join('')}</ul>
+      <p class="plan-price">${p.code === 'free' ? t('Free') : `<small class="plan-tba">${t('Price to be announced')}</small>`}</p>
+      <ul>${planBenefits(p).map(([x, vars]) => `<li>${Icon('check', { size: 16 })}${esc(t(x, vars))}</li>`).join('')}</ul>
       ${action(p)}</div>`).join('')}</div>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'Included in every plan', title: 'The essentials stay free' })}
-      <ul class="plain-list">${EVERY_PLAN.map((x) => `<li>${Icon('check', { size: 16 })} ${esc(x)}</li>`).join('')}</ul>
-      <p class="fine"><b>Our ranking promise:</b> admirations, votes, followers and scores count exactly the same whatever plan anyone is on. If Abremi ever offers paid promotion, it will be a separate, clearly labelled placement, never a change to the rankings.</p>
+      <ul class="plain-list">${EVERY_PLAN.map((x) => `<li>${Icon('check', { size: 16 })} ${esc(t(x))}</li>`).join('')}</ul>
+      <p class="fine"><b>${t('Our ranking promise:')}</b> ${t('admirations, votes, followers and scores count exactly the same whatever plan anyone is on. If Abremi ever offers paid promotion, it will be a separate, clearly labelled placement, never a change to the rankings.')}</p>
     </section>
     ${community && signedIn ? gallerySummaryHTML(gallery) : ''}
   </div>`;
