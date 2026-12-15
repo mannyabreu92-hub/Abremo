@@ -93,6 +93,7 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await page.waitForSelector('#studio [data-act=edit-artist-profile]');
   await page.click('#studio [data-act=edit-artist-profile]');
   await page.waitForSelector('#artist-profile-form');
+  await page.fill('#profile-name', 'Ana Ruiz');
   await page.fill('#profile-city', 'Lisbon');
   await page.fill('#profile-bio', 'Painter of Atlantic light.');
   await page.fill('#profile-statement', 'I paint the hour after rain.');

@@ -36,7 +36,7 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Movement pages.
   'movementSlotHTML', 'renderMovements', 'renderMovement',
   // Footer and page titles.
-  'footerHTML', 'pageTitle', 'renderIndex', 'renderOpportunities'];
+  'footerHTML', 'pageTitle', 'renderIndex', 'renderOpportunities', 'studioHTML'];
 /** View files that are translated in full. */
 export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js', 'src/ui/views/foundations.js', 'src/ui/views/featured.js', 'src/ui/views/setup.js', 'src/ui/views/taste.js', 'src/ui/views/context.js', 'src/ui/views/trust.js', 'src/ui/views/interest.js', 'src/ui/views/reports.js'];
 
@@ -91,7 +91,9 @@ export function collectKeys() {
   const slice = (f, from, to) => { const src = read(f); return src.slice(src.indexOf(from), to ? src.indexOf(to) : undefined); };
   for (const part of [slice('src/ui/views/index.js', 'export function chartLabel', 'export function badgeEmbedHTML'),
     slice('src/ui/views/membership.js', 'export function plansPage', 'export function gallerySummaryHTML'),
-    slice('src/ui/views/careers.js', 'export function opportunityCard', 'export function opportunityForm')]) { add(tKeys(part)); add(autoKeys(part)); }
+    slice('src/ui/views/careers.js', 'export function opportunityCard', 'export function opportunityForm'),
+    // Becoming an artist: the artist profile form and its checks.
+    slice('src/ui/views/forms.js', 'export function artistProfileForm', 'export function artworkEditForm')]) { add(tKeys(part)); add(autoKeys(part)); }
   add([...EVERY_PLAN, ...PLANS.flatMap((p) => planBenefits(p).map(([k]) => k)), 'An {badge} badge on your artist page', 'A {badge} badge on your artist page',
     '{n} upcoming drop at a time', '{n} upcoming drops at a time', 'Analytics for up to a year', 'Analytics for up to 90 days', ...Object.values(OPPORTUNITY_KINDS)]);
   // Community: everything but the moderators' list (admin stays English).

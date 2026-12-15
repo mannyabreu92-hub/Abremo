@@ -109,6 +109,7 @@ const step = (name) => console.log(`✓ ${name}`);
   await ana.click('[data-act=edit-artist-profile]');
   await ana.waitForSelector('#profile-since');
   await ana.fill('#profile-since', '1994');
+  if (!(await ana.inputValue('#profile-name'))) await ana.fill('#profile-name', 'Ana Ruiz');
   await ana.click('[data-act=save-artist-profile]');
   await ana.waitForSelector('#artist-profile-form', { state: 'hidden' });
   await ana.goto(BASE + '#artist/m_u-ana@example.com');

@@ -74,6 +74,7 @@ const countIs = (page, re) => page.waitForFunction((src) => new RegExp(src).test
   await eve.waitForSelector('#profile-bio');
   await eve.fill('#profile-bio', 'Painter in Lisbon, working in oil on linen.');
   await eve.fill('#profile-instagram', '@eve.paints');
+  await eve.fill('#profile-name', 'Eve Costa'); // the name collectors see is required
   await eve.click('[data-act=save-artist-profile]');
   await toastSays(eve, /artist profile is updated/);
   await countIs(eve, /3 of 7 done/);
