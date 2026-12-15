@@ -585,6 +585,21 @@ button.tag:hover { color: var(--text); }
 .role-weight { font-family: var(--serif); color: var(--gold); font-size: 18px; }
 .role-card small { font-size: 12px; color: var(--muted); line-height: 1.45; }
 .upload { display: grid; gap: 14px; }
+/* Sell it / Auction it / Just show it */
+.intent { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.intent legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.intent-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+@media (max-width: 560px) { .intent-grid { grid-auto-flow: row; } }
+.intent-card { position: relative; cursor: pointer; }
+.intent-card input { position: absolute; opacity: 0; pointer-events: none; }
+.intent-card:has(input:checked) { border-color: var(--gold-line); background: var(--gold-soft); }
+.intent-card:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+.upload-price { align-items: end; }
+.upload-price .lbl-sell, .upload-price .lbl-auction { font-style: normal; }
+.upload[data-intent="auction"] .lbl-sell, .upload:not([data-intent="auction"]) .lbl-auction { display: none; }
+.upload[data-intent="show"] .upload-price, .upload:not([data-intent="sell"]) .upload-onrequest { display: none; }
+.upload[data-onrequest="1"] .upload-price input[name="price"] { opacity: .5; }
+.upload-onrequest { padding-bottom: 10px; }
 .plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .plan { display: grid; gap: 14px; align-content: start; padding: 24px; border-radius: var(--r-lg); border: 1px solid var(--line); background: rgba(18,19,21,.6); }
 .plan.is-on { border-color: var(--gold-line); }
@@ -1871,3 +1886,4 @@ a.post-count:hover { color: var(--text); }
 .movement-card { background: transparent; border-width: 0 0 1px; border-radius: 0; padding-left: 0; padding-right: 0; }
 .movement-card:hover { background: transparent; border-color: var(--line-strong); }
 .master-card b, .featured-card b { font-family: var(--serif); font-size: 21px; font-weight: 300; line-height: 1.25; }
+.publish-cta { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 20px; }

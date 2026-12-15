@@ -66,7 +66,7 @@ export function artworkEditForm(w) {
     </div>
     <div class="field-row">
       <label class="field"><span>Availability</span>${select('availability', Object.entries(AVAILABILITY), w.availability || 'available')}</label>
-      <label class="field"><span>Price (USD)</span><input id="edit-price" type="number" inputmode="numeric" min="10" step="10" value="${esc(w.price)}"></label>
+      <label class="field"><span>Price (USD)</span><input id="edit-price" type="number" inputmode="numeric" min="10" step="10" value="${esc(w.price)}" placeholder="Needed when Available"></label>
     </div>
     <label class="field"><span>Description</span><textarea id="edit-description" rows="5" maxlength="${ARTWORK_LIMITS.description}" placeholder="The story behind the work.">${esc(w.description)}</textarea>${counter('edit-description', w.description, ARTWORK_LIMITS.description)}</label>
     <p class="form-error" id="edit-error" role="alert" hidden></p>

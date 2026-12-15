@@ -38,7 +38,7 @@ export function batchSheet({ items, defaults, categories, styles, availability, 
           ${locked ? '' : `<button class="link batch-remove" data-act="batch-remove" data-v="${n}" aria-label="Remove ${esc(it.title || it.file.name)}">${Icon('x', { size: 14 })} Remove</button>`}</div>
         <div class="field-row">
           ${field(n, 'title', 'Title', `<input data-batch="${n}" data-k="title" maxlength="60" value="${esc(it.title)}"${dis}>`)}
-          ${field(n, 'price', 'Price (USD)', `<input data-batch="${n}" data-k="price" type="number" inputmode="numeric" min="10" step="10" value="${esc(it.price)}"${dis}>`)}
+          ${field(n, 'price', 'Price (USD)', `<input data-batch="${n}" data-k="price" type="number" inputmode="numeric" min="10" step="10" placeholder="Empty if not for sale" value="${esc(it.price)}"${dis}>`)}
         </div>
         <div class="field-row">
           ${field(n, 'materials', 'Materials', `<input data-batch="${n}" data-k="materials" maxlength="80" placeholder="Mixed media on linen" value="${esc(it.materials)}"${dis}>`)}

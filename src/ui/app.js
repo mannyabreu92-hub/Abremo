@@ -14,7 +14,7 @@ import { artSVG } from './art.js';
 import { loadState, saveState, resetState } from './store.js';
 import { createSupabaseCloud } from './cloud.js';
 import { prepareImage, blobToDataURL } from './images.js';
-import { validateUpload, PRICE_MIN } from '../core/media.js';
+import { validateUpload, priceOrNull, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
@@ -2943,10 +2943,12 @@ function renderProfile(root) {
   // Background refreshes redraw this page: keep a half-filled upload (photo and details).
   const draftForm = $('#upload', root);
   const draft = draftForm ? { file: $('input[type=file]', draftForm)?.files?.[0] || null,
-    values: [...draftForm.querySelectorAll('input[name]:not([type=file]), select[name], textarea[name]')].map((el) => [el.name, el.value]) } : null;
+    values: [...draftForm.querySelectorAll('input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), select[name], textarea[name]')].map((el) => [el.name, el.value]),
+    checked: [...draftForm.querySelectorAll('input[type=radio]:checked, input[type=checkbox]:checked')].map((el) => [el.name, el.value]) } : null;
   root.innerHTML = `<div class="shell profile">
     ${quickLinksHTML([['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
+    ${state.user.role === 'artist' ? `<a class="btn btn-primary publish-cta" href="#profile/upload">${Icon('plus', { size: 16 })} ${t('Publish a work')}</a>` : ''}
     ${checklistCardHTML()}
     ${accountCard()}
     ${alertsCardHTML()}
@@ -3063,8 +3065,16 @@ function renderProfile(root) {
       } else preview.hidden = true;
       setUploadStatus('');
     });
+    const syncIntent = () => {
+      const intent = form.elements.namedItem('intent')?.value || 'sell';
+      form.dataset.intent = intent;
+      form.dataset.onrequest = intent === 'sell' && form.elements.namedItem('onrequest')?.checked ? '1' : '';
+      $('#upload-submit', form).textContent = intent === 'auction' ? t('Publish and set up the auction') : COMMUNITY ? 'Publish to Abremi' : 'Publish work';
+    };
+    form.addEventListener('change', (e) => { if (e.target.name === 'intent' || e.target.name === 'onrequest') { syncIntent(); setUploadStatus(''); } });
     if (draft) {
       for (const [name, value] of draft.values) { const el = form.elements.namedItem(name); if (el && 'value' in el) el.value = value; }
+      for (const [name, value] of draft.checked) { const el = form.querySelector(`input[name="${name}"][value="${value}"]`); if (el) el.checked = true; }
       if (draft.file) {
         try {
           const dt = new DataTransfer();
@@ -3075,8 +3085,13 @@ function renderProfile(root) {
         } catch { /* older browsers: the photo has to be chosen again */ }
       }
     }
-    // #profile/upload (from the setup checklist): go straight to the upload form.
-    if (route().param === 'upload' && !draft) requestAnimationFrame(() => form.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+    syncIntent();
+    // #profile/upload (the setup checklist, the Publish a work link): go straight to the upload form.
+    // The address drops back to #profile, so the link works again and later redraws stay put.
+    if (route().param === 'upload') {
+      history.replaceState(history.state, '', `${location.pathname}${location.search}#profile`);
+      requestAnimationFrame(() => form.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+    }
   }
 }
 
@@ -3093,20 +3108,28 @@ function studioHTML(myWorks, canAnalyze) {
           <img id="upload-preview" class="upload-preview" alt="" hidden>
           ${Icon('plus', { size: 22 })}<b>Choose a photo of your work</b><small id="upload-name">JPG, PNG or HEIC, up to 30 MB</small>
         </label>
+        <fieldset class="intent">
+          <legend>${t('What would you like to do with it?')}</legend>
+          <div class="intent-grid">${[
+            ['sell', t('Sell it'), t('Set a price. Collectors can ask about it or make an offer.')],
+            ...(COMMUNITY ? [['auction', t('Auction it'), t('Set a starting bid. You set up the auction right after publishing (test mode for now).')]] : []),
+            ['show', t('Just show it'), t('No price. It still joins the rankings, battles and your page.')],
+          ].map(([v, label, blurb]) => `<label class="role-card intent-card"><input type="radio" name="intent" value="${v}"${v === 'sell' ? ' checked' : ''}><b>${label}</b><small>${blurb}</small></label>`).join('')}</div>
+        </fieldset>
         <label class="field"><span>Title</span><input name="title" maxlength="60" autocomplete="off"></label>
+        <div class="field-row upload-price">
+          <label class="field"><span><i class="lbl-sell">${t('Price (USD)')}</i><i class="lbl-auction">${t('Starting bid (USD)')}</i></span><input name="price" type="number" inputmode="numeric" min="${PRICE_MIN}" step="10" placeholder="500"></label>
+          ${COMMUNITY ? `<label class="check upload-onrequest"><input type="checkbox" name="onrequest" value="1"> ${t('Price on request (don’t show a price)')}</label>` : ''}
+        </div>
         <div class="field-row">
           <label class="field"><span>Medium</span><select name="category">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
           <label class="field"><span>Movement</span><select name="style">${STYLES.map((x) => `<option>${x}</option>`).join('')}</select></label>
         </div>
         <div class="field-row">
           <label class="field"><span>Year</span><input name="year" type="number" inputmode="numeric" min="1900" max="2100" value="${CURRENT_YEAR}"></label>
-          <label class="field"><span>Price (USD)</span><input name="price" type="number" inputmode="numeric" min="${PRICE_MIN}" step="10" placeholder="500"></label>
+          ${COMMUNITY ? '<label class="field"><span>Size (optional)</span><input name="dimensions" maxlength="60" placeholder="60 × 80 cm"></label>' : ''}
         </div>
-        ${COMMUNITY ? `<div class="field-row">
-          <label class="field"><span>Size (optional)</span><input name="dimensions" maxlength="60" placeholder="60 × 80 cm"></label>
-          <label class="field"><span>Availability</span><select name="availability">${Object.entries(AVAILABILITY).filter(([k]) => k !== 'sold').map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
-        </div>
-        <label class="field"><span>Description (optional)</span><textarea name="description" rows="3" maxlength="2000" placeholder="The story behind the work."></textarea></label>` : ''}
+        ${COMMUNITY ? `<label class="field"><span>Description (optional)</span><textarea name="description" rows="3" maxlength="2000" placeholder="The story behind the work."></textarea></label>` : ''}
         <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
         <button class="btn btn-primary btn-block" id="upload-submit">${COMMUNITY ? 'Publish to Abremi' : 'Publish work'}</button>
         <p class="fine">${where} Photos are resized and their hidden data (such as location) is removed before upload.</p>
@@ -3137,22 +3160,29 @@ async function onUpload(e) {
   const form = e.target;
   const fd = new FormData(form);
   const file = fd.get('file');
+  // Sell it: a listed price, or Price on request. Auction it: the price is the starting bid, and the
+  // work is listed on request until the auction is set up. Just show it: no price, Not for sale.
+  const intent = String(fd.get('intent') || 'sell');
+  const onRequest = intent === 'sell' && fd.get('onrequest') === '1';
+  const availability = intent === 'show' ? 'not_for_sale' : intent === 'auction' || onRequest ? 'on_request' : 'available';
   const meta = {
     title: String(fd.get('title') || '').trim(),
     category: fd.get('category'),
     style: fd.get('style'),
-    price: Number(fd.get('price')),
+    price: intent === 'show' ? null : priceOrNull(fd.get('price')),
     year: Number(fd.get('year')) || CURRENT_YEAR,
   };
   if (!file || !file.size) return setUploadStatus('Choose a photo of your work first.', 'error');
-  const errors = validateUpload({ ...meta, fileType: file.type, fileSize: file.size });
-  if (errors.length) return setUploadStatus(errors[0], 'error');
+  if (intent === 'auction' && meta.price == null) return setUploadStatus(t('Set a starting bid for the auction.'), 'error');
+  const errors = validateUpload({ ...meta, availability, fileType: file.type, fileSize: file.size });
+  if (errors.length) return setUploadStatus(/^Set a price,/.test(errors[0]) ? t('Set a price, tick Price on request, or choose Just show it.') : t(errors[0]), 'error');
   if (COMMUNITY && !me) return openSignIn();
 
   uploading = true;
   const button = $('#upload-submit');
   button.disabled = true;
   let prepared;
+  let auctionFor = null;
   try {
     setUploadStatus('Preparing your image…');
     prepared = await prepareImage(file);
@@ -3163,13 +3193,16 @@ async function onUpload(e) {
       const extra = {
         description: String(fd.get('description') || '').trim(),
         dimensions: String(fd.get('dimensions') || '').trim(),
-        availability: String(fd.get('availability') || 'available'),
+        availability,
       };
-      if (published?.id && (extra.description || extra.dimensions || extra.availability !== 'available')) {
+      // Published without a price, a work starts as Not for sale (0028); with one, as Available.
+      const startsAs = meta.price == null ? 'not_for_sale' : 'available';
+      if (published?.id && (extra.description || extra.dimensions || extra.availability !== startsAs)) {
         await cloud.updateArtwork(published.id, { ...meta, medium, ...extra }).catch(() => toast('Published, but the description could not be saved. Edit the work to add it.'));
       }
       await refreshCommunity();
       toast('Published. Your work is live for everyone.', { force: true });
+      if (intent === 'auction' && published?.id) auctionFor = published.id;
     } else {
       // Demo mode keeps the work on this device, so keep it small enough for local storage.
       const image = await blobToDataURL(prepared.image.size < 900_000 ? prepared.image : prepared.thumb);
@@ -3183,6 +3216,7 @@ async function onUpload(e) {
         medium,
         year: meta.year,
         price: meta.price,
+        availability,
         quality: 0.5,
         palette: PALETTES[0],
         image,
@@ -3197,7 +3231,15 @@ async function onUpload(e) {
       commit();
       toast('Published. Your work is now in the rankings and battles.', { force: true });
     }
+    form.reset();
     renderView();
+    // Auction it: go straight on to the auction, with the starting bid filled in.
+    if (auctionFor) {
+      auctionsState.sheetWork = auctionFor;
+      openSheet(() => createAuctionSheet({ works: world.artworks.filter((w) => isMine(w) && forSale(w)).map((w) => ({ id: w.id, title: w.title })), workId: auctionFor }));
+      const start = $('#auction-start');
+      if (start) start.value = String(meta.price);
+    }
   } catch (err) {
     const msg = err?.message || '';
     setUploadStatus(/decode|read|source/i.test(msg) ? 'That image could not be read. Try a JPG or PNG.' : /quota|storage is full/i.test(msg) ? 'This device is out of space for demo uploads.' : msg || 'Upload failed. Check your connection and try again.', 'error');
@@ -3238,8 +3280,8 @@ async function batchPublish() {
   const todo = batch.items.filter((i) => i.status !== 'done');
   let bad = 0;
   for (const it of todo) {
-    const meta = { title: String(it.title || '').trim(), category: it.category, style: it.style, price: Number(it.price), year: Number(it.year) || CURRENT_YEAR };
-    const errs = validateUpload({ ...meta, fileType: it.file.type, fileSize: it.file.size });
+    const meta = { title: String(it.title || '').trim(), category: it.category, style: it.style, price: priceOrNull(it.price), year: Number(it.year) || CURRENT_YEAR };
+    const errs = validateUpload({ ...meta, availability: it.availability || 'available', fileType: it.file.type, fileSize: it.file.size }).map((x) => t(x));
     it.error = errs[0] || '';
     if (errs.length) bad += 1;
   }
@@ -3249,14 +3291,14 @@ async function batchPublish() {
   for (const it of todo) {
     it.status = 'uploading';
     refreshSheet();
-    const meta = { title: String(it.title).trim(), category: it.category, style: it.style, price: Number(it.price), year: Number(it.year) || CURRENT_YEAR };
+    const meta = { title: String(it.title).trim(), category: it.category, style: it.style, price: priceOrNull(it.price), year: Number(it.year) || CURRENT_YEAR };
     const medium = String(it.materials || '').trim() || categoryById[meta.category].medium;
     try {
       const prepared = await prepareImage(it.file);
       const published = await cloud.publishArtwork({ ...prepared, ...meta, medium });
       if (prepared?.previewURL) URL.revokeObjectURL(prepared.previewURL);
       const extra = { description: String(it.description || '').trim(), dimensions: String(it.dimensions || '').trim(), availability: it.availability || 'available' };
-      if (published?.id && (extra.description || extra.dimensions || extra.availability !== 'available')) {
+      if (published?.id && (extra.description || extra.dimensions || extra.availability !== (meta.price == null ? 'not_for_sale' : 'available'))) {
         await cloud.updateArtwork(published.id, { ...meta, medium, ...extra }).catch(() => { it.error = 'Published, but the size or description could not be saved. Edit the work to add it.'; });
       }
       it.status = 'done';
@@ -4687,11 +4729,12 @@ const ACTIONS = {
     const v = (k) => ($(`#edit-${k}`)?.value || '').trim();
     const fields = {
       title: v('title'), category: v('category'), style: v('style'), medium: v('medium'), year: Number(v('year')) || w.year,
-      price: Number(v('price')) || w.price, description: v('description'), dimensions: v('dimensions'), availability: v('availability'),
+      price: priceOrNull(v('price')), description: v('description'), dimensions: v('dimensions'), availability: v('availability'),
     };
     const fail = (msg) => { const e = $('#edit-error'); e.textContent = msg; e.hidden = false; };
-    const problems = validateUpload({ title: fields.title, category: fields.category, style: fields.style, price: fields.price, year: fields.year, fileType: 'image/webp', fileSize: 1 });
-    if (problems.length) return fail(problems[0]);
+    // Sold works keep their price on record; only Available needs one (0028).
+    const problems = validateUpload({ title: fields.title, category: fields.category, style: fields.style, price: fields.price, year: fields.year, availability: fields.availability, fileType: 'image/webp', fileSize: 1 });
+    if (problems.length) return fail(t(problems[0]));
     el.disabled = true;
     try {
       await cloud.updateArtwork(id, fields);
