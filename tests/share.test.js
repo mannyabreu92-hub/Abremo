@@ -170,3 +170,47 @@ test('Foundations in Spanish and French: the museum’s translation at /es/… a
   const xml = sitemapXML([]);
   for (const u of ['/es/foundations', '/fr/foundations', '/es/master/candido-bido', '/fr/master/ada-balcacer']) assert.ok(xml.includes(`https://abremi.app${u}<`), u);
 });
+
+// ——— Shareable collections (switch collection_share) ———
+const COLL = { id: '11111111-2222-4333-8444-555555555555', name: 'Blue hours', description: 'Quiet seas.', is_private: false, owner_name: 'Ana', items: ['w_1', 'w_2'] };
+function collectionDb({ flags = { collection_share: true }, coll = COLL } = {}) {
+  const calls = [];
+  return { calls, fetchImpl: async (url, init) => {
+    calls.push({ url, auth: init.headers.Authorization });
+    const path = new URL(url).pathname;
+    if (path.endsWith('/rpc/feature_flags')) return Response.json(flags);
+    if (path.endsWith('/rpc/public_collection')) return Response.json(coll);
+    if (path.endsWith('/artworks')) return Response.json([{ ...WORK, id: 'w_2', title: 'Second' }, WORK]);
+    return Response.json([]);
+  } };
+}
+const shareWith = (db) => createShare({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' });
+
+test('collection share page: name, owner, works and picture for previews; not for search engines', async () => {
+  const db = collectionDb();
+  const { status, html } = await shareWith(db)('collection', COLL.id);
+  assert.equal(status, 200);
+  assert.match(html, /<title>Blue hours — Abremi<\/title>/);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.match(html, /A collection by Ana · 2 works/);
+  assert.match(html, /<meta property="og:description" content="Quiet seas\.">/);
+  assert.match(html, /artworks\/u1\/tide\.jpg/, 'the first work in the collection is the picture');
+  assert.ok(html.indexOf('Morning Tide') < html.indexOf('Second'), 'works keep the collection’s order');
+  assert.match(html, /href="\/art\/w_1"/);
+  assert.match(html, /data-to="\/#collection\/11111111-2222-4333-8444-555555555555"/);
+  assert.ok(db.calls.every((c) => c.auth === 'Bearer pk'), 'only the public key');
+  assert.ok(db.calls.every((c) => !/email|owner_id|price/.test(c.url)), 'no private or sales fields are read');
+});
+
+test('collection share page: off with the switch, and never for private, missing or bad ids', async () => {
+  assert.equal((await shareWith(collectionDb({ flags: {} }))('collection', COLL.id)).status, 404, 'switch off');
+  assert.equal((await shareWith(collectionDb({ flags: { collection_share: false } }))('collection', COLL.id)).status, 404);
+  assert.equal((await shareWith(collectionDb({ coll: null }))('collection', COLL.id)).status, 404, 'private or missing');
+  assert.equal((await shareWith(collectionDb({ coll: { ...COLL, is_private: true } }))('collection', COLL.id)).status, 404);
+  const bad = collectionDb();
+  assert.equal((await shareWith(bad)('collection', 'w_1')).status, 404);
+  assert.equal((await shareWith(bad)('collection', '"><script>')).status, 404);
+  assert.equal(bad.calls.length, 0, 'a bad id never reaches the database');
+  const evil = await shareWith(collectionDb({ coll: { ...COLL, name: '<script>alert(1)</script>', owner_name: '"><b>' } }))('collection', COLL.id);
+  assert.doesNotMatch(evil.html, /<script>alert|"><b>/);
+});

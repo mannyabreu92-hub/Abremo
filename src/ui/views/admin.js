@@ -108,7 +108,7 @@ const FEATURE_LABELS = {
   discovery_loop: ['Discovery loop', 'A “Find your taste” page: pick between two works. Guests can play; picks never change rankings.'],
   taste_map: ['Taste Map', 'On the Find your taste page: what someone leans toward after 10 picks, with reset and opt-in sharing. Needs Discovery loop on.'],
   context_rankings: ['Contextual rankings', 'A “Rankings in context” page linked from Rankings: new work gaining attention this week, and what fans of a medium or movement admire. People counts only; it never changes the Rankings.'],
-  collection_share: ['Shareable collections', 'Not built yet: switching it on does nothing.'],
+  collection_share: ['Shareable collections', 'A public collection’s Share button gives an abremi.app/collection/… link that shows its name, owner and works in WhatsApp, iMessage and social previews. Private collections are never shown.'],
   artist_insights: ['Artist insights', 'Not built yet: switching it on does nothing.'],
 };
 export function featureSwitchesHTML(features) {
