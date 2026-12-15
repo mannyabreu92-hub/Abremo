@@ -2027,3 +2027,20 @@ a.post-count:hover { color: var(--text); }
 .original-sheet-work { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
 .original-sheet-work .rank-thumb { width: 64px; height: 84px; flex: none; }
 .original-sheet-work small { color: var(--muted); }
+
+/* ——— 0036: paid tiers (pricing page, upgrade walls, early access) ——— */
+.tier-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.tier-card .plan-price b { font-size: 2rem; font-family: var(--font-display, inherit); }
+.tier-card .plan-price small { color: var(--muted, inherit); }
+.tier-coming-label { margin: 4px 0 -6px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, inherit); }
+.tier-coming li { opacity: .78; }
+.tier-unlisted { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.tier-unlisted li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); }
+.plan-wall { display: grid; gap: 12px; }
+.plan-wall-inline { padding: 24px; border: 1px solid var(--gold-line, var(--line)); border-radius: var(--r-lg); background: var(--gold-soft, transparent); max-width: 640px; }
+.plan-wall .eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.early-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+.early-work { margin: 0; display: grid; gap: 6px; }
+.early-work img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-md, 10px); }
+.early-work figcaption { display: grid; font-size: .85rem; }
+.early-work figcaption span { color: var(--muted, inherit); }

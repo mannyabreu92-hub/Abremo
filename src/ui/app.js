@@ -35,6 +35,7 @@ import { FEATURED_DIR, isFeaturedSlug } from '../core/featured.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
+import { tiersPage, planWallHTML, earlyAccessSheet } from './views/tiers.js';
 import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from './views/launch.js';
 import { artistChecklist, inviteFromLink, needsProfileSetup, PLACEHOLDER_NAME, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
 import { profileSetupSheet } from './views/setup.js';
@@ -1962,7 +1963,7 @@ function renderDrop(root) {
   const d = dropDetails.get(id)?.data;
   if (d === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3 })}</div>`; return; }
   if (!d) { root.innerHTML = `<div class="shell">${EmptyState({ title: 'Drop not found', action: '<a class="btn btn-secondary" href="#home"><span>Home</span></a>' })}</div>`; return; }
-  root.innerHTML = dropPage(d, { image: storageImage, card: dropWorkCard, signedIn: Boolean(me) });
+  root.innerHTML = dropPage(d, { image: storageImage, card: dropWorkCard, signedIn: Boolean(me), early: featureOn('paid_tiers') });
 }
 
 // ——— Career Coach, Artist Passport and Opportunities (community mode) ———
@@ -2031,7 +2032,7 @@ async function teaserPalette(src) {
 
 // ——— Phase 6: plans, gallery accounts, beta tools ———
 // What a member's plan includes is decided by the database; this only shows it.
-const member = { flags: null, features: {}, mine: undefined, gallery: undefined, badges: {}, busy: '', planSearch: { query: '', results: null }, feedbackKind: 'bug', galleries: new Map() };
+const member = { flags: null, features: {}, mine: undefined, gallery: undefined, badges: {}, busy: '', tier: null, rates: null, planSearch: { query: '', results: null }, feedbackKind: 'bug', galleries: new Map() };
 async function loadMembership() {
   if (!cloud?.appFlags) return;
   const [flags, mine, gallery, badges, features] = await Promise.all([
@@ -2042,7 +2043,33 @@ async function loadMembership() {
     cloud.featureFlags ? cloud.featureFlags().catch(() => member.features) : {},
   ]);
   Object.assign(member, { flags, mine, gallery, badges: badges || {}, features: features || {} });
+  if (member.features.paid_tiers && cloud.myTier) {
+    const [tier, rates] = await Promise.all([me ? cloud.myTier().catch(() => member.tier) : null, cloud.commissionRates().catch(() => member.rates)]);
+    Object.assign(member, { tier, rates });
+  }
   syncCatalog();
+}
+
+// ——— Paid tiers (0036): when the database refuses a paid feature, show what it is and which tier unlocks it ———
+let lastActAt = 0; // walls open as sheets only right after the member pressed something, never on a page load
+const INLINE_WALLS = new Set(['studio']); // pages that show their wall in place
+function showPlanWall({ tier = 'pro', feature }) {
+  setTimeout(() => openSheet(() => planWallHTML({ tier, feature })), 0); // after the action's own error handling
+}
+/** Wraps the backend so any paid-tier refusal (e.planRequired) right after a press opens the wall. */
+function withPlanWalls(c) {
+  return new Proxy(c, {
+    get(target, prop) {
+      const v = target[prop];
+      if (typeof v !== 'function' || INLINE_WALLS.has(String(prop))) return v;
+      return (...args) => {
+        const r = v.apply(target, args);
+        return r && typeof r.then === 'function'
+          ? r.catch((e) => { if (e?.planRequired && Date.now() - lastActAt < 5000) showPlanWall(e.planRequired); throw e; })
+          : r;
+      };
+    },
+  });
 }
 
 function renderPlans(root) {
@@ -2050,7 +2077,8 @@ function renderPlans(root) {
     member.mine = null;
     loadMembership().finally(() => { if (currentView() === 'plans' && !sheetRenderer) renderView(); });
   }
-  root.innerHTML = plansPage({ community: COMMUNITY, signedIn: Boolean(me), mine: member.mine, payments: Boolean(member.flags?.payments_enabled), gallery: member.gallery, busy: member.busy });
+  const o = { community: COMMUNITY, signedIn: Boolean(me), mine: member.mine, payments: Boolean(member.flags?.payments_enabled), gallery: member.gallery, busy: member.busy };
+  root.innerHTML = featureOn('paid_tiers') ? tiersPage({ ...o, tier: member.tier, rates: member.rates }) : plansPage(o);
 }
 
 function renderGallery(root) {
@@ -2495,8 +2523,8 @@ async function guideAsk() {
 }
 
 // ——— Artist Studio analytics (#studio) ———
-/** @type {{ days: number, data: any, reports: any, at: number, loading: boolean, interest?: any[], interestAt: number, interestLoading: boolean, writeTo: { artworkId: string, userId: string } | null }} */
-const studio = { days: 30, data: undefined, reports: null, at: 0, loading: false, interest: undefined, interestAt: 0, interestLoading: false, writeTo: null };
+/** @type {{ days: number, data: any, reports: any, at: number, loading: boolean, interest?: any[], interestAt: number, interestLoading: boolean, writeTo: { artworkId: string, userId: string } | null, wall: { tier: string, feature: string } | null }} */
+const studio = { days: 30, data: undefined, reports: null, at: 0, loading: false, interest: undefined, interestAt: 0, interestLoading: false, writeTo: null, wall: null };
 function renderStudio(root) {
   if (!COMMUNITY) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'grid', title: 'Studio analytics run with accounts', body: 'They count real views, visits, admirations, treasures and follows from members, so they need the shared database.' })}</div>`; return; }
   if (!me) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'lock', title: 'Sign in to see your Studio', action: PremiumButton('Sign in', { act: 'sign-in' }) })}</div>`; return; }
@@ -2505,9 +2533,9 @@ function renderStudio(root) {
     Promise.all([cloud.studio(studio.days), cloud.weeklyReports().catch(() => []), cloud.collectorInterest ? cloud.collectorInterest().catch(() => []) : []])
       .then(([data, reports, interest]) => {
         if (data?.works) for (const w of data.works) Object.assign(w, interest.find((x) => x.artwork === w.id) || {});
-        Object.assign(studio, { data, reports, at: Date.now() });
+        Object.assign(studio, { data, reports, at: Date.now(), wall: null });
       })
-      .catch(() => Object.assign(studio, { data: studio.data ?? null, at: Date.now() }))
+      .catch((e) => Object.assign(studio, { data: studio.data ?? null, at: Date.now(), wall: e?.planRequired || null }))
       .finally(() => { studio.loading = false; if (currentView() === 'studio' && !sheetRenderer) renderView(); });
   }
   if (studio.data === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 6 })}</div>`; return; }
@@ -2518,8 +2546,10 @@ function renderStudio(root) {
   const v = lazyPage(root, 'studio');
   const badgeView = idx.badge?.rank ? lazyView('index') : null;
   if (!v) return;
-  root.innerHTML = v.studioPage(studio.data, studio.reports, { days: studio.days, maxDays: studio.data?.max_days || 90, thumb: (id) => (world.artworkById[id] ? `<span class="rank-thumb">${ArtImage(world.artworkById[id])}</span>` : '') });
-  if (badgeView) root.querySelector('.shell')?.insertAdjacentHTML('beforeend', badgeView.badgeEmbedHTML(idx.badge, { artistId: myArtistId(), origin: location.origin }));
+  root.innerHTML = studio.wall
+    ? `<div class="shell"><header class="page-head"><p class="eyebrow">${t('Studio')}</p><h1 class="display-lg">${t('Studio analytics')}</h1></header>${planWallHTML({ ...studio.wall, feature: 'analytics', inline: true })}</div>`
+    : v.studioPage(studio.data, studio.reports, { days: studio.days, maxDays: studio.data?.max_days || 90, thumb: (id) => (world.artworkById[id] ? `<span class="rank-thumb">${ArtImage(world.artworkById[id])}</span>` : '') });
+  if (badgeView && !studio.wall) root.querySelector('.shell')?.insertAdjacentHTML('beforeend', badgeView.badgeEmbedHTML(idx.badge, { artistId: myArtistId(), origin: location.origin }));
   if (featureOn('purchase_interest') && cloud?.artistInterest) {
     if (!studio.interestLoading && (studio.interest === undefined || Date.now() - studio.interestAt > 60_000)) {
       studio.interestLoading = true;
@@ -4135,7 +4165,7 @@ async function resync() {
 async function connectCommunity() {
   if (!COMMUNITY) return;
   try {
-    cloud = window.__abremiCloud ? await window.__abremiCloud() : await createSupabaseCloud(SUPABASE_URL, SUPABASE_ANON_KEY);
+    cloud = withPlanWalls(window.__abremiCloud ? await window.__abremiCloud() : await createSupabaseCloud(SUPABASE_URL, SUPABASE_ANON_KEY));
     const hadTokens = /access_token|error_description/.test(location.hash);
     const errorText = hadTokens ? new URLSearchParams(location.hash.slice(1)).get('error_description') : null;
     const user = await cloud.init();
@@ -5501,6 +5531,24 @@ const ACTIONS = {
   'auth-back': () => { Object.assign(auth, { stage: 'email', error: '' }); refreshSheet(); },
   'sign-out': () => signOut(),
   'close-sheet': () => closeSheet(),
+  'close-sheet-go': (el) => { closeSheet(); location.hash = el.dataset.href || '#plans'; },
+  // ——— 0036: paid tiers ———
+  'drop-early': async (el) => {
+    try {
+      const works = await cloud.earlyAccessWorks();
+      openSheet(() => earlyAccessSheet(works, { image: storageImage, dropId: el.dataset.id || null }), { wide: true });
+    } catch (e) { if (!e?.planRequired) toast(e?.message || 'Could not open early access.', { force: true }); }
+  },
+  'tier-relist': async (el) => {
+    el.disabled = true;
+    try {
+      await cloud.setWorkListed(el.dataset.id, true);
+      toast('Listed again.', { force: true });
+      member.tier = await cloud.myTier().catch(() => member.tier);
+      refreshCommunity().catch(() => {});
+    } catch (e) { if (!e?.planRequired) toast(e?.message || 'Could not list it.', { force: true }); }
+    renderView();
+  },
   'image-use-open': () => {
     if (!me) return;
     const id = myArtistId();
@@ -5535,6 +5583,7 @@ document.addEventListener('submit', (e) => e.preventDefault());
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
+  if (e.target.closest('button, [data-act]')) lastActAt = Date.now(); // a press: a paid-tier refusal may open its wall
   if (!e.target.closest('.popover-wrap')) closePopovers();
   if (e.target.closest('.popover a')) closePopovers();
   if (!el) return;

@@ -30,6 +30,27 @@ window.__abremiCloud = async () => {
     const live = s && ['active', 'trialing', 'past_due'].includes(s.status) && (!s.ends_at || Date.parse(s.ends_at) > Date.now());
     return PLANS.find((p) => p.code === (live ? s.plan : 'free'));
   };
+  // Paid tiers (0036): the same gates as the database, only while the paid_tiers switch is on.
+  const tiersOn = (db) => Boolean(db.features?.paid_tiers);
+  const TIER_MSG = { analytics: 'Studio analytics come with Pro and Elite', drops: 'Drops and editions come with Pro and Elite', auctions: 'Auctions come with Pro and Elite', early_access: 'Early access to drops comes with Pro and Elite' };
+  const planWall = (msg, feature) => Object.assign(new Error(msg), { planRequired: { tier: 'pro', feature } });
+  const assertTier = (db, uid, feature) => {
+    if (!tiersOn(db)) return;
+    const p = planOf(db, uid);
+    if (!(feature === 'early_access' ? p.early_access_hours > 0 : p[`includes_${feature}`])) throw planWall(TIER_MSG[feature], feature);
+  };
+  const listedCount = (db, uid) => db.uploads.filter((u) => u.owner === uid && !u.hidden).length;
+  const listLimit = (db, uid) => (tiersOn(db) ? planOf(db, uid).max_listed_works : null);
+  // Never deletes: a downgrade unlists the oldest works over the limit; an upgrade (or the switch off) lists them again.
+  const syncListings = (db, uid) => {
+    const lim = listLimit(db, uid);
+    const mine = db.uploads.filter((u) => u.owner === uid).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    db.tierState ||= {};
+    if (lim == null) mine.filter((u) => u.plan_unlisted).forEach((u) => { u.hidden = false; delete u.plan_unlisted; });
+    else if ((db.tierState[uid] ?? Boolean((db.subs || {})[uid])) && listedCount(db, uid) > lim) mine.filter((u) => !u.hidden).slice(lim).forEach((u) => { u.hidden = true; u.plan_unlisted = true; });
+    else mine.filter((u) => u.plan_unlisted).slice(0, Math.max(0, lim - listedCount(db, uid))).forEach((u) => { u.hidden = false; delete u.plan_unlisted; });
+    if (tiersOn(db)) db.tierState[uid] = lim == null;
+  };
   const validInvite = (db, code) => (db.invites || []).find((i) => i.code === String(code || '').trim().toUpperCase() && !i.revoked && i.uses < i.max_uses);
   // Same neutral default name as the database: never part of the email address.
   const profileOf = (db, id) => (db.profiles[id] ||= { id, created_at: new Date().toISOString(), name: `Member ${[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).toUpperCase().slice(0, 4).padEnd(4, '0')}`, country: 'US', role: 'fan', public_leaderboards: true });
@@ -211,6 +232,7 @@ window.__abremiCloud = async () => {
     async createAuction({ artworkId, startCents, reserveCents = null, endsAt, currency = 'USD' }) {
       needUser(); await wait();
       const db = load();
+      assertTier(db, user.id, 'auctions');
       const w = db.uploads.find((u) => u.id === artworkId && u.owner === user.id);
       if (!w) throw new Error('You can only auction one of your own published works');
       if (['sold', 'not_for_sale'].includes(w.availability)) throw new Error('This work is marked sold or not for sale');
@@ -488,6 +510,8 @@ window.__abremiCloud = async () => {
       const db = load();
       const p = profileOf(db, user.id);
       if (p.role !== 'artist') throw new Error('Switch to the Artist role to publish work');
+      const lim = listLimit(db, user.id);
+      if (lim != null && listedCount(db, user.id) >= lim) throw planWall(`Free accounts list up to ${lim} works. Unlimited listings come with Pro and Elite`, 'listings');
       if (!/^image\/(webp|jpeg|png)$/.test(image.type) || image.size > 5 * 1024 * 1024) throw new Error('Image rejected by storage');
       const id = `u_${crypto.randomUUID().replace(/-/g, '')}`;
       const artistId = `m_${user.id}`;
@@ -565,6 +589,8 @@ window.__abremiCloud = async () => {
       db.collections ||= [];
       if (!name.trim() || name.trim().length > 60) throw new Error('violates check constraint "collections_name_check"');
       if (db.collections.filter((c) => c.owner_id === user.id).length >= 100) throw new Error('You can have up to 100 collections');
+      const maxC = tiersOn(db) ? planOf(db, user.id).max_collections : null;
+      if (maxC != null && db.collections.filter((c) => c.owner_id === user.id).length >= maxC) throw planWall(`Free accounts keep up to ${maxC} collections. Unlimited collections come with Pro and Elite`, 'collections');
       const row = { id: crypto.randomUUID(), owner_id: user.id, name: name.trim(), description: description || null, is_private: isPrivate !== false, created_at: new Date().toISOString() };
       db.collections.push(row);
       save(db);
@@ -887,6 +913,7 @@ window.__abremiCloud = async () => {
       const db = load();
       const artist = `m_${user.id}`;
       if (!db.artists[artist]) return null;
+      assertTier(db, user.id, 'analytics');
       days = [7, 30, 90, 365].includes(days) ? days : 30;
       if (days > planOf(db, user.id).analytics_days) throw new Error('A year of analytics comes with Artist Pro and Elite');
       const DAY = 864e5, end = new Date(new Date().toISOString().slice(0, 10)).getTime() + DAY;
@@ -1216,6 +1243,7 @@ window.__abremiCloud = async () => {
     async createDrop({ title, description = '', releaseAt, artworkIds, palette = null }) {
       needUser(); await wait();
       const db = load();
+      assertTier(db, user.id, 'drops');
       const t = Date.parse(releaseAt);
       if (!(t >= Date.now() + 10 * 60e3 && t <= Date.now() + 60 * 86400e3)) throw new Error('Release between 10 minutes and 60 days from now');
       if (!artworkIds.length || artworkIds.length > 12) throw new Error('A drop has 1 to 12 works');
@@ -1520,6 +1548,46 @@ window.__abremiCloud = async () => {
       const db = load();
       return { invite_required: Boolean(db.settings?.invite_required), payments_enabled: false, sales_enabled: Boolean(db.settings?.sales_enabled) };
     },
+    // ——— 0036: paid tiers ———
+    async myTier() {
+      if (!user) return null;
+      const db = load();
+      if (tiersOn(db)) { syncListings(db, user.id); save(db); }
+      const p = planOf(db, user.id);
+      return { on: tiersOn(db), plan: p.code, max_listed_works: p.max_listed_works, max_collections: p.max_collections, early_access_hours: p.early_access_hours,
+        analytics: p.includes_analytics, drops: p.includes_drops, auctions: p.includes_auctions, listed: listedCount(db, user.id),
+        collections: (db.collections || []).filter((c) => c.owner_id === user.id).length,
+        unlisted: db.uploads.filter((u) => u.owner === user.id && u.plan_unlisted).map((u) => ({ id: u.id, title: u.title, thumb_path: u.thumb_path })),
+        commission: db.commission?.[p.code] ?? 0.2 };
+    },
+    async commissionRates() {
+      return { free: 0.2, pro: null, elite: null, gallery: null, ...(load().commission || {}) };
+    },
+    async earlyAccessWorks() {
+      needUser(); await wait();
+      const db = load();
+      if (!tiersOn(db)) return [];
+      assertTier(db, user.id, 'early_access');
+      const hrs = planOf(db, user.id).early_access_hours;
+      return db.uploads.filter((u) => u.release_at && !u.hidden && Date.parse(u.release_at) > Date.now() && Date.parse(u.release_at) <= Date.now() + hrs * 36e5)
+        .map((u) => ({ id: u.id, title: u.title, thumb_path: u.thumb_path, release_at: u.release_at, artist_name: db.artists[u.artist_id]?.name || '', drop_id: u.drop_id || null }));
+    },
+    async setWorkListed(id, listed) {
+      needUser(); await wait();
+      const db = load();
+      const w = db.uploads.find((u) => u.id === id && u.owner === user.id);
+      if (!w) throw new Error('You can only change your own works');
+      if (listed) {
+        if (!w.plan_unlisted) throw new Error('This work isn’t unlisted by your plan');
+        const lim = listLimit(db, user.id);
+        if (lim != null && listedCount(db, user.id) >= lim) throw planWall(`Free accounts list up to ${lim} works. Unlist another work first, or choose Pro`, 'listings');
+        w.hidden = false; delete w.plan_unlisted;
+      } else {
+        if (w.hidden) throw new Error('This work is already unlisted');
+        w.hidden = true; w.plan_unlisted = true;
+      }
+      save(db);
+    },
     async myPlan() {
       if (!user) return null;
       const db = load();
@@ -1593,6 +1661,7 @@ window.__abremiCloud = async () => {
       if (!until || until <= today || Date.parse(until) > Date.now() + 366 * 864e5) throw new Error('A grant ends between tomorrow and a year from now');
       if (plan === 'gallery' && !(db.galleries || []).some((g) => g.owner === uid && g.status === 'verified')) throw new Error('The Gallery plan is for verified galleries');
       (db.subs ||= {})[uid] = { plan, status: 'active', source: 'grant', ends_at: new Date(Date.parse(until) + 864e5).toISOString(), note: note || null };
+      syncListings(db, uid);
       const name = PLANS.find((p) => p.code === plan).name;
       (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: uid, kind: 'plan_granted', title: `You have ${name} until ${new Date(until).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`, link: 'plans', created_at: new Date().toISOString(), read_at: null });
       save(db);
@@ -1600,6 +1669,8 @@ window.__abremiCloud = async () => {
     async revokePlan(uid) {
       const db = load(); needAdmin(db);
       if ((db.subs || {})[uid]?.source !== 'grant') throw new Error('No granted plan to remove');
+      db.subs[uid] = { ...db.subs[uid], status: 'canceled' };
+      syncListings(db, uid);
       delete db.subs[uid];
       save(db);
     },
@@ -1949,6 +2020,7 @@ window.__abremiCloud = async () => {
       const db = load();
       const w = db.uploads.find((u) => u.id === id && u.owner === user?.id);
       if (!w) throw new Error('Not your artwork');
+      if (size != null && w.edition_size == null) assertTier(db, user.id, 'drops');
       if (size != null && (size < 2 || size > 500 || size < (w.editions_sold || 0))) throw new Error('An edition has 2 to 500 prints, and no fewer than already sold');
       w.edition_size = size;
       save(db);

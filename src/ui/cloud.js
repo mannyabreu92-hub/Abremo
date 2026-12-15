@@ -30,8 +30,18 @@ export function check({ data, error }) {
     onExpired?.();
     throw Object.assign(new Error('Your sign-in had expired and has been renewed. Please try again.'), { cause: error });
   }
-  if (error) throw Object.assign(new Error(error.message || 'Request failed'), { cause: error });
+  if (error) throw Object.assign(new Error(error.message || 'Request failed'), { cause: error, planRequired: planRequired(error) });
   return data;
+}
+
+/**
+ * A paid-tier refusal from the database (0036): hint 'plan_required:<tier>:<feature>'.
+ * @param {{ hint?: string } | null | undefined} error
+ * @returns {{ tier: string, feature: string } | undefined}
+ */
+export function planRequired(error) {
+  const m = /^plan_required:(pro|elite):([a-z_]+)$/.exec(error?.hint || '');
+  return m ? { tier: m[1], feature: m[2] } : undefined;
 }
 
 export async function createSupabaseCloud(url, key) {
@@ -591,6 +601,19 @@ export async function createSupabaseCloud(url, key) {
     },
     async myPlan() {
       return user ? check(await sb.rpc('my_plan')) : null;
+    },
+    // ——— 0036: paid tiers (enforced by the database; these only read and ask) ———
+    async myTier() {
+      return user ? check(await sb.rpc('my_tier')) : null;
+    },
+    async commissionRates() {
+      return check(await sb.rpc('commission_rates')) || {};
+    },
+    async earlyAccessWorks() {
+      return check(await sb.rpc('early_access_works')) || [];
+    },
+    async setWorkListed(id, listed) {
+      check(await sb.rpc('set_work_listed', { p_id: id, p_listed: listed }));
     },
     /** Shows or hides your Pro or Elite badge on your artist page. */
     async setPlanBadge(show) {
