@@ -176,7 +176,7 @@ export function FeaturedArtwork(art, { artist, label, reaction, influence, actio
         <div><dt>${t('Movement')}</dt><dd>${esc(t(art.style))}</dd></div>
         <div><dt>${t('Category')}</dt><dd>${esc(t(cat?.label || ''))}</dd></div>
         ${influence != null ? `<div><dt>${t('Influence')}</dt><dd>${fmt(influence)}</dd></div>` : ''}
-        <div><dt>${t('Price')}</dt><dd>${money(art.price)}</dd></div>
+        ${art.price > 0 && !art.sample && (!art.availability || art.availability === 'available') ? `<div><dt>${t('Price')}</dt><dd>${money(art.price)}</dd></div>` : ''}
       </dl>
       <div class="featured-actions">
         <button class="btn btn-icon${reaction === 'like' || reaction === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${art.id}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>

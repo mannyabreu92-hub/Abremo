@@ -486,7 +486,9 @@ window.__abremiCloud = async () => {
       const id = `u_${crypto.randomUUID().replace(/-/g, '')}`;
       const artistId = `m_${user.id}`;
       db.artists[artistId] = { created_at: new Date().toISOString(), ...db.artists[artistId], id: artistId, name: p.name, country: p.country };
-      db.uploads.push({ id, artist_id: artistId, owner: user.id, title: title.trim(), category, style, medium, year, price,
+      if (price != null && !(price >= 10 && price <= 10000000)) throw new Error('violates check constraint "artworks_upload_valid"');
+      db.uploads.push({ id, artist_id: artistId, owner: user.id, title: title.trim(), category, style, medium, year, price: price ?? null,
+        ...(price == null ? { availability: 'not_for_sale' } : {}), // 0028
         image_path: await toDataURL(image), thumb_path: await toDataURL(thumb), width, height, created_at: new Date().toISOString(),
         image_type: image.type, image_bytes: image.size });
       alertNewWork(db, db.uploads.at(-1));
@@ -530,6 +532,7 @@ window.__abremiCloud = async () => {
       const w = db.uploads.find((u) => u.id === id);
       if (!w || w.owner !== user.id) throw new Error('Not your artwork');
       if (!['available', 'sold', 'not_for_sale', 'on_request'].includes(availability) || description.length > 2000 || dimensions.length > 60) throw new Error('violates check constraint "artworks_details_valid"');
+      if (price == null && availability === 'available') throw new Error('Set a price, or choose Price on request or Not for sale'); // 0028
       const avail = (a) => ['available', 'on_request'].includes(a || 'available');
       const becameAvailable = avail(availability) && !avail(w.availability);
       const newPrice = price !== w.price && avail(availability);

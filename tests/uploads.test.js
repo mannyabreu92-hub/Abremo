@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitWithin, validateUpload, IMAGE_MAX, THUMB_MAX } from '../src/core/media.js';
+import { fitWithin, validateUpload, priceOrNull, IMAGE_MAX, THUMB_MAX } from '../src/core/media.js';
 import { snapshotToCommunity, imageURL } from '../src/core/community.js';
 import { buildSeedWorld } from '../src/core/seed.js';
 import { createWorld } from '../src/core/world.js';
@@ -24,6 +24,20 @@ test('upload form rules match the database', () => {
   assert.match(validateUpload({ ...ok, year: 1800 })[0], /year/);
   assert.match(validateUpload({ ...ok, fileType: 'application/pdf' })[0], /image file/);
   assert.match(validateUpload({ ...ok, fileSize: 40e6 })[0], /30 MB/);
+});
+
+test('a price is needed only for works sold at a listed price (0028)', () => {
+  const ok = { title: 'Dusk', category: 'oil', style: 'Abstract', price: null, year: 2026, fileType: 'image/jpeg', fileSize: 2e6 };
+  assert.match(validateUpload(ok)[0], /Set a price/);
+  assert.match(validateUpload({ ...ok, price: '' })[0], /Set a price/);
+  assert.deepEqual(validateUpload({ ...ok, availability: 'not_for_sale' }), []);
+  assert.deepEqual(validateUpload({ ...ok, availability: 'on_request' }), []);
+  assert.match(validateUpload({ ...ok, availability: 'on_request', price: 5 })[0], /price/);
+  assert.deepEqual(validateUpload({ ...ok, availability: 'on_request', price: 900 }), []);
+  assert.equal(priceOrNull(''), null);
+  assert.equal(priceOrNull('  '), null);
+  assert.equal(priceOrNull(undefined), null);
+  assert.equal(priceOrNull('250'), 250);
 });
 
 test('storage paths become public image URLs', () => {

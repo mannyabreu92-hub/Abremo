@@ -2116,6 +2116,40 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('posts', 'post_likes', 'comments', 'content_reports')`), '4');
   });
 
+  // ——— 0028: works without a price ———
+  await t.test('optional price: a work can be shown without one, but nothing without a price can be listed or bought', () => {
+    put(E, `${E}/np.webp`);
+    put(E, `${E}/np-thumb.webp`);
+    const id = as(E, `select id from publish_artwork('Just Shown', 'oil', 'Abstract', '', 2026, null, '${E}/np.webp', '${E}/np-thumb.webp', 800, 600)`);
+    assert.equal(psql(`select coalesce(price::text, 'none') || '|' || availability from artworks where id = '${id}'`), 'none|not_for_sale', 'starts as Not for sale');
+    const upd = (price, avail) => `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, ${price}, '', '', '${avail}')`;
+    fails(E, upd('null', 'available'), /Set a price/);
+    fails(E, upd('null', ''), /Set a price/);
+    as(E, upd('null', 'on_request'));
+    assert.equal(psql(`select availability from artworks where id = '${id}'`), 'on_request');
+    assert.throws(() => as(E, upd('5', 'available')), (e) => /check constraint/.test(String(e.stderr)), 'listed prices still start at 10');
+    const was = psql('select sales_enabled from app_settings');
+    psql('update app_settings set sales_enabled = true');
+    fails(C, `select begin_purchase('${id}')`, /listed price/);
+    psql(`update app_settings set sales_enabled = ${was === 't'}`);
+    as(E, upd('250', 'available'));
+    assert.equal(psql(`select price || '|' || availability from artworks where id = '${id}'`), '250|available');
+    fails(A, upd('null', 'not_for_sale'), /Not your artwork/);
+  });
+
+  await t.test('0028 can be undone (priceless works get the lowest price), and setup.sql re-applies it', () => {
+    const id = as(E, `select id from artworks where title = 'Just Shown' and owner_id = '${E}'`);
+    as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
+    psql(file('supabase/migrations/down/0028_down.sql'));
+    assert.equal(psql(`select price from artworks where id = '${id}'`), '10');
+    const src = () => psql(`select prosrc from pg_proc where proname = 'update_artwork'`);
+    assert.doesNotMatch(src(), /Set a price/);
+    psql(file('supabase/setup.sql'));
+    assert.match(src(), /Set a price/);
+    as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
+    assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
+  });
+
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
     const src = (fn) => psql(`select prosrc from pg_proc where proname = '${fn}'`);
     psql(file('supabase/migrations/down/0027_down.sql'));
