@@ -202,6 +202,15 @@ export async function createSupabaseCloud(url, key) {
       const { data, error } = await sb.rpc('feature_flags');
       return error ? {} : (data || {});
     },
+    // ——— Discovery loop and Taste Map (0030) ———
+    async recordTasteChoice(winner, loser) { return check(await sb.rpc('record_taste_choice', { p_winner: winner, p_loser: loser })); },
+    async importTasteChoices(choices) { return check(await sb.rpc('import_taste_choices', { p_choices: choices })); },
+    async myTasteChoices() { return check(await sb.rpc('my_taste_choices')) || []; },
+    async deleteTasteChoice(id) { check(await sb.rpc('delete_taste_choice', { p_id: id })); },
+    async resetTaste() { check(await sb.rpc('reset_taste')); },
+    async setTasteSharing(on) { return check(await sb.rpc('set_taste_sharing', { p_on: on })); },
+    async myTasteShare() { return check(await sb.rpc('my_taste_share')); },
+    async publicTasteMap(shareId) { return check(await sb.rpc('public_taste_map', { p_share: shareId })); },
     async adminFeatureFlags() { return check(await sb.rpc('admin_feature_flags')); },
     async setFeatureFlag(key, on) { check(await sb.rpc('admin_set_feature_flag', { p_key: key, p_on: on })); },
 

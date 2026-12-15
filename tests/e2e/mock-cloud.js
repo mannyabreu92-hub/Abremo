@@ -1329,6 +1329,56 @@ window.__abremiCloud = async () => {
       const db = load();
       return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, ...(db.features || {}) };
     },
+    // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
+    async recordTasteChoice(winner, loser) {
+      needUser(); await wait();
+      const db = load();
+      if (!winner || !loser || winner === loser) throw new Error('Those works can’t be compared');
+      const id = crypto.randomUUID();
+      (db.tasteChoices ||= []).unshift({ id, user: user.id, winner, loser, created_at: new Date().toISOString() });
+      save(db);
+      return id;
+    },
+    async importTasteChoices(list) {
+      needUser();
+      if (!Array.isArray(list) || list.length > 100) throw new Error('Too many picks at once');
+      const db = load();
+      const ok = list.filter((c) => c.winner && c.loser && c.winner !== c.loser);
+      for (const c of ok) (db.tasteChoices ||= []).unshift({ id: crypto.randomUUID(), user: user.id, winner: c.winner, loser: c.loser, created_at: new Date().toISOString() });
+      save(db);
+      return ok.length;
+    },
+    async myTasteChoices() {
+      needUser();
+      return (load().tasteChoices || []).filter((c) => c.user === user.id).map(({ id, winner, loser, created_at }) => ({ id, winner, loser, created_at }));
+    },
+    async deleteTasteChoice(id) {
+      needUser();
+      const db = load();
+      db.tasteChoices = (db.tasteChoices || []).filter((c) => !(c.id === id && c.user === user.id));
+      save(db);
+    },
+    async resetTaste() {
+      needUser();
+      const db = load();
+      db.tasteChoices = (db.tasteChoices || []).filter((c) => c.user !== user.id);
+      save(db);
+    },
+    async setTasteSharing(on) {
+      needUser();
+      const db = load();
+      db.tasteShares ||= {};
+      if (on) db.tasteShares[user.id] ||= crypto.randomUUID(); else delete db.tasteShares[user.id];
+      save(db);
+      return db.tasteShares[user.id] || null;
+    },
+    async myTasteShare() { needUser(); return (load().tasteShares || {})[user.id] || null; },
+    async publicTasteMap(shareId) {
+      const db = load();
+      const owner = Object.keys(db.tasteShares || {}).find((u) => db.tasteShares[u] === shareId);
+      if (!owner) return null;
+      return { name: profileOf(db, owner).name, choices: (db.tasteChoices || []).filter((c) => c.user === owner).map(({ winner, loser }) => ({ winner, loser })) };
+    },
     async adminFeatureFlags() {
       if (!(load().admins || []).includes(user?.id)) throw new Error('Admins only');
       const on = await this.featureFlags();
