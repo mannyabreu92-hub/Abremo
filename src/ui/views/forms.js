@@ -5,6 +5,8 @@
 import { esc, Icon, PremiumButton, Avatar } from '../components.js';
 import { CATEGORIES, STYLES } from '../../core/seed.js';
 import { AVAILABILITY } from '../../core/community.js';
+import { PLACEHOLDER_NAME } from '../../core/onboarding.js';
+import { t } from '../i18n.js';
 
 export const PROFILE_LIMITS = { bio: 1000, statement: 2000, city: 60, website: 200 };
 export const ARTWORK_LIMITS = { description: 2000, dimensions: 60 };
@@ -16,34 +18,35 @@ const counter = (id, value, max) => `<small class="char-count" id="${id}-count" 
 export function artistProfileForm(artist) {
   const a = artist || {};
   return `<form class="auth profile-form" id="artist-profile-form" novalidate>
-    <p class="eyebrow">Artist profile</p>
-    <h2 class="display-md" id="modal-title">How collectors meet you</h2>
+    <p class="eyebrow">${t('Artist profile')}</p>
+    <h2 class="display-md" id="modal-title">${t('How collectors meet you')}</h2>
     <div class="portrait-pick">
       <span class="portrait-preview" id="portrait-preview">${Avatar(a, 'xl')}</span>
-      <label class="btn btn-secondary file-btn">${Icon('plus', { size: 16 })}<span>${a.avatar ? 'Change portrait' : 'Add a portrait'}</span>
+      <label class="btn btn-secondary file-btn">${Icon('plus', { size: 16 })}<span>${a.avatar ? t('Change portrait') : t('Add a portrait')}</span>
         <input type="file" id="portrait-file" accept="image/*"></label>
-      ${a.avatar ? `<label class="check"><input type="checkbox" id="portrait-remove"> Remove portrait</label>` : ''}
+      ${a.avatar ? `<label class="check"><input type="checkbox" id="portrait-remove"> ${t('Remove portrait')}</label>` : ''}
     </div>
-    <label class="field"><span>Active since (the year your career began)</span><input id="profile-since" type="number" inputmode="numeric" min="1900" max="${new Date().getFullYear()}" value="${esc(a.activeSince || '')}" placeholder="e.g. 1994"></label>
-    <label class="field"><span>City</span><input id="profile-city" maxlength="${PROFILE_LIMITS.city}" autocomplete="address-level2" value="${esc(a.city)}" placeholder="Lisbon"></label>
-    <label class="field"><span>Short bio</span><textarea id="profile-bio" rows="4" maxlength="${PROFILE_LIMITS.bio}" placeholder="Who you are and what you make.">${esc(a.bio)}</textarea>${counter('profile-bio', a.bio, PROFILE_LIMITS.bio)}</label>
-    <label class="field"><span>Artist statement</span><textarea id="profile-statement" rows="6" maxlength="${PROFILE_LIMITS.statement}" placeholder="What your work is about.">${esc(a.statement)}</textarea>${counter('profile-statement', a.statement, PROFILE_LIMITS.statement)}</label>
-    <label class="field"><span>Website</span><input id="profile-website" type="url" inputmode="url" maxlength="${PROFILE_LIMITS.website}" value="${esc(a.website)}" placeholder="https://"></label>
+    <label class="field"><span>${t('Your name, as collectors will see it')}</span><input id="profile-name" maxlength="40" autocomplete="name" required value="${PLACEHOLDER_NAME.test(String(a.name || '')) ? '' : esc(a.name)}" placeholder="${t('Your name or artist name')}"></label>
+    <label class="field"><span>${t('Active since (the year your career began)')}</span><input id="profile-since" type="number" inputmode="numeric" min="1900" max="${new Date().getFullYear()}" value="${esc(a.activeSince || '')}" placeholder="${t('e.g. 1994')}"></label>
+    <label class="field"><span>${t('City')}</span><input id="profile-city" maxlength="${PROFILE_LIMITS.city}" autocomplete="address-level2" value="${esc(a.city)}" placeholder="Lisbon"></label>
+    <label class="field"><span>${t('Short bio')}</span><textarea id="profile-bio" rows="4" maxlength="${PROFILE_LIMITS.bio}" placeholder="${t('Who you are and what you make.')}">${esc(a.bio)}</textarea>${counter('profile-bio', a.bio, PROFILE_LIMITS.bio)}</label>
+    <label class="field"><span>${t('Artist statement')}</span><textarea id="profile-statement" rows="6" maxlength="${PROFILE_LIMITS.statement}" placeholder="${t('What your work is about.')}">${esc(a.statement)}</textarea>${counter('profile-statement', a.statement, PROFILE_LIMITS.statement)}</label>
+    <label class="field"><span>${t('Website')}</span><input id="profile-website" type="url" inputmode="url" maxlength="${PROFILE_LIMITS.website}" value="${esc(a.website)}" placeholder="https://"></label>
     <label class="field"><span>Instagram</span><input id="profile-instagram" maxlength="31" autocomplete="off" autocapitalize="none" value="${esc(a.instagram ? `@${a.instagram}` : '')}" placeholder="@yourname"></label>
     <p class="form-error" id="profile-error" role="alert" hidden></p>
     <div class="detail-actions">${PremiumButton('Save profile', { act: 'save-artist-profile' })}</div>
-    <p class="fine">Everything here is public on your artist page. Portraits are resized and their hidden data (such as location) removed before upload.</p>
+    <p class="fine">${t('Everything here is public on your artist page. Portraits are resized and their hidden data (such as location) removed before upload.')}</p>
   </form>`;
 }
 
 /** Checks the profile fields the way the database does. Returns an error message or ''. */
 export function validateArtistProfile({ bio = '', statement = '', website = '', instagram = '', city = '' }) {
-  if (bio.length > PROFILE_LIMITS.bio) return `Keep the bio under ${PROFILE_LIMITS.bio} characters.`;
-  if (statement.length > PROFILE_LIMITS.statement) return `Keep the statement under ${PROFILE_LIMITS.statement} characters.`;
-  if (city.length > PROFILE_LIMITS.city) return 'That city name is too long.';
-  if (website && (!/^https:\/\/[^\s<>"]+$/.test(website) || website.length > PROFILE_LIMITS.website)) return 'Your website must start with https://';
+  if (bio.length > PROFILE_LIMITS.bio) return t('Keep the bio under {n} characters.', { n: PROFILE_LIMITS.bio });
+  if (statement.length > PROFILE_LIMITS.statement) return t('Keep the statement under {n} characters.', { n: PROFILE_LIMITS.statement });
+  if (city.length > PROFILE_LIMITS.city) return t('That city name is too long.');
+  if (website && (!/^https:\/\/[^\s<>"]+$/.test(website) || website.length > PROFILE_LIMITS.website)) return t('Your website must start with https://');
   const handle = instagram.replace(/^@/, '');
-  if (handle && !INSTAGRAM_RE.test(handle)) return 'Instagram handles use letters, numbers, dots and underscores.';
+  if (handle && !INSTAGRAM_RE.test(handle)) return t('Instagram handles use letters, numbers, dots and underscores.');
   return '';
 }
 

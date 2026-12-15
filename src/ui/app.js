@@ -35,7 +35,7 @@ import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, c
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from './views/launch.js';
-import { artistChecklist, inviteFromLink, needsProfileSetup, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
+import { artistChecklist, inviteFromLink, needsProfileSetup, PLACEHOLDER_NAME, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
 import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
 import { contextPage } from './views/context.js';
@@ -2134,11 +2134,16 @@ async function becomeArtist() {
     catch (e) { state.user.role = before; commit(); toast(e?.message || 'Could not change your role.'); renderView(); return; }
     toast('Welcome, artist. Here’s how to set up your page.', { force: true });
   }
-  if (location.hash === '#welcome') renderView(); else location.hash = 'welcome';
+  if (location.hash === '#welcome') { renderView(); return; }
+  const shown = new Promise((done) => window.addEventListener('hashchange', () => setTimeout(done, 0), { once: true }));
+  location.hash = 'welcome';
+  await shown;
 }
 
-function afterSignInIntent() {
-  if (me && joinIntent.take()) becomeArtist();
+/** Finishes "Join as an artist" after sign-in; resolves once the welcome page is showing, so the
+ * profile step that may follow isn't closed by the page change. */
+async function afterSignInIntent() {
+  if (me && joinIntent.take()) await becomeArtist();
 }
 
 /** A 1080×1350 card (Instagram portrait) of a member's work with its title, artist and the Abremi mark. */
@@ -3301,7 +3306,7 @@ function renderProfile(root) {
 let uploading = false;
 
 function studioHTML(myWorks, canAnalyze) {
-  const where = COMMUNITY ? 'Published works are visible to everyone and enter the rankings and Art Battles straight away.' : 'Demo mode: your works are saved on this device only.';
+  const where = COMMUNITY ? t('Published works are visible to everyone and enter the rankings and Art Battles straight away.') : t('Demo mode: your works are saved on this device only.');
   return `<section class="section section-tight" id="studio">
     ${SectionHeader({ eyebrow: 'Studio', title: 'Your work', action: COMMUNITY && me ? `<div class="studio-links"><a class="link-arrow" href="#studio">${Icon('chart', { size: 14 })} Analytics</a><a class="link-arrow" href="#inbox">${Icon('mail', { size: 14 })} Inbox</a><a class="link-arrow" href="#coach">${Icon('pen', { size: 14 })} Coach</a><button class="link-arrow" data-act="exhibitions-open">${Icon('check', { size: 14 })} Passport</button><button class="link-arrow" data-act="open-drop-form">${Icon('clock', { size: 14 })} Schedule a drop</button><button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Artist profile</button>${featureOn('artist_insights') ? `<button class="link-arrow" data-act="image-use-open">${Icon('pen', { size: 14 })} ${t('Image use')}</button>` : ''}${world.artistById[myArtistId()] ? `<a class="link-arrow" href="#artist/${encodeURIComponent(myArtistId())}">Your page ${Icon('arrow', { size: 14 })}</a>` : ''}</div>` : '' })}
     <div class="profile-grid">
@@ -3309,7 +3314,7 @@ function studioHTML(myWorks, canAnalyze) {
         <label class="dropzone dropzone-sm">
           <input type="file" name="file" accept="image/*">
           <img id="upload-preview" class="upload-preview" alt="" hidden>
-          ${Icon('plus', { size: 22 })}<b>Choose a photo of your work</b><small id="upload-name">JPG, PNG or HEIC, up to 30 MB</small>
+          ${Icon('plus', { size: 22 })}<b>${t('Choose a photo of your work')}</b><small id="upload-name">${t('JPG, PNG or HEIC, up to 30 MB')}</small>
         </label>
         <fieldset class="intent">
           <legend>${t('What would you like to do with it?')}</legend>
@@ -3319,24 +3324,24 @@ function studioHTML(myWorks, canAnalyze) {
             ['show', t('Just show it'), t('No price. It still joins the rankings, battles and your page.')],
           ].map(([v, label, blurb]) => `<label class="role-card intent-card"><input type="radio" name="intent" value="${v}"${v === 'sell' ? ' checked' : ''}><b>${label}</b><small>${blurb}</small></label>`).join('')}</div>
         </fieldset>
-        <label class="field"><span>Title</span><input name="title" maxlength="60" autocomplete="off"></label>
+        <label class="field"><span>${t('Title')}</span><input name="title" maxlength="60" autocomplete="off"></label>
         <div class="field-row upload-price">
           <label class="field"><span><i class="lbl-sell">${t('Price (USD)')}</i><i class="lbl-auction">${t('Starting bid (USD)')}</i></span><input name="price" type="number" inputmode="numeric" min="${PRICE_MIN}" step="10" placeholder="500"></label>
           ${COMMUNITY ? `<label class="check upload-onrequest"><input type="checkbox" name="onrequest" value="1"> ${t('Price on request (don’t show a price)')}</label>` : ''}
         </div>
         <div class="field-row">
-          <label class="field"><span>Medium</span><select name="category">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
-          <label class="field"><span>Movement</span><select name="style">${STYLES.map((x) => `<option>${x}</option>`).join('')}</select></label>
+          <label class="field"><span>${t('Medium')}</span><select name="category">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(t(c.label))}</option>`).join('')}</select></label>
+          <label class="field"><span>${t('Movement')}</span><select name="style">${STYLES.map((x) => `<option value="${esc(x)}">${esc(t(x))}</option>`).join('')}</select></label>
         </div>
         <div class="field-row">
-          <label class="field"><span>Year</span><input name="year" type="number" inputmode="numeric" min="1900" max="2100" value="${CURRENT_YEAR}"></label>
-          ${COMMUNITY ? '<label class="field"><span>Size (optional)</span><input name="dimensions" maxlength="60" placeholder="60 × 80 cm"></label>' : ''}
+          <label class="field"><span>${t('Year')}</span><input name="year" type="number" inputmode="numeric" min="1900" max="2100" value="${CURRENT_YEAR}"></label>
+          ${COMMUNITY ? `<label class="field"><span>${t('Size (optional)')}</span><input name="dimensions" maxlength="60" placeholder="60 × 80 cm"></label>` : ''}
         </div>
-        ${COMMUNITY ? `<label class="field"><span>Description (optional)</span><textarea name="description" rows="3" maxlength="2000" placeholder="The story behind the work."></textarea></label>` : ''}
+        ${COMMUNITY ? `<label class="field"><span>${t('Description (optional)')}</span><textarea name="description" rows="3" maxlength="2000" placeholder="${t('The story behind the work.')}"></textarea></label>` : ''}
         <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
-        <button class="btn btn-primary btn-block" id="upload-submit">${COMMUNITY ? 'Publish to Abremi' : 'Publish work'}</button>
-        <p class="fine">${where} Photos are resized and their hidden data (such as location) is removed before upload.</p>
-        ${COMMUNITY ? `<button type="button" class="link-arrow batch-open" data-act="batch-open">${Icon('grid', { size: 14 })} Upload several works at once</button>` : ''}
+        <button class="btn btn-primary btn-block" id="upload-submit">${COMMUNITY ? t('Publish to Abremi') : t('Publish work')}</button>
+        <p class="fine">${where} ${t('Photos are resized and their hidden data (such as location) is removed before upload.')}</p>
+        ${COMMUNITY ? `<button type="button" class="link-arrow batch-open" data-act="batch-open">${Icon('grid', { size: 14 })} ${t('Upload several works at once')}</button>` : ''}
       </form>
       <div class="panel">
         ${myWorks.length ? `<ol class="rank-list">${myWorks.map((w) => {
@@ -3375,7 +3380,7 @@ async function onUpload(e) {
     price: intent === 'show' ? null : priceOrNull(fd.get('price')),
     year: Number(fd.get('year')) || CURRENT_YEAR,
   };
-  if (!file || !file.size) return setUploadStatus('Choose a photo of your work first.', 'error');
+  if (!file || !file.size) return setUploadStatus(t('Choose a photo of your work first.'), 'error');
   if (intent === 'auction' && meta.price == null) return setUploadStatus(t('Set a starting bid for the auction.'), 'error');
   const errors = validateUpload({ ...meta, availability, fileType: file.type, fileSize: file.size });
   if (errors.length) return setUploadStatus(/^Set a price,/.test(errors[0]) ? t('Set a price, tick Price on request, or choose Just show it.') : t(errors[0]), 'error');
@@ -3387,11 +3392,11 @@ async function onUpload(e) {
   let prepared;
   let auctionFor = null;
   try {
-    setUploadStatus('Preparing your image…');
+    setUploadStatus(t('Preparing your image…'));
     prepared = await prepareImage(file);
     const medium = categoryById[meta.category].medium;
     if (COMMUNITY) {
-      setUploadStatus('Uploading…');
+      setUploadStatus(t('Uploading…'));
       const published = await cloud.publishArtwork({ ...prepared, ...meta, medium });
       const extra = {
         description: String(fd.get('description') || '').trim(),
@@ -3401,10 +3406,10 @@ async function onUpload(e) {
       // Published without a price, a work starts as Not for sale (0028); with one, as Available.
       const startsAs = meta.price == null ? 'not_for_sale' : 'available';
       if (published?.id && (extra.description || extra.dimensions || extra.availability !== startsAs)) {
-        await cloud.updateArtwork(published.id, { ...meta, medium, ...extra }).catch(() => toast('Published, but the description could not be saved. Edit the work to add it.'));
+        await cloud.updateArtwork(published.id, { ...meta, medium, ...extra }).catch(() => toast(t('Published, but the description could not be saved. Edit the work to add it.')));
       }
       await refreshCommunity();
-      toast('Published. Your work is live for everyone.', { force: true });
+      toast(t('Published. Your work is live for everyone.'), { force: true });
       if (intent === 'auction' && published?.id) auctionFor = published.id;
     } else {
       // Demo mode keeps the work on this device, so keep it small enough for local storage.
@@ -3928,7 +3933,7 @@ async function signedIn(user) {
   await Promise.all([loadMembership().catch(() => {}), loadLoop()]);
   await loadSales();
   renderView();
-  afterSignInIntent();
+  await afterSignInIntent();
   maybeProfileSetup();
 }
 
@@ -4590,7 +4595,7 @@ const ACTIONS = {
       commit();
       setup.busy = false;
       closeSheet();
-      if (setup.role === 'artist') { toast(t('Welcome, artist. Here’s how to set up your page.'), { force: true }); location.hash = 'welcome'; }
+      if (setup.role === 'artist') { toast(t('Welcome, artist. Here’s how to set up your page.'), { force: true }); if (location.hash === '#welcome') renderView(); else location.hash = 'welcome'; }
       else { toast(t('Profile saved. Welcome to Abremi.'), { force: true }); renderView(); }
     } catch (e) {
       Object.assign(setup, { busy: false, error: e?.message || t('That didn’t work. Try again.') });
@@ -5102,9 +5107,12 @@ const ACTIONS = {
     const fail = (msg) => { const e = $('#profile-error'); e.textContent = msg; e.hidden = false; };
     const problem = validateArtistProfile(fields);
     if (problem) return fail(problem);
+    const name = v('name');
+    if (!name || PLACEHOLDER_NAME.test(name)) return fail(t('Add the name collectors will see on your page.'));
     const current = world.artistById[myArtistId()];
     el.disabled = true;
     try {
+      if (name !== state.user.name) { await cloud.updateProfile({ name }); state.user.name = name; commit(); }
       let avatarPath = $('#portrait-remove')?.checked ? null : current?.avatarPath || null;
       if (portraitChoice) {
         const prepared = await prepareImage(portraitChoice);
@@ -5115,11 +5123,11 @@ const ACTIONS = {
       if (cloud.setActiveSince && since !== (activeSince.map[myArtistId()] ?? null)) { await cloud.setActiveSince(since); await loadActiveSince(true); }
       await refreshCommunity();
       closeSheet();
-      toast('Your artist profile is updated.', { force: true });
+      toast(t('Your artist profile is updated.'), { force: true });
       renderView();
     } catch (e) {
       el.disabled = false;
-      fail(e?.message || 'Could not save your profile. Try again.');
+      fail(e?.message || t('Could not save your profile. Try again.'));
     }
   },
   'share-movement': async (el) => {

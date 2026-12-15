@@ -101,6 +101,44 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.deepEqual([p.name, p.country, p.role], ['Cy Park', 'FR', 'fan']);
   step('a fan saves name and country');
 
+  // "Join Abremi" on the For artists page: after signing in the person is an artist on the welcome
+  // checklist, and the profile step still asks for the name collectors will see (it used to close).
+  await page.goto(BASE + '#profile');
+  await page.waitForSelector('.account-card');
+  await page.click('[data-act=sign-out]');
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.dataset.act === 'sign-in');
+  await page.goto(BASE + '#join');
+  await page.click('.join-hero [data-act=join-artist]');
+  await page.fill('#auth-email', 'eli@example.com');
+  await page.click('[data-act=send-link]');
+  await page.fill('#auth-code', '123456');
+  await page.click('[data-act=verify-code]');
+  await page.waitForFunction(() => location.hash === '#welcome');
+  await page.waitForFunction(() => document.querySelector('#profile-setup') && !document.querySelector('#sheet').hidden);
+  assert.ok(await page.locator('#profile-setup input[name=setup-role][value=artist]').isChecked(), 'Artist is already chosen');
+  await page.fill('#setup-name', 'Eli Moreno');
+  await page.click('[data-act=setup-save]');
+  await page.waitForFunction(() => document.querySelector('#sheet').hidden);
+  await page.waitForSelector('.welcome-page .checklist');
+  p = Object.values((await db()).profiles).find((x) => x.id.includes('eli@'));
+  assert.deepEqual([p.name, p.role], ['Eli Moreno', 'artist']);
+  step('joining as an artist asks for the name before the checklist');
+
+  // The artist profile form shows the name and can change it; the artist page follows.
+  await page.click('.check-step[data-step=bio] [data-act=edit-artist-profile]');
+  await page.waitForSelector('#profile-name');
+  assert.equal(await page.inputValue('#profile-name'), 'Eli Moreno');
+  await page.fill('#profile-name', '');
+  await page.click('[data-act=save-artist-profile]');
+  await page.waitForFunction(() => { const e = document.querySelector('#profile-error'); return e && !e.hidden && e.textContent.trim(); });
+  await page.fill('#profile-name', 'Eli M. Moreno');
+  await page.click('[data-act=save-artist-profile]');
+  await page.waitForFunction(() => document.querySelector('#sheet').hidden);
+  const d = await db();
+  assert.equal(d.profiles[p.id].name, 'Eli M. Moreno');
+  assert.equal(d.artists[`m_${p.id}`]?.name, 'Eli M. Moreno');
+  step('the artist profile form edits the public name');
+
   // Turning it off restores today's behaviour for everyone.
   await setDb('d.features.signup_profile = false');
   await signIn('dan@example.com');
