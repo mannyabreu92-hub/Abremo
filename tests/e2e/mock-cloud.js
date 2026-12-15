@@ -1397,6 +1397,53 @@ window.__abremiCloud = async () => {
       save(db);
       return policy ?? null;
     },
+    // ——— 0033: purchase interest (same rules as the migration) ———
+    async setArtworkInterest(id, on) {
+      needUser(); await wait();
+      const db = load();
+      db.interest ||= [];
+      if (!on) { db.interest = db.interest.filter((x) => !(x.artwork === id && x.user === user.id)); save(db); return false; }
+      const w = db.uploads.find((u) => u.id === id);
+      if (!w || w.hidden || (w.release_at && Date.parse(w.release_at) > Date.now())) throw new Error('Artwork not found');
+      if (w.owner === user.id) throw new Error('That’s your own work');
+      if (!w.availability || ['available', 'on_request'].includes(w.availability)) throw new Error('This work is for sale: write to the artist instead');
+      if (blockedPair(db, user.id, w.owner)) throw new Error('You can’t contact this member');
+      if (!db.interest.some((x) => x.artwork === id && x.user === user.id)) db.interest.push({ artwork: id, user: user.id, at: new Date().toISOString(), contacted: false });
+      db.watches = (db.watches || []).filter((x) => !(x.user === user.id && x.artwork === id));
+      db.watches.push({ user: user.id, artwork: id });
+      save(db);
+      return true;
+    },
+    async myInterest() { return user ? (load().interest || []).filter((x) => x.user === user.id).map((x) => x.artwork) : []; },
+    async artistInterest() {
+      needUser(); await wait();
+      const db = load();
+      return db.uploads.filter((w) => w.owner === user.id).map((w) => {
+        const interested = (db.interest || []).filter((x) => x.artwork === w.id && !blockedPair(db, x.user, w.owner));
+        return { artwork: w.id, title: w.title, waitlist: (db.watches || []).filter((x) => x.artwork === w.id).length,
+          interested: interested.map((x) => ({ user_id: x.user, name: profileOf(db, x.user).name, role: profileOf(db, x.user).role, at: x.at, contacted: x.contacted })) };
+      }).filter((x) => x.waitlist || x.interested.length || (db.interest || []).some((i) => i.artwork === x.artwork));
+    },
+    async writeToInterested(artworkId, userId, message) {
+      needUser(); await wait();
+      const db = load();
+      const w = db.uploads.find((u) => u.id === artworkId);
+      if (!w || w.owner !== user.id) throw new Error('Not your artwork');
+      const i = (db.interest || []).find((x) => x.artwork === artworkId && x.user === userId);
+      if (!i) throw new Error('This member hasn’t said they’re interested');
+      if (blockedPair(db, user.id, userId)) throw new Error('You can’t contact this member');
+      db.inquiries ||= [];
+      const open = db.inquiries.find((q) => q.artist_user === user.id && q.sender === userId && q.artwork === artworkId && q.status === 'open');
+      if (open) return open.id;
+      if (String(message || '').trim().length < 10) throw new Error('Write a little more (at least 10 characters)');
+      const q = { id: crypto.randomUUID(), artwork: artworkId, artist_id: w.artist_id, artist_user: user.id, sender: userId, kind: 'purchase', status: 'open', artist_unread: false, sender_unread: true,
+        messages: [{ from: user.id, body: message.trim(), at: new Date().toISOString() }], last: Date.now() };
+      db.inquiries.push(q);
+      i.contacted = true;
+      (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: userId, kind: 'inquiry', title: `${db.artists[w.artist_id]?.name || 'The artist'} wrote to you about “${w.title}”`, link: `inquiry/${q.id}`, created_at: new Date().toISOString(), read_at: null });
+      save(db);
+      return q.id;
+    },
     // ——— 0031: contextual rankings (same rules as the migration: people counts, member works only) ———
     async risingThisWeek() {
       const db = load(), day = 86400000, now = Date.now();
