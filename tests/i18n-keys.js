@@ -16,6 +16,7 @@ import { CLASSIC_BLURBS } from '../src/core/movements.js';
 import { PLANS, EVERY_PLAN, planBenefits } from '../src/core/plans.js';
 import { OPPORTUNITY_KINDS } from '../src/ui/views/careers.js';
 import { FEEDBACK_KINDS } from '../src/ui/views/membership.js';
+import { MOODS, STUDIO_MEDIUM } from '../src/core/originals.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const STR = String.raw`'((?:\\.|[^'\\])*)'`;
@@ -63,6 +64,7 @@ function autoKeys(src) {
     for (const f of m[2].matchAll(new RegExp(String.raw`(?:title|body|eyebrow): ${STR}`, 'g'))) keys.push(unq(f[1]));
     for (const f of m[2].matchAll(new RegExp(String.raw`(?:title|body|eyebrow): [^,]*\? ${STR} : ${STR}`, 'g'))) keys.push(unq(f[1]), unq(f[2]));
     for (const f of m[2].matchAll(new RegExp(String.raw`(?:title|body|eyebrow): [^,]*\? ${STR} : [^,]*\? ${STR} : [^,]*\? ${STR} : ${STR}`, 'g'))) keys.push(...[1, 2, 3, 4].map((i) => unq(f[i])));
+    for (const f of m[2].matchAll(new RegExp(String.raw`(?:title|body|eyebrow): [^,]*\? ${STR} : [^,]*\? ${STR} : [^,]*\? ${STR} : [^,]*\? ${STR} : ${STR}`, 'g'))) keys.push(...[1, 2, 3, 4, 5].map((i) => unq(f[i])));
   }
   return keys;
 }
@@ -101,6 +103,7 @@ export function collectKeys() {
     read('src/ui/views/studio.js'),
     slice('src/ui/views/membership.js', 'export function gallerySummaryHTML')]) { add(tKeys(part)); add(autoKeys(part)); }
   add(Object.values(FEEDBACK_KINDS));
+  add([...Object.values(MOODS), STUDIO_MEDIUM]); // Abremi Originals: Mood and Medium
   add([...EVERY_PLAN, ...PLANS.flatMap((p) => planBenefits(p).map(([k]) => k)), 'An {badge} badge on your artist page', 'A {badge} badge on your artist page',
     '{n} upcoming drop at a time', '{n} upcoming drops at a time', 'Analytics for up to a year', 'Analytics for up to 90 days', ...Object.values(OPPORTUNITY_KINDS)]);
   // Community: everything but the moderators' list (admin stays English).

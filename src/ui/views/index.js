@@ -15,8 +15,8 @@ export function chartLabel(chart) {
   return t('Overall');
 }
 
-/** @param {any} d index_week() result  @param {{ thumb: (id: string) => string }} o */
-export function indexPage(d, { thumb }) {
+/** @param {any} d index_week() result  @param {{ thumb: (id: string) => string, originals?: boolean }} o */
+export function indexPage(d, { thumb, originals = false }) {
   if (!d?.week) {
     return `<div class="shell">${EmptyState({ icon: 'chart', title: 'The first Abremi Index is coming', body: 'It is published every Monday from the past week of admirations and treasures.' })}</div>`;
   }
@@ -24,7 +24,7 @@ export function indexPage(d, { thumb }) {
   const option = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   return `<div class="shell index-page">
     <header class="page-head"><p class="eyebrow">${t('Published weekly')}</p><h1 class="display-lg">${t('The Abremi Index')}</h1>
-      <p class="muted">${esc(t('The week’s most appreciated work by real member artists: admirations and treasures from {from} to {to}, weighted by verified role. Your own activity never counts, sample works are never included, and plans never affect it.', { from: day(d.covers_from), to: day(d.week) }))}</p></header>
+      <p class="muted">${esc((originals ? t('The week’s most appreciated work by real member artists: admirations and treasures from {from} to {to}, weighted by verified role. Your own activity never counts, Abremi Originals are never included, and plans never affect it.', { from: day(d.covers_from), to: day(d.week) }) : t('The week’s most appreciated work by real member artists: admirations and treasures from {from} to {to}, weighted by verified role. Your own activity never counts, sample works are never included, and plans never affect it.', { from: day(d.covers_from), to: day(d.week) })))}</p></header>
     <div class="index-controls">
       <label class="select"><span class="sr-only">${t('Week')}</span><select id="index-week">${(d.weeks || []).map((w) => option(w, t('Week of {date}', { date: day(new Date(Date.parse(w) - 7 * 864e5).toISOString()) }), w === d.week)).join('')}</select></label>
       <label class="select"><span class="sr-only">${t('Chart')}</span><select id="index-chart">${charts.map((c) => option(c, c.startsWith('country:') ? `${flag(c.slice(8))} ${chartLabel(c)}` : chartLabel(c), c === d.chart)).join('')}</select></label>

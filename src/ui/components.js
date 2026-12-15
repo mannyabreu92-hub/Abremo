@@ -90,8 +90,9 @@ const uriCache = new Map();
 export function ArtImage(art, { eager = false, full = false, className = '' } = {}) {
   let src = (eager || full ? art.image : art.thumb || art.image) || '';
   if (!src) {
-    if (!uriCache.has(art.id)) uriCache.set(art.id, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(artSVG(art))}`);
-    src = uriCache.get(art.id);
+    const key = art.original ? `o:${art.id}` : art.id;
+    if (!uriCache.has(key)) uriCache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(artSVG(art))}`);
+    src = uriCache.get(key);
   }
   const remote = /^https?:/.test(src);
   const size = art.width && art.height ? ` width="${art.width}" height="${art.height}"` : '';

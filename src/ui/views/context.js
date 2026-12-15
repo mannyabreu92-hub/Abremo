@@ -34,9 +34,9 @@ function rowsHTML(rows) {
 
 /**
  * @param {{ tab: string, choices?: {href: string, label: string, on: boolean}[], chosen?: string,
- *   data: any, rows: any[], loading: boolean, failed: boolean }} p
+ *   data: any, rows: any[], loading: boolean, failed: boolean, originals?: boolean }} p
  */
-export function contextPage({ tab, choices = [], chosen = '', data, rows, loading, failed }) {
+export function contextPage({ tab, choices = [], chosen = '', data, rows, loading, failed, originals = false }) {
   const tabs = TABS.map(([id, label]) => `<a class="${tab === id ? 'is-on' : ''}" href="#context/${id}" role="tab" aria-selected="${tab === id}">${label()}</a>`).join('');
   let body;
   if (tab !== 'new' && !chosen) {
@@ -72,7 +72,7 @@ export function contextPage({ tab, choices = [], chosen = '', data, rows, loadin
     ${choices.length ? `<div class="chip-row pill-row ctx-choices">${choices.map((c) => `<a class="chip${c.on ? ' is-on' : ''}" href="${esc(c.href)}"${c.on ? ' aria-current="true"' : ''}>${esc(c.label)}</a>`).join('')}</div>` : ''}
     ${chosen && tab !== 'new' ? `<h2 class="display-sm ctx-title-line">${esc(t('Popular with people who like {name}', { name: chosen }))}</h2>` : tab === 'new' ? `<h2 class="display-sm ctx-title-line">${t('New and gaining attention this week')}</h2>` : ''}
     ${body}
-    <p class="fine">${t('Counts are of people, not weighted scores. Sample works from the starter catalog aren’t ranked here, and nobody can pay to appear.')}</p>
+    <p class="fine">${originals ? t('Counts are of people, not weighted scores. Abremi Originals, the studio’s own works, aren’t ranked here, and nobody can pay to appear.') : t('Counts are of people, not weighted scores. Sample works from the starter catalog aren’t ranked here, and nobody can pay to appear.')}</p>
     <a class="link-arrow" href="#charts">${t('Back to Rankings')} ${Icon('arrow', { size: 14 })}</a>
   </div>`;
 }

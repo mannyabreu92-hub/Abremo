@@ -2021,3 +2021,9 @@ a.post-count:hover { color: var(--text); }
   #admin-features .grant-row { flex-wrap: wrap; }
   #admin-features .grant-row .btn { margin-left: auto; }
 }
+
+/* Abremi Originals (studio_originals): the studio's note and the inquiry sheet. */
+.original-note { color: var(--text-2); border-color: var(--gold-line); }
+.original-sheet-work { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.original-sheet-work .rank-thumb { width: 64px; height: 84px; flex: none; }
+.original-sheet-work small { color: var(--muted); }

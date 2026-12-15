@@ -54,14 +54,17 @@ export function privacyPage({ salesOn = false } = {}) {
 }
 
 /** salesOn as in privacyPage. The buying rules are shown either way, so people can read them before sales open. */
-export function termsPage({ salesOn = false } = {}) {
+export function termsPage({ salesOn = false, originals = false } = {}) {
   return page(t('Terms'), t('Terms of use'), t('The rules for using Abremi, in plain words.'), [
     section(t('The rankings'), [
       t('Rankings are organic: they come only from real members’ admirations and treasures, Art Battle votes and critic reviews.'),
       t('Each admiration counts by the verified role of the member who gives it: Fan ×1, Artist ×3, Critic ×5, Collector ×9. A treasure counts twice. Critics and collectors are verified by our moderators. Your own works and moderator-excluded bursts of activity never count.'),
       t('Nobody can pay to move the rankings: plans and subscriptions are never part of them. The weekly Abremi Index is a frozen chart counted the same way. Rankings reflect the community’s taste; they are not an appraisal of an artwork’s value.'),
     ]),
-    section(t('The starter catalog'), [
+    originals ? section(t('Abremi Originals'), [
+      t('Abremi Originals are generative digital works made by Abremi’s own studio. They are credited to the studio, not to any person, and are sold directly by Abremi: the format (a digital file or a print) and the price are agreed with you by email. Nothing is paid in the app, and there is no commission.'),
+      t('Their admirations, treasures and rankings come only from real members, counted exactly like everyone else’s.'),
+    ]) : section(t('The starter catalog'), [
       t('Many works and artists you see are sample content from Abremi’s starter catalog. They are labelled as samples, they are not real people, and they are never for sale or priced. Their admirations, treasures and rankings come only from real members.'),
     ]),
     section(t('Auctions and sales'), [
