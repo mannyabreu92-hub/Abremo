@@ -16,6 +16,15 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173';
   if (rising) assert.ok(await rising.evaluate((g) => g.scrollWidth > g.clientWidth), 'rising artists scroll sideways');
   // Trending shows four works on a phone; the rest are under Explore all works.
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.home .art-grid > *')].filter((e) => e.offsetParent).length), 4);
+  // A member's photo leading the home page is never cropped and never sits under the headline.
+  await p.evaluate(() => window.scrollTo(0, 0));
+  const gap = await p.evaluate(() => {
+    const i = document.querySelector('.landing-frame img');
+    i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#ddd"/></svg>');
+    i.classList.add('is-photo');
+    return document.querySelector('.landing-copy .eyebrow').getBoundingClientRect().top - i.getBoundingClientRect().bottom;
+  });
+  assert.ok(gap >= 0, `the hero photo ends ${-gap}px below the top of the headline`);
   await p.goto(BASE + '/#artists');
   await p.waitForSelector('#view .artists');
   await p.waitForTimeout(500);

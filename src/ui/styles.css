@@ -2107,3 +2107,9 @@ a.post-count:hover { color: var(--text); }
 }
 /* A long title stays inside its card (ending in "…") instead of running into the next one. */
 .art-caption-main .art-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phones: a member's photo in the hero is never cropped, so it sits in the space above the headline
+   instead of under it (a painted Original still fills the whole frame, with the headline over its foot). */
+@media (max-width: 760px) {
+  .landing-frame .art-img.is-photo { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - 160px); padding: 20px var(--gutter) 0; background: transparent; object-position: center bottom; }
+  .landing-art:has(.is-photo)::after { background: linear-gradient(180deg, rgba(6,5,5,.15) 0%, transparent 30%, transparent 70%, var(--bg) 100%); }
+}
