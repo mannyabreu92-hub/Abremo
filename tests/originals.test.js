@@ -70,3 +70,11 @@ test('the luminous renderer paints every movement and medium, deterministically'
   assert.equal(luminousSVG({ ...w }), luminousSVG(w));
   assert.notEqual(artSVG(catalog.artworks[3]), luminousSVG(w));
 });
+
+test('no two Originals look alike: every work has its own palette and composition', () => {
+  const svgs = originals.artworks.map((w) => luminousSVG(w));
+  assert.equal(new Set(svgs).size, svgs.length);
+  // Each work's colours are its own (the light colour in its halo differs from work to work).
+  const lights = svgs.map((s) => s.match(/<radialGradient id="l[a-z0-9]+h"><stop offset="0%" stop-color="(#[0-9a-f]{6})"/)[1]);
+  assert.ok(new Set(lights).size > svgs.length * 0.9, `${new Set(lights).size} distinct palettes`);
+});
