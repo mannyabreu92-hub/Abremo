@@ -471,6 +471,10 @@ export async function createSupabaseCloud(url, key) {
     async reportContent(kind, id, reason) {
       check(await sb.rpc('report_content', { p_kind: kind, p_id: id, p_reason: reason }));
     },
+    // 0034: reporting artworks and artist pages
+    async reportWork(kind, id, reason, details) { check(await sb.rpc('report_work', { p_kind: kind, p_id: id, p_reason: reason, p_details: details || '' })); },
+    async workReports() { return check(await sb.rpc('admin_work_reports')) || []; },
+    async resolveWorkReport(kind, id, action) { check(await sb.rpc('resolve_work_report', { p_kind: kind, p_id: id, p_action: action })); },
     async contentReports() {
       return check(await sb.rpc('admin_content_reports'));
     },

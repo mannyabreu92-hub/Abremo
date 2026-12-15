@@ -1992,3 +1992,15 @@ a.post-count:hover { color: var(--text); }
 .interest-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .interest-people li { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .interest-people small { color: var(--text-2); }
+
+/* ——— Reporting works and artist pages (0034) ——— */
+.report-link { margin: 14px 0 0; }
+.link-quiet { background: none; border: 0; padding: 0; color: var(--text-2); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-quiet:hover, .link-quiet:focus-visible { color: var(--text); }
+.report-reasons { border: 0; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.report-reasons legend { margin-bottom: 8px; color: var(--text-2); }
+.report-reason { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); cursor: pointer; }
+.report-reason:has(input:checked) { border-color: var(--abremi-gold); }
+.report-reason input { margin-top: 3px; accent-color: var(--abremi-gold); }
+.work-report-head { display: flex; gap: 12px; align-items: center; }
+.work-report-head img { width: 64px; height: 64px; object-fit: cover; }
