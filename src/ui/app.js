@@ -39,6 +39,7 @@ import { artistChecklist, inviteFromLink, needsProfileSetup, suggestedCountry, v
 import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
 import { contextPage } from './views/context.js';
+import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
@@ -903,6 +904,7 @@ function artworkSheet(id) {
         ${w.editionSize ? `<div><dt>${t('Edition')}</dt><dd>${t('Prints, edition of {size} · {left} left', { size: w.editionSize, left: Math.max(0, w.editionSize - (w.editionsSold || 0)) })}</dd></div>` : ''}
         ${w.sample ? '' : `<div><dt>${forSale(w) ? t('Price') : t('Availability')}</dt><dd>${forSale(w) ? (w.availability === 'on_request' ? t('On request') : money(w.price)) : esc(t(AVAILABILITY[w.availability]))}</dd></div>`}
       </dl>
+      ${featureOn('artist_insights') && w.member && !w.sample ? (() => { const u = imageUseOf(a.id); return imageUseLineHTML(u.policy, u.loading); })() : ''}
       ${COMMUNITY && w.member ? `<div class="movement-slot" data-movement-slot="${id}">${movementSlotHTML(w)}</div>` : ''}
       <div class="detail-actions">
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
@@ -1771,6 +1773,38 @@ function sinceLabel(a) {
 const isVerified = (id) => Boolean(COMMUNITY && (loadVerified(), verified.map[id]));
 const verifiedBadge = (id) => (isVerified(id)
   ? ` <span class="verified-badge" title="Identity confirmed by Abremi${verified.map[id].managed ? '. Studio managed by the artist’s family' : ''}">${Icon('check', { size: 12 })}<span>Verified</span></span>` : '');
+
+// ——— Artist trust (switch artist_insights, migration 0032) ———
+// What the artist states, what Abremi verified and what the community did, kept apart; plus the
+// artist's own wish for how images of their work may be reused. With the switch off, none of it shows.
+const imageUse = new Map(); // artistId → { policy, loading, at }
+function imageUseOf(artistId) {
+  let e = imageUse.get(artistId);
+  if (!e || (!e.loading && Date.now() - e.at > 5 * 60_000)) {
+    e = { policy: e?.policy ?? null, loading: !e };
+    imageUse.set(artistId, e);
+    cloud.imageUse(artistId)
+      .then((policy) => imageUse.set(artistId, { policy, loading: false, at: Date.now() }))
+      .catch(() => imageUse.set(artistId, { policy: null, loading: false, at: Date.now() }))
+      .finally(() => { if (sheetRenderer) refreshSheet(); else if (['artist', 'art'].includes(route().name)) renderView(); });
+  }
+  return e;
+}
+function artistTrustHTML(a, works) {
+  const followers = Object.values(world.followersOf(a)).reduce((x, y) => x + y, 0);
+  let admirations = 0, treasures = 0;
+  for (const r of works) {
+    const c = world.countsOf(r.item);
+    admirations += Object.values(c.likes || {}).reduce((x, y) => x + y, 0);
+    treasures += Object.values(c.saves || {}).reduce((x, y) => x + y, 0);
+  }
+  const u = imageUseOf(a.id);
+  return trustPanelHTML({
+    stated: { place: Boolean(a.city || a.country), bio: Boolean(a.bio), statement: Boolean(a.statement), links: Boolean(a.website || a.instagram) },
+    verified: isVerified(a.id), managed: Boolean(isVerified(a.id) && verified.map[a.id].managed),
+    community: { followers, admirations, treasures }, policy: u.policy, loading: u.loading, isMe: Boolean(a.isMe),
+  });
+}
 
 // ——— Certificates of authenticity (#certificate/CODE) ———
 const certs = new Map(); // code → { data, error, loading }
@@ -2854,7 +2888,8 @@ function renderArtistPage(root) {
             <div><dt>${t('Credibility')}</dt><dd>${t('{pct}% of influence from critics & collectors', { pct: Math.round((cred?.share || 0) * 100) })}</dd></div>
             <div><dt>${t('Followers by role')}</dt><dd>${ROLES.map((r) => `${t(r.label)} ${fmt(followers[r.id])}`).join(' · ')}</dd></div>
             ${a.member ? `<div><dt>${t('Profile')}</dt><dd>${t('Member artist on Abremi')}</dd></div>` : ''}
-          </dl>`}
+          </dl>
+          ${featureOn('artist_insights') && a.member && !a.sample ? artistTrustHTML(a, works) : ''}`}
     </div>
   </div>`; });
 }
@@ -3248,7 +3283,7 @@ let uploading = false;
 function studioHTML(myWorks, canAnalyze) {
   const where = COMMUNITY ? 'Published works are visible to everyone and enter the rankings and Art Battles straight away.' : 'Demo mode: your works are saved on this device only.';
   return `<section class="section section-tight" id="studio">
-    ${SectionHeader({ eyebrow: 'Studio', title: 'Your work', action: COMMUNITY && me ? `<div class="studio-links"><a class="link-arrow" href="#studio">${Icon('chart', { size: 14 })} Analytics</a><a class="link-arrow" href="#inbox">${Icon('mail', { size: 14 })} Inbox</a><a class="link-arrow" href="#coach">${Icon('pen', { size: 14 })} Coach</a><button class="link-arrow" data-act="exhibitions-open">${Icon('check', { size: 14 })} Passport</button><button class="link-arrow" data-act="open-drop-form">${Icon('clock', { size: 14 })} Schedule a drop</button><button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Artist profile</button>${world.artistById[myArtistId()] ? `<a class="link-arrow" href="#artist/${encodeURIComponent(myArtistId())}">Your page ${Icon('arrow', { size: 14 })}</a>` : ''}</div>` : '' })}
+    ${SectionHeader({ eyebrow: 'Studio', title: 'Your work', action: COMMUNITY && me ? `<div class="studio-links"><a class="link-arrow" href="#studio">${Icon('chart', { size: 14 })} Analytics</a><a class="link-arrow" href="#inbox">${Icon('mail', { size: 14 })} Inbox</a><a class="link-arrow" href="#coach">${Icon('pen', { size: 14 })} Coach</a><button class="link-arrow" data-act="exhibitions-open">${Icon('check', { size: 14 })} Passport</button><button class="link-arrow" data-act="open-drop-form">${Icon('clock', { size: 14 })} Schedule a drop</button><button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Artist profile</button>${featureOn('artist_insights') ? `<button class="link-arrow" data-act="image-use-open">${Icon('pen', { size: 14 })} ${t('Image use')}</button>` : ''}${world.artistById[myArtistId()] ? `<a class="link-arrow" href="#artist/${encodeURIComponent(myArtistId())}">Your page ${Icon('arrow', { size: 14 })}</a>` : ''}</div>` : '' })}
     <div class="profile-grid">
       <form id="upload" class="panel upload" novalidate>
         <label class="dropzone dropzone-sm">
@@ -5322,6 +5357,21 @@ const ACTIONS = {
   'auth-back': () => { Object.assign(auth, { stage: 'email', error: '' }); refreshSheet(); },
   'sign-out': () => signOut(),
   'close-sheet': () => closeSheet(),
+  'image-use-open': () => {
+    if (!me) return;
+    const id = myArtistId();
+    openSheet(() => imageUseSheet(imageUseOf(id).policy));
+  },
+  'image-use-set': async (el) => {
+    const policy = el.dataset.v || null;
+    try {
+      await cloud.setImageUse(policy);
+      imageUse.set(myArtistId(), { policy, loading: false, at: Date.now() });
+      toast(policy ? t('Saved. It now shows on your page and under your works.') : t('Cleared.'), { force: true });
+      closeSheet();
+      renderView();
+    } catch (e) { toast(e?.message || t('That didn’t save. Try again.'), { force: true }); }
+  },
   'open-search': () => openSearch(),
   'close-search': () => closeSearch(),
   'search-term': (el) => { const i = $('#search-input'); i.value = el.dataset.v; i.dispatchEvent(new Event('input')); i.focus(); },

@@ -1385,6 +1385,18 @@ window.__abremiCloud = async () => {
       if (!owner) return null;
       return { name: profileOf(db, owner).name, choices: (db.tasteChoices || []).filter((c) => c.user === owner).map(({ winner, loser }) => ({ winner, loser })) };
     },
+    // ——— 0032: image use (same rules as the migration) ———
+    async imageUse(artistId) { return (load().imageUse || {})[artistId] || null; },
+    async setImageUse(policy) {
+      needUser();
+      const db = load();
+      if (profileOf(db, user.id).role !== 'artist' && !db.artists[`m_${user.id}`]) throw new Error('Only artists can set this');
+      if (policy != null && !['credit', 'ask', 'none'].includes(policy)) throw new Error('Choose one of the options');
+      db.imageUse ||= {};
+      if (policy == null) delete db.imageUse[`m_${user.id}`]; else db.imageUse[`m_${user.id}`] = policy;
+      save(db);
+      return policy ?? null;
+    },
     // ——— 0031: contextual rankings (same rules as the migration: people counts, member works only) ———
     async risingThisWeek() {
       const db = load(), day = 86400000, now = Date.now();

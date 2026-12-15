@@ -1962,3 +1962,17 @@ a.post-count:hover { color: var(--text); }
   .ctx .seg { display: flex; width: 100%; }
   .ctx .seg a { flex: 1 1 0; justify-content: center; padding: 0 8px; font-size: 13px; }
 }
+
+/* ——— Artist trust (switch artist_insights, 0032) ——— */
+.trust-panel { margin: 28px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 18px; }
+.trust-panel > .eyebrow { color: var(--abremi-gold); }
+.trust-part { display: grid; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.trust-part:last-child { border-bottom: 0; }
+.trust-part ul { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 4px; }
+.trust-part p { margin: 0; }
+.image-use-line { margin: 10px 0 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.image-use-line .eyebrow { margin-right: 6px; color: var(--abremi-gold); }
+.image-use-options { display: grid; gap: 10px; margin: 16px 0; }
+.image-use-option { display: grid; gap: 4px; text-align: left; padding: 14px 16px; border: 1px solid var(--line); background: none; color: var(--text); }
+.image-use-option span { color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
+.image-use-option.is-on { border-color: var(--abremi-gold); box-shadow: 0 0 0 1px var(--abremi-gold) inset; }
