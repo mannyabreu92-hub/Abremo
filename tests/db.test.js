@@ -2153,6 +2153,60 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
   });
 
+  // ——— 0034: reporting artworks and artist pages ———
+  await t.test('work reports: members report a work or page with a reason; nothing hides itself; moderators decide', () => {
+    const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
+    const W = psql(`select id from artworks where owner_id = '${E}' order by id desc limit 1`);
+    const ART = psql(`select id from artists where owner_id = '${E}'`);
+    psql(`update artworks set hidden = false, release_at = null where id = '${W}'; delete from work_reports;
+          delete from notifications where kind = 'moderation'`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'work_reports'`), 'f', 'ships switched off');
+    fails('anon', `select report_work('artwork', '${W}', 'spam')`, /permission denied/);
+    fails(E, `select report_work('artwork', '${W}', 'spam')`, /your own/);
+    fails(A, `select report_work('artwork', '${W}', 'nonsense')`, /Choose a reason/);
+    fails(A, `select report_work('artwork', '${W}', 'other', '')`, /at least 3/);
+    const sample = psql(`select id from artworks where owner_id is null limit 1`);
+    fails(A, `select report_work('artwork', '${sample}', 'spam')`, /Not found/);
+    fails(A, `select report_work('page', '${W}', 'spam')`, /Unknown report type/);
+    as(A, `select report_work('artwork', '${W}', 'copyright', 'This is my painting from 2019.')`);
+    as(B, `select report_work('artwork', '${W}', 'offensive')`);
+    as(C, `select report_work('artwork', '${W}', 'spam')`);
+    as(C, `select report_work('artwork', '${W}', 'not_theirs', 'Changed my mind')`); // a second report from the same member replaces the first
+    as(A, `select report_work('artist', '${ART}', 'misleading', 'Claims awards they never won')`);
+    // Three reports hide nothing: only a moderator can.
+    assert.equal(psql(`select hidden from artworks where id = '${W}'`), 'f');
+    // Nobody reads or writes the reports directly, and only moderators see the queue.
+    fails(A, `select count(*) from work_reports`, /permission denied/);
+    fails(E, `delete from work_reports`, /permission denied/);
+    fails(A, `select admin_work_reports()`, /Moderators only/);
+    fails(E, `select resolve_work_report('artwork', '${W}', 'restore')`, /Moderators only/);
+    const q = JSON.parse(as(P1, `select admin_work_reports()`));
+    const art = q.find((r) => r.kind === 'artwork' && r.target_id === W);
+    assert.equal(art.reports, 3);
+    assert.deepEqual(art.reasons.map((r) => r.reason).sort(), ['copyright', 'not_theirs', 'offensive']);
+    assert.doesNotMatch(JSON.stringify(q), new RegExp(`${A}|${B}|${C}|@`), 'reporters are never named');
+    // Hide: the work disappears for everyone else, its artist is told, the decision is logged.
+    as(P1, `select resolve_work_report('artwork', '${W}', 'hide')`);
+    assert.equal(psql(`select hidden from artworks where id = '${W}'`), 't');
+    assert.equal(psql(`select count(*) from notifications where user_id = '${E}' and kind = 'moderation'`), '1');
+    assert.equal(psql(`select count(*) from work_reports where target_id = '${W}' and status = 'hidden'`), '3');
+    assert.equal(psql(`select count(*) from audit_events where action = 'work_report.hide' and target_id = '${W}'`), '1');
+    // Restore puts it back; artist pages can be dismissed or marked handled, not hidden.
+    as(P1, `select resolve_work_report('artwork', '${W}', 'restore')`);
+    assert.equal(psql(`select hidden from artworks where id = '${W}'`), 'f');
+    fails(P1, `select resolve_work_report('artist', '${ART}', 'hide')`, /dismiss or handled/);
+    as(P1, `select resolve_work_report('artist', '${ART}', 'handled')`);
+    assert.deepEqual(JSON.parse(as(P1, `select admin_work_reports()`)), []);
+  });
+
+  await t.test('0034 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0034_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'work_reports'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'work_reports'`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'work_reports'`), '1');
+  });
+
   // ——— 0033: purchase interest ———
   await t.test('purchase interest: only on works not for sale, the artist sees names (never emails) and can write first', () => {
     const W = psql(`select id from artworks where owner_id = '${E}' order by id limit 1`);
@@ -2360,7 +2414,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'purchase_interest', 'signup_profile', 'taste_map']);
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'purchase_interest', 'signup_profile', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2383,7 +2437,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '7');
+    assert.equal(psql('select count(*) from feature_flags'), '8');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

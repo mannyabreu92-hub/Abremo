@@ -41,6 +41,7 @@ import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './
 import { contextPage } from './views/context.js';
 import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
 import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTML } from './views/interest.js';
+import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/reports.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
@@ -924,6 +925,7 @@ function artworkSheet(id) {
         ${w.member && w.image ? IconButton('download', 'Share card for Instagram', { act: 'share-card', attrs: `data-id="${id}"` }) : ''}
       </div>
       ${interestOffered(w) && !loop.buying.has(id) ? interestNoteHTML() : ''}
+      ${COMMUNITY && featureOn('work_reports') && w.member && !w.sample && !isMine(w) ? reportLinkHTML('artwork', id) : ''}
       ${canBuy(w) ? `<p class="fine buy-terms">${t('Final sale, unless it arrives damaged or not as described (report within 14 days).')} <a href="/terms">${t('Buying and refunds')}</a></p>` : ''}
       ${myReview ? `<blockquote class="quote"><span class="stars-static">${'★'.repeat(myReview.rating)}${'☆'.repeat(5 - myReview.rating)}</span>${esc(myReview.text)}</blockquote>` : ''}
       <div class="stat-row">
@@ -1135,7 +1137,7 @@ function renderBattle(root) {
 
 // ——— Community (0022): posts, comments, likes and reports. Never part of the rankings. ———
 const social = { scope: 'all', list: null, more: false, at: 0, loading: false, home: null, homeAt: 0, homeLoading: false,
-  posts: new Map(), artist: new Map(), comments: new Map(), report: null, photo: null, posting: false,
+  posts: new Map(), artist: new Map(), comments: new Map(), report: null, /** @type {{ kind: string, id: string } | null} */ workReport: null, photo: null, posting: false,
   discover: { category: '', country: '', limit: 12 } };
 /** The person shown next to a post or comment: their artist (with portrait) when they have a page. */
 const personOf = (author) => (author?.artist_id && world.artistById[author.artist_id])
@@ -2906,7 +2908,8 @@ function renderArtistPage(root) {
             <div><dt>${t('Followers by role')}</dt><dd>${ROLES.map((r) => `${t(r.label)} ${fmt(followers[r.id])}`).join(' · ')}</dd></div>
             ${a.member ? `<div><dt>${t('Profile')}</dt><dd>${t('Member artist on Abremi')}</dd></div>` : ''}
           </dl>
-          ${featureOn('artist_insights') && a.member && !a.sample ? artistTrustHTML(a, works) : ''}`}
+          ${featureOn('artist_insights') && a.member && !a.sample ? artistTrustHTML(a, works) : ''}
+          ${COMMUNITY && featureOn('work_reports') && a.member && !a.sample && !a.isMe ? reportLinkHTML('artist', a.id) : ''}`}
     </div>
   </div>`; });
 }
@@ -3781,8 +3784,9 @@ async function loadAdmin() {
     ]);
     const features = cloud.adminFeatureFlags ? await cloud.adminFeatureFlags().catch(() => []) : null;
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
+    const workReports = cloud.workReports ? await cloud.workReports().catch(() => []) : []; // 0034; empty until the migration runs
     moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
-    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, at: Date.now() };
+    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -3806,6 +3810,8 @@ function renderAdmin(root) {
   if (!v) return;
   const contentSection = `<section class="section section-tight" id="admin-posts">${SectionHeader({ eyebrow: 'Community', title: 'Reported posts and comments' })}
       ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>
+    ${featureOn('work_reports') || adminData.workReports?.length ? `<section class="section section-tight" id="admin-work-reports">${SectionHeader({ eyebrow: 'Moderation', title: 'Reported works and artist pages' })}
+      ${workReportsHTML(adminData.workReports, { image: storageImage })}</section>` : ''}
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
       ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
@@ -4291,6 +4297,38 @@ const ACTIONS = {
       toast(t('Post deleted'), { force: true });
       if (currentView() === 'post') location.hash = 'community'; else renderView();
     } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'work-report-open': (el) => {
+    if (!me) return openSignIn();
+    const { kind, id } = el.dataset;
+    const name = kind === 'artist' ? world.artistById[id]?.name : world.artworkById[id]?.title;
+    social.workReport = { kind, id };
+    openSheet(() => workReportSheet({ kind, name: name || '' }));
+  },
+  'work-report-send': async (el) => {
+    const r = social.workReport;
+    const reason = /** @type {HTMLInputElement|null} */ ($('#work-report-form input[name=work-report-reason]:checked'))?.value;
+    const details = (/** @type {HTMLTextAreaElement} */ ($('#work-report-details'))?.value || '').trim();
+    const err = $('#work-report-error');
+    if (!r) return;
+    if (!reason) { err.textContent = t('Choose a reason'); err.hidden = false; return; }
+    if (reason === 'other' && details.length < 3) { err.textContent = t('Say briefly what’s wrong (at least 3 characters).'); err.hidden = false; return; }
+    /** @type {HTMLButtonElement} */ (el).disabled = true;
+    try {
+      await cloud.reportWork(r.kind, r.id, reason, details);
+      social.workReport = null;
+      closeSheet();
+      toast(t('Thanks. A moderator will review it.'), { force: true });
+    } catch (e) { err.textContent = e?.message || t('That didn’t work. Try again.'); err.hidden = false; } finally { /** @type {HTMLButtonElement} */ (el).disabled = false; }
+  },
+  'work-report-resolve': async (el) => {
+    const { kind, id, v } = el.dataset;
+    if (v === 'hide' && !confirm('Hide this work from everyone except its artist? The artist is told.')) return;
+    try {
+      await cloud.resolveWorkReport(kind, id, v);
+      toast(v === 'hide' ? 'Hidden. The artist was told.' : v === 'restore' ? 'Shown again' : v === 'handled' ? 'Marked handled' : 'Reports dismissed', { force: true });
+      loadAdmin();
+    } catch (e) { toast(e?.message || 'That didn’t work.', { force: true }); }
   },
   'content-report': (el) => {
     if (!me) return openSignIn();

@@ -1139,6 +1139,48 @@ window.__abremiCloud = async () => {
           content: item ? { body: item.body, image_path: item.image_path || null, hidden: Boolean(item.hidden_at), author: authorOf(db, item.author) } : null };
       });
     },
+    // ——— 0034: reporting artworks and artist pages (same rules as the migration) ———
+    async reportWork(kind, id, reason, details = '') {
+      needUser(); await wait();
+      const db = load();
+      const owner = kind === 'artwork' ? db.uploads.find((u) => u.id === id && !u.hidden)?.owner : kind === 'artist' ? (db.artists[id] && id.startsWith('m_') ? id.slice(2) : null) : undefined;
+      if (owner === undefined) throw new Error('Unknown report type');
+      if (!owner) throw new Error('Not found');
+      if (owner === user.id) throw new Error('That’s your own');
+      if (!['copyright', 'not_theirs', 'offensive', 'spam', 'misleading', 'other'].includes(reason)) throw new Error('Choose a reason');
+      if (reason === 'other' && String(details).trim().length < 3) throw new Error('Say briefly what’s wrong (at least 3 characters).');
+      db.workReports = (db.workReports || []).filter((r) => !(r.kind === kind && r.target === id && r.reporter === user.id));
+      db.workReports.push({ kind, target: id, reporter: user.id, reason, details: String(details).trim(), status: 'open', at: Date.now() });
+      save(db);
+    },
+    async workReports() {
+      const db = load();
+      if (!(db.admins || []).includes(user?.id)) throw new Error('Moderators only');
+      const open = (db.workReports || []).filter((r) => r.status === 'open');
+      return [...new Set(open.map((r) => `${r.kind}|${r.target}`))].map((k) => {
+        const [kind, target] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)];
+        const rs = open.filter((r) => r.kind === kind && r.target === target);
+        const w = kind === 'artwork' ? db.uploads.find((u) => u.id === target) : null;
+        const aid = w ? w.artist_id : target;
+        return { kind, target_id: target, reports: rs.length, reasons: rs.map((r) => ({ reason: r.reason, details: r.details })),
+          content: { title: w?.title, thumb_path: w?.thumb_path, hidden: Boolean(w?.hidden), artist_id: aid, artist_name: db.artists[aid]?.name } };
+      });
+    },
+    async resolveWorkReport(kind, id, action) {
+      const db = load();
+      if (!(db.admins || []).includes(user?.id)) throw new Error('Moderators only');
+      if (kind === 'artwork') {
+        const w = db.uploads.find((u) => u.id === id);
+        if (!w) throw new Error('Not found');
+        if (action === 'hide') {
+          if (!w.hidden) (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: w.owner, kind: 'moderation', title: `“${w.title}” was hidden after a report. If you think this is a mistake, write to us from Contact.`, link: 'contact', created_at: new Date().toISOString(), read_at: null });
+          w.hidden = true;
+        } else if (action === 'restore') w.hidden = false;
+        else if (action !== 'dismiss') throw new Error('Choose hide, restore or dismiss');
+      } else if (!['dismiss', 'handled'].includes(action)) throw new Error('Choose dismiss or handled');
+      for (const r of db.workReports || []) if (r.kind === kind && r.target === id && r.status === 'open') r.status = action === 'hide' ? 'hidden' : action === 'handled' ? 'handled' : 'dismissed';
+      save(db);
+    },
     async resolveContentReport(kind, id, hide) {
       const db = load();
       if (!(db.admins || []).includes(user?.id)) throw new Error('Admins only');
