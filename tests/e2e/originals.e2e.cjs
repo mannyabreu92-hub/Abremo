@@ -1,5 +1,5 @@
 // End-to-end test of Abremi Originals (switch studio_originals, 0035): the starter catalog credited to
-// Abremi's own studio, painted luminous, price on request, with an Inquire sheet that writes to the
+// Abremi's own studio, painted stroke by stroke, price on request, with an Inquire sheet that writes to the
 // contact email. Nothing is paid in the app.
 // Needs a running server (npm start) and Playwright:  node tests/e2e/originals.e2e.cjs [baseUrl]
 const { chromium } = require('playwright');
@@ -51,8 +51,9 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.doesNotMatch(spec, /\$\d/, 'no invented price');
   assert.doesNotMatch(spec, /Oil on canvas|Cast bronze/);
   const src = await page.locator('.artwork-page .detail-art img').getAttribute('src');
-  assert.match(decodeURIComponent(src), /mix-blend-mode:screen/, 'painted by the luminous renderer');
-  step('switch on: credited to Abremi Originals, honest medium, mood, format, price on request, luminous');
+  assert.match(decodeURIComponent(src), /feSpecularLighting/, 'painted by the Originals painter, with a lit paint surface');
+  assert.doesNotMatch(decodeURIComponent(src), /mix-blend-mode:screen/, 'no glows');
+  step('switch on: credited to Abremi Originals, honest medium, mood, format, price on request, painted');
 
   await page.click('.artwork-page [data-act=original-inquire]');
   await page.waitForSelector('.original-sheet a[href^="mailto:"]');
