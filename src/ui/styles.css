@@ -2044,3 +2044,12 @@ a.post-count:hover { color: var(--text); }
 .early-work img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r-md, 10px); }
 .early-work figcaption { display: grid; font-size: .85rem; }
 .early-work figcaption span { color: var(--muted, inherit); }
+
+/* Start screen for the installed app: the mark centred on ink, nothing else. Never blocks a tap. */
+.boot-splash { display: none; }
+@media (display-mode: standalone) {
+  .boot-splash { display: grid; place-items: center; position: fixed; inset: 0; z-index: 9999; background: #060505; pointer-events: none;
+    transition: opacity .45s ease; animation: boot-out .45s ease 4s forwards; }
+  .boot-splash.is-gone { opacity: 0; }
+}
+@keyframes boot-out { to { opacity: 0; visibility: hidden; } }

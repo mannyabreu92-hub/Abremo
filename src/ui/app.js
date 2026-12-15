@@ -299,6 +299,8 @@ function pageTitle(name, param) {
 
 function renderView() {
   const name = currentView();
+  const splash = document.getElementById('boot-splash');
+  if (splash) { splash.classList.add('is-gone'); setTimeout(() => splash.remove(), 500); }
   $$('[data-view]').forEach((a) => {
     const on = a.dataset.view === (NAV_SECTION[name] || name);
     a.classList.toggle('is-active', on);
