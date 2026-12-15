@@ -14,20 +14,6 @@ const f = (n) => Math.round(n * 10) / 10;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pickOf = (r, list) => list[Math.floor(r() * list.length)];
 
-// Five-colour moods: [deepest shadow, shadow, mid, light, brightest light].
-const MOOD_PALETTES = {
-  Impressionism: [['#1d2b4f', '#4a6fa5', '#f4c78a', '#f7e3b5', '#fff6e0'], ['#2a2550', '#7b6fb0', '#f0a6a0', '#f9d9b8', '#fffaf0'], ['#1f3b2c', '#4f7a52', '#e8c547', '#f5e6a8', '#fffbe8']],
-  Expressionism: [['#160a10', '#5c1424', '#c2362f', '#f08a3c', '#ffd27a'], ['#0a0f1f', '#1f3a66', '#c23b4a', '#f2a65a', '#ffe9b0'], ['#0c1410', '#24493a', '#d0643a', '#f2b24a', '#fff0c2']],
-  Abstract: [['#120b0b', '#5b1a1a', '#b23a2a', '#e8833a', '#ffd9a0'], ['#05060f', '#1b1f4a', '#3d5fd1', '#8fd3ff', '#fff4e0'], ['#0d0a14', '#3b1f4f', '#9b3b6e', '#f39a6b', '#ffe8c8']],
-  Minimalism: [['#1a1d2b', '#3b4160', '#8a8fb0', '#e8d9c4', '#fff6e5'], ['#141414', '#3a3632', '#8c8378', '#e6dccb', '#fffaf0'], ['#0e1820', '#27414f', '#6f93a3', '#d9e6e8', '#fbfdfd']],
-  'Pop Art': [['#2b0b3f', '#8338ec', '#ff3d7f', '#ffbe0b', '#fffbe6'], ['#06283d', '#1363df', '#ff5d8f', '#ffd23f', '#fffdf0'], ['#3a0a0a', '#e63946', '#ff9f1c', '#ffe66d', '#fffff2']],
-  Realism: [['#2b1d14', '#6b4226', '#c98a4b', '#f2c27b', '#fff1d0'], ['#0e1a2b', '#2b4a6f', '#7f9cbf', '#f0c59a', '#fff3df'], ['#16201a', '#3e5a45', '#a3a875', '#f1d49a', '#fff8e4']],
-  Surrealism: [['#0b0820', '#2c1f5e', '#7a4fb5', '#f6b26b', '#fff1c9'], ['#03141a', '#0f4c5c', '#5fa8a0', '#f2d0a4', '#fffaf0'], ['#1a0d12', '#4f2340', '#c0567a', '#f7c59f', '#fff4ea']],
-  Cubism: [['#1a1410', '#4b3b2a', '#a6763f', '#e7c07a', '#fbf1d6'], ['#10141f', '#2e3f5c', '#6c8ebf', '#e9b872', '#fff5e1'], ['#1b0f0f', '#5a2a27', '#b5653d', '#e9c46a', '#fdf3dc']],
-  Futurism: [['#05030f', '#2a0f4f', '#ff3c78', '#ffb238', '#fff3d6'], ['#020812', '#0b3d6b', '#21c7d9', '#f7f06d', '#ffffff'], ['#0a0505', '#4a0e0e', '#ff5a36', '#ffd166', '#fffaf0']],
-  Vaporwave: [['#140a2e', '#3d1a6e', '#ff6ec7', '#ffb3a7', '#fff0f5'], ['#0d1030', '#30307a', '#7b6cf6', '#ff9de2', '#fdf2ff'], ['#0b1a2e', '#1e4d7a', '#3fd0d4', '#ff8fab', '#fff5fb']],
-};
-
 // ——— Light ———
 
 const blur = (id, sd) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
@@ -354,26 +340,23 @@ function vaporwave(r, p, id) {
 <clipPath id="${id}q">${Array.from({ length: 12 }, (_, i) => `<rect x="0" y="${f(hy - sr * 2 + i * (sr * 2 / 12))}" width="${W}" height="${f(sr * 2 / 12 - i * 0.6)}"/>`).join('')}</clipPath></defs>
 <rect width="${W}" height="${H}" fill="url(#${id}k)"/>${stars(r, 40, hy - sr * 1.6, p[4])}`;
   out += `<g style="mix-blend-mode:screen"><circle cx="${f(sx)}" cy="${f(hy - 10)}" r="${f(sr * 2.4)}" fill="url(#${id}g)" opacity=".75"/></g>`;
-  out += `<circle cx="${f(sx)}" cy="${f(hy - 10)}" r="${f(sr)}" fill="url(#${id}u)" clip-path="url(#${id}q)"/>`;
+  out += `<circle cx="${f(sx)}" cy="${f(hy - 10)}" r="${f(sr)}" fill="url(#${id}u)"${r() < 0.5 ? ` clip-path="url(#${id}q)"` : ''}/>`;
   if (r() < 0.6) {
     let d = `M0 ${f(hy)}`;
     for (let x = 0; x <= W; x += 25) d += ` L${x} ${f(hy - 8 - Math.abs(Math.sin(x / 41 + r())) * (20 + r() * 26))}`;
     out += `<path d="${d} L${W} ${f(hy)} Z" fill="${p[0]}" stroke="${p[2]}" stroke-width="1" opacity=".92"/>`;
   }
   out += `<rect y="${f(hy)}" width="${W}" height="${f(H - hy)}" fill="${p[0]}"/>`;
-  out += `<g style="mix-blend-mode:screen" stroke="${p[2]}" stroke-width="1.3" filter="url(#${id}f)">`;
+  const grid = r() < 0.6;
+  out += `<g style="mix-blend-mode:screen" stroke="${p[2]}" stroke-width="1.3" filter="url(#${id}f)" opacity="${grid ? 1 : 0}">`;
   for (let i = 1; i < 11; i++) { const y = hy + (i * i) * ((H - hy) / 100); out += `<line x1="0" y1="${f(y)}" x2="${W}" y2="${f(y)}" opacity="${f(0.4 + i * 0.05)}"/>`; }
   for (let i = -9; i <= 9; i++) out += `<line x1="150" y1="${f(hy)}" x2="${150 + i * 55}" y2="${H}" opacity=".7"/>`;
   out += '</g>';
+  if (!grid) for (let i = 0; i < 30; i++) out += `<rect x="${f(sx - 60 - r() * 60)}" y="${f(hy + 4 + r() * (H - hy - 8))}" width="${f(60 + r() * 120)}" height="1.4" fill="${p[3]}" opacity="${f(0.2 + r() * 0.5)}" style="mix-blend-mode:screen"/>`;
   out += `<g style="mix-blend-mode:screen"><rect y="${f(hy - 2)}" width="${W}" height="4" fill="${p[4]}" filter="url(#${id}f)"/></g>`;
   out += mist(id, r, hy - 20, 30, p[3], 5, 0.35);
   return out + finish(id, p, { canvas: 0.2, grain: 0.16, glaze: 0.06 });
 }
-
-const MOVEMENTS = {
-  Impressionism: impressionism, Expressionism: expressionism, Abstract: abstract, Minimalism: minimalism,
-  'Pop Art': popArt, Realism: realism, Surrealism: surrealism, Cubism: cubism, Futurism: futurism, Vaporwave: vaporwave,
-};
 
 // ——— Media ———
 
@@ -387,7 +370,7 @@ function sculpture(r, p, id, art) {
 <ellipse cx="150" cy="342" rx="120" ry="16" fill="${p[4]}" opacity=".18" filter="url(#${id}b)"/>
 <rect x="96" y="262" width="108" height="80" fill="#2a272b"/><rect x="96" y="262" width="108" height="3" fill="${p[4]}" opacity=".5"/>`;
   const fill = `url(#${id}o)`;
-  switch (art.style) {
+  switch (pickOf(r, ['Minimalism', 'Realism', 'Futurism', 'Abstract', 'Abstract', art.style])) {
     case 'Minimalism':
       out += `<polygon points="150,118 204,146 150,174 96,146" fill="${p[4]}"/><polygon points="96,146 150,174 150,262 96,234" fill="${p[2]}"/><polygon points="204,146 150,174 150,262 204,234" fill="${p[1]}"/>`;
       break;
@@ -412,22 +395,24 @@ function street(r, p, id, art) {
 <rect width="${W}" height="${H}" fill="url(#${id}p)"/>`;
   out += `<g style="mix-blend-mode:screen"><ellipse cx="${f(60 + r() * 180)}" cy="40" rx="200" ry="240" fill="url(#${id}g)" opacity=".55"/></g>`;
   // The mural: the work's movement, painted onto the wall.
-  const mural = MOVEMENTS[art.style] || surrealism;
-  out += `<g opacity=".92" style="mix-blend-mode:screen"><svg x="30" y="60" width="240" height="250" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${baseDefs(`${id}w`, p)}</defs>${mural(r, p, `${id}w`)}</svg></g>`;
+  const mural = sceneFor(art.style, r), mw = 170 + r() * 90, mh = 190 + r() * 100, mx = (W - mw) * r(), my = 30 + r() * (330 - mh - 30);
+  out += `<g opacity=".92" style="mix-blend-mode:screen"><svg x="${f(mx)}" y="${f(my)}" width="${f(mw)}" height="${f(mh)}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${baseDefs(`${id}w`, p)}</defs>${mural(r, p, `${id}w`)}</svg></g>`;
   for (let i = 0; i < 12; i++) {
-    const x = 40 + r() * 220, y = 300 + r() * 10, len = 10 + r() * 50;
+    const x = mx + r() * mw, y = my + mh - 4 + r() * 6, len = 10 + r() * 50;
     out += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x)}" y2="${f(y + len)}" stroke="${pickOf(r, [p[3], p[4]])}" stroke-width="${f(1.5 + r() * 2)}" stroke-linecap="round" opacity=".8"/>`;
   }
   out += `<rect y="360" width="${W}" height="40" fill="#0e0b0b" opacity=".85"/>`;
   return out + finish(id, p, { canvas: 0.1, grain: 0.25, glaze: 0.04 });
 }
 
-/** Mixed media: leaves of gold laid over the painting. */
-function goldLeaf(r, p) {
-  let out = '<g>';
-  for (let i = 0; i < 4; i++) {
-    const w = 12 + r() * 34, h = 10 + r() * 26, x = r() * (W - w), y = r() * (H - h);
-    out += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#d4a63a" opacity="${f(0.55 + r() * 0.3)}" style="mix-blend-mode:hard-light" transform="rotate(${f((r() - 0.5) * 20)} ${f(x + w / 2)} ${f(y + h / 2)})"/>`;
+/** Mixed media: veins of gold running through the painting, like mended porcelain. */
+function goldLeaf(r) {
+  let out = '<g fill="none" stroke="#e3b955" stroke-linecap="round" stroke-linejoin="round" style="mix-blend-mode:screen">';
+  for (let v = 0; v < 2 + Math.floor(r() * 3); v++) {
+    let x = r() * W, y = r() < 0.5 ? 0 : r() * H, d = `M${f(x)} ${f(y)}`;
+    const dir = r() * Math.PI * 2;
+    for (let k = 0; k < 12; k++) { x += Math.cos(dir + (r() - 0.5) * 1.6) * 22; y += Math.sin(dir + (r() - 0.5) * 1.6) * 22 + 8; d += ` L${f(x)} ${f(y)}`; }
+    out += `<path d="${d}" stroke-width="${f(0.8 + r() * 1.6)}" opacity=".85"/>`;
   }
   return `${out}</g>`;
 }
@@ -435,19 +420,259 @@ function goldLeaf(r, p) {
 /** Digital, AI and NFT works: the painting, with light drifting through it. */
 const withMotes = (gen) => (r, p, id, art) => gen(r, p, id, art) + motes(id, r, 18, '#ffffff');
 
-function generatorFor(art) {
-  const movement = MOVEMENTS[art.style] || surrealism;
+// ——— Ethereal scenes, shared between movements so no two works look alike ———
+
+/** Aurora: curtains of coloured light over still water or dark peaks. */
+function aurora(r, p, id) {
+  const hy = 250 + r() * 70, water = r() < 0.55;
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [70, p[1]], [100, p[2]]])}
+<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${p[4]}" stop-opacity="0"/><stop offset="45%" stop-color="${p[3]}" stop-opacity=".75"/><stop offset="100%" stop-color="${p[2]}" stop-opacity="0"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${id}k)"/>${stars(r, 90, hy, p[4])}`;
+  let band = '<g style="mix-blend-mode:screen" filter="url(#' + id + 'f)">';
+  const ribbons = 2 + Math.floor(r() * 3);
+  for (let k = 0; k < ribbons; k++) {
+    const base = 60 + r() * (hy - 160), amp = 20 + r() * 40, freq = 0.01 + r() * 0.02, ph = r() * 6, len = 50 + r() * 80;
+    for (let x = -10; x <= W + 10; x += 3) {
+      const y = base + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 2.7 + ph) * amp * 0.3;
+      band += `<rect x="${f(x)}" y="${f(y)}" width="2.4" height="${f(len * (0.6 + 0.4 * Math.sin(x * 0.05 + k)))}" fill="url(#${id}a)" opacity="${f(0.35 + r() * 0.4)}"/>`;
+    }
+  }
+  band += '</g>';
+  out += band;
+  if (water) {
+    out += `<rect y="${f(hy)}" width="${W}" height="${f(H - hy)}" fill="${p[0]}"/>`;
+    out += `<g transform="translate(0 ${f(hy * 2)}) scale(1 -1)" opacity=".35" filter="url(#${id}s)">${band}</g>`;
+    for (let i = 0; i < 25; i++) out += `<rect x="${f(r() * W)}" y="${f(hy + 4 + r() * (H - hy - 8))}" width="${f(15 + r() * 50)}" height="1" fill="${p[3]}" opacity="${f(0.15 + r() * 0.3)}"/>`;
+  } else {
+    let d = `M0 ${H} L0 ${f(hy)}`;
+    for (let x = 0; x <= W; x += 12) d += ` L${x} ${f(hy - Math.abs(Math.sin(x / (30 + r() * 30) + r())) * 50 - r() * 8)}`;
+    out += `<path d="${d} L${W} ${H} Z" fill="${p[0]}"/>`;
+  }
+  return out + finish(id, p, { canvas: 0.25, grain: 0.18, glaze: 0.05 });
+}
+
+/** Veils: translucent curtains of light falling through the dark. */
+function veils(r, p, id) {
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [100, p[1]]])}
+<linearGradient id="${id}c2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${p[3]}" stop-opacity=".9"/><stop offset="45%" stop-color="${p[2]}" stop-opacity=".45"/><stop offset="100%" stop-color="${p[2]}" stop-opacity="0"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${id}k)"/>`;
+  const lx = 40 + r() * 220;
+  out += `<g style="mix-blend-mode:screen"><ellipse cx="${f(lx)}" cy="-20" rx="220" ry="160" fill="url(#${id}g)" opacity=".8"/></g>`;
+  out += `<g style="mix-blend-mode:screen" filter="url(#${id}f)">`;
+  const n = 7 + Math.floor(r() * 8);
+  for (let i = 0; i < n; i++) {
+    const x = lx - 140 + r() * 280, w = 6 + r() * 34, sway = (r() - 0.5) * 80, top = -20 + r() * 60, bottom = 260 + r() * 160;
+    out += `<path d="M${f(x)} ${f(top)} C${f(x + sway)} ${f(top + 120)} ${f(x - sway)} ${f(bottom - 120)} ${f(x + sway * 0.5)} ${f(bottom)} L${f(x + w + sway * 0.5)} ${f(bottom)} C${f(x + w - sway)} ${f(bottom - 120)} ${f(x + w + sway)} ${f(top + 120)} ${f(x + w)} ${f(top)} Z" fill="url(#${id}c2)" opacity="${f(0.25 + r() * 0.45)}"/>`;
+  }
+  out += '</g>';
+  if (r() < 0.6) {
+    const fx = 70 + r() * 160, fy = 330 + r() * 30;
+    out += `<g style="mix-blend-mode:screen"><circle cx="${f(fx)}" cy="${f(fy - 30)}" r="70" fill="url(#${id}h)" opacity=".7"/></g><ellipse cx="${f(fx)}" cy="${f(fy - 32)}" rx="4.5" ry="5.5" fill="${p[0]}"/><path d="M${f(fx - 6)} ${f(fy)} Q${f(fx)} ${f(fy - 30)} ${f(fx + 6)} ${f(fy)} Z" fill="${p[0]}"/>`;
+  }
+  out += motes(id, r, 12 + Math.floor(r() * 14), p[4]);
+  return out + finish(id, p, { canvas: 0.3, grain: 0.18, glaze: 0.06 });
+}
+
+/** Nebula: clouds of coloured gas, a newborn star at their heart. */
+function nebula(r, p, id) {
+  const sx = 60 + r() * 180, sy = 80 + r() * 240;
+  let out = `<defs><filter id="${id}d" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="${f(0.008 + r() * 0.01)}" numOctaves="3" seed="${Math.floor(r() * 99)}"/><feDisplacementMap in="SourceGraphic" scale="${f(60 + r() * 60)}"/><feGaussianBlur stdDeviation="6"/></filter></defs>
+<rect width="${W}" height="${H}" fill="${p[0]}"/>${stars(r, 160, H, p[4])}<g style="mix-blend-mode:screen" filter="url(#${id}d)">`;
+  for (let i = 0; i < 16; i++) out += `<ellipse cx="${f(sx + (r() - 0.5) * 240)}" cy="${f(sy + (r() - 0.5) * 280)}" rx="${f(20 + r() * 70)}" ry="${f(12 + r() * 50)}" fill="${pickOf(r, [p[1], p[2], p[3], p[2]])}" opacity="${f(0.35 + r() * 0.4)}"/>`;
+  out += '</g>';
+  out += sun(id, sx, sy, 4 + r() * 4, p[4], '#ffffff');
+  out += `<g style="mix-blend-mode:screen" stroke="#fff" opacity=".8"><line x1="${f(sx - 40)}" y1="${f(sy)}" x2="${f(sx + 40)}" y2="${f(sy)}" stroke-width=".8"/><line x1="${f(sx)}" y1="${f(sy - 40)}" x2="${f(sx)}" y2="${f(sy + 40)}" stroke-width=".8"/></g>`;
+  return out + finish(id, p, { canvas: 0.1, grain: 0.15, glaze: 0.03 });
+}
+
+/** A sea of clouds, peaks breaking through, the light above it all. */
+function cloudsea(r, p, id) {
+  const cy0 = 200 + r() * 90, sx = 40 + r() * 220, sy = 60 + r() * (cy0 - 110);
+  let out = `<defs>${sky(`${id}k`, [[0, p[1]], [60, p[2]], [100, p[3]]])}</defs><rect width="${W}" height="${H}" fill="url(#${id}k)"/>`;
+  out += sun(id, sx, sy, 10 + r() * 10, p[4], '#fffdf6');
+  out += rays(id, r, sx, sy, p[4], 6, 2.2);
+  for (let k = 0; k < 2 + Math.floor(r() * 3); k++) {
+    const px = r() * W, ph = 60 + r() * 90;
+    const lw = 60 + r() * 50, rw = 60 + r() * 60;
+    out += `<g filter="url(#${id}f)" opacity="${f(0.6 + r() * 0.3)}"><path d="M${f(px - lw)} ${f(cy0 + 10)} Q${f(px - lw * 0.4)} ${f(cy0 - ph * 0.55)} ${f(px)} ${f(cy0 - ph)} Q${f(px + rw * 0.35)} ${f(cy0 - ph * 0.6)} ${f(px + rw)} ${f(cy0 + 10)} Z" fill="${p[1]}"/>
+<path d="M${f(px)} ${f(cy0 - ph)} Q${f(px + rw * 0.35)} ${f(cy0 - ph * 0.6)} ${f(px + rw)} ${f(cy0 + 10)} L${f(px + rw * 0.3)} ${f(cy0 + 10)} Q${f(px + 6)} ${f(cy0 - ph * 0.5)} ${f(px)} ${f(cy0 - ph)} Z" fill="${p[4]}" opacity=".35"/></g>`;
+  }
+  for (let row = 0; row < 5; row++) {
+    const y = cy0 + row * 38;
+    out += `<g filter="url(#${id}m)">`;
+    for (let i = 0; i < 9; i++) out += `<circle cx="${f(i * 38 + (r() - 0.5) * 30)}" cy="${f(y + (r() - 0.5) * 16)}" r="${f(26 + r() * 22)}" fill="${row % 2 ? p[3] : p[4]}" opacity="${f(0.55 + row * 0.08)}"/>`;
+    out += '</g>';
+  }
+  out += motes(id, r, 6, '#ffffff', [0, 0, W, cy0]);
+  return out + finish(id, p, { canvas: 0.35, grain: 0.14, glaze: 0.1 });
+}
+
+/** A nave of light: tall arches, and light falling slant across the floor. */
+function cathedral(r, p, id) {
+  const n = 2 + Math.floor(r() * 3), gap = W / n, ang = (r() - 0.5) * 0.9;
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [100, p[1]]])}</defs><rect width="${W}" height="${H}" fill="url(#${id}k)"/>`;
+  for (let i = 0; i < n; i++) {
+    const cx = gap * (i + 0.5), w = gap * (0.32 + r() * 0.12), top = 40 + r() * 40, bot = 230 + r() * 30;
+    out += `<g style="mix-blend-mode:screen"><path d="M${f(cx - w / 2)} ${f(bot)} V${f(top + w)} Q${f(cx - w / 2)} ${f(top)} ${f(cx)} ${f(top - 10)} Q${f(cx + w / 2)} ${f(top)} ${f(cx + w / 2)} ${f(top + w)} V${f(bot)} Z" fill="${p[4]}" opacity="${f(0.55 + r() * 0.35)}" filter="url(#${id}f)"/>
+<polygon points="${f(cx - w / 2)},${f(bot)} ${f(cx + w / 2)},${f(bot)} ${f(cx + w / 2 + Math.tan(ang) * 200 + 50)},${H} ${f(cx - w / 2 + Math.tan(ang) * 200 - 30)},${H}" fill="${p[3]}" opacity=".28" filter="url(#${id}s)"/></g>`;
+  }
+  out += `<rect y="${f(330 + r() * 20)}" width="${W}" height="80" fill="${p[0]}" opacity=".55"/>`;
+  out += motes(id, r, 26, p[4]);
+  return out + finish(id, p, { canvas: 0.45, grain: 0.2, glaze: 0.06 });
+}
+
+/** Bloom: a flower of light opening, petal over petal. */
+function bloom(r, p, id) {
+  const cx = 110 + r() * 80, cy = 150 + r() * 110, layers = 2 + Math.floor(r() * 3), rot = r() * 360;
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [100, p[1]]])}<radialGradient id="${id}pe" cx="50%" cy="85%" r="90%"><stop offset="0%" stop-color="${p[4]}"/><stop offset="55%" stop-color="${p[3]}" stop-opacity=".8"/><stop offset="100%" stop-color="${p[2]}" stop-opacity=".05"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${id}k)"/><g style="mix-blend-mode:screen"><circle cx="${f(cx)}" cy="${f(cy)}" r="170" fill="url(#${id}g)" opacity=".5"/></g>`;
+  for (let l = layers; l > 0; l--) {
+    const n = 5 + Math.floor(r() * 9), len = 30 + l * (22 + r() * 14), wid = len * (0.22 + r() * 0.2);
+    out += `<g style="mix-blend-mode:screen" transform="rotate(${f(rot + l * 13)} ${f(cx)} ${f(cy)})">`;
+    for (let i = 0; i < n; i++) out += `<ellipse cx="${f(cx)}" cy="${f(cy - len / 2)}" rx="${f(wid)}" ry="${f(len / 2)}" fill="url(#${id}pe)" opacity="${f(0.45 + r() * 0.3)}" transform="rotate(${f((360 / n) * i)} ${f(cx)} ${f(cy)})"/>`;
+    out += '</g>';
+  }
+  out += sun(id, cx, cy, 5 + r() * 5, p[4], '#ffffff');
+  out += motes(id, r, 10 + Math.floor(r() * 10), p[4]);
+  return out + finish(id, p, { canvas: 0.3, grain: 0.15, glaze: 0.05 });
+}
+
+/** Silk: ribbons of light drifting through the dark. */
+function silk(r, p, id) {
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [100, p[1]]])}</defs><rect width="${W}" height="${H}" fill="url(#${id}k)"/><g style="mix-blend-mode:screen" fill="none">`;
+  const ribbons = 1 + Math.floor(r() * 3);
+  for (let k = 0; k < ribbons; k++) {
+    const y0 = r() * H, y1 = r() * H, c1 = [r() * W, r() * H], c2 = [r() * W, r() * H], c = pickOf(r, [p[2], p[3], p[4]]);
+    for (let i = 0; i < 26; i++) {
+      const o = i * (2 + r() * 1.5);
+      out += `<path d="M-20 ${f(y0 + o)} C${f(c1[0])} ${f(c1[1] + o)} ${f(c2[0])} ${f(c2[1] + o * 1.4)} ${W + 20} ${f(y1 + o * 0.8)}" stroke="${c}" stroke-width=".7" opacity="${f(0.15 + Math.sin((i / 26) * Math.PI) * 0.55)}"/>`;
+    }
+  }
+  out += '</g>';
+  out += `<g style="mix-blend-mode:screen" filter="url(#${id}x)" opacity=".35"><rect width="${W}" height="${H}" fill="url(#${id}g)"/></g>`;
+  out += motes(id, r, 8 + Math.floor(r() * 12), '#ffffff');
+  return out + finish(id, p, { canvas: 0.15, grain: 0.16, glaze: 0.04 });
+}
+
+/** Mirror: someone standing on water so still it holds the whole sky. */
+function mirror(r, p, id) {
+  const hy = 200 + r() * 80, mx = 50 + r() * 200, my = 50 + r() * (hy - 110), crescent = r() < 0.5;
+  let out = `<defs>${sky(`${id}k`, [[0, p[1]], [100, p[3]]])}</defs><rect width="${W}" height="${f(hy)}" fill="url(#${id}k)"/>
+<g transform="translate(0 ${f(hy * 2)}) scale(1 -1)"><rect width="${W}" height="${f(hy)}" fill="url(#${id}k)"/></g>`;
+  const orb = crescent
+    ? `<circle cx="${f(mx)}" cy="${f(my)}" r="20" fill="${p[4]}"/><circle cx="${f(mx + 8)}" cy="${f(my - 5)}" r="18" fill="${p[1]}"/>`
+    : `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(10 + r() * 14)}" fill="${p[4]}"/>`;
+  out += `<g style="mix-blend-mode:screen"><circle cx="${f(mx)}" cy="${f(my)}" r="90" fill="url(#${id}h)" opacity=".6"/></g>${orb}`;
+  out += `<g opacity=".5" transform="translate(0 ${f(hy * 2)}) scale(1 -1)" filter="url(#${id}f)">${orb}</g>`;
+  out += stars(r, 30, hy - 20, p[4]);
+  out += `<rect y="${f(hy - 0.6)}" width="${W}" height="1.2" fill="${p[4]}" opacity=".8"/>`;
+  out += mist(id, r, hy - 15, 30, p[4], 6, 0.4);
+  const fx = 40 + r() * 220, scale = 0.7 + r() * 0.8;
+  const fig = `<g transform="translate(${f(fx)} ${f(hy)}) scale(${f(scale)})"><ellipse cx="0" cy="-34" rx="4.5" ry="5.5" fill="${p[0]}"/><path d="M-6 0 Q-5 -26 0 -28 Q5 -26 6 0 Z" fill="${p[0]}"/></g>`;
+  out += fig + `<g opacity=".35" transform="translate(0 ${f(hy * 2)}) scale(1 -1)">${fig}</g>`;
+  if (r() < 0.6) out += `<g style="mix-blend-mode:screen"><circle cx="${f(fx)}" cy="${f(hy - 34 * scale)}" r="${f(14 * scale)}" fill="none" stroke="${p[4]}" stroke-width="1" opacity=".8"/></g>`;
+  return out + finish(id, p, { canvas: 0.25, grain: 0.15, glaze: 0.08 });
+}
+
+/** Orbs: spheres of light floating, each holding its own glow. */
+function orbs(r, p, id) {
+  let out = `<defs>${sky(`${id}k`, [[0, p[0]], [55, p[1]], [100, p[2]]])}<radialGradient id="${id}sp" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/><stop offset="30%" stop-color="${p[4]}" stop-opacity=".55"/><stop offset="80%" stop-color="${p[3]}" stop-opacity=".12"/><stop offset="100%" stop-color="${p[4]}" stop-opacity=".5"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${id}k)"/>`;
+  const n = 3 + Math.floor(r() * 9);
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * H, rad = 6 + r() ** 2 * 60;
+    out += `<g style="mix-blend-mode:screen"><circle cx="${f(x)}" cy="${f(y)}" r="${f(rad * 2.4)}" fill="url(#${id}h)" opacity=".35"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(rad)}" fill="url(#${id}sp)"/></g>`;
+  }
+  out += mist(id, r, 220 + r() * 120, 60, p[3], 6, 0.3);
+  return out + finish(id, p, { canvas: 0.2, grain: 0.15, glaze: 0.05 });
+}
+
+/** A garden of light: a field painted in dabs, no sun, only glow. */
+function garden(r, p, id) {
+  const hy = 120 + r() * 120;
+  let out = `<defs>${sky(`${id}k`, [[0, p[3]], [100, p[4]]])}${sky(`${id}w`, [[0, p[2]], [100, p[1]]])}</defs><rect width="${W}" height="${f(hy)}" fill="url(#${id}k)"/><rect y="${f(hy)}" width="${W}" height="${f(H - hy)}" fill="url(#${id}w)"/>`;
+  out += mist(id, r, hy - 20, 40, p[4], 7, 0.6);
+  for (let i = 0; i < 420; i++) {
+    const y = hy + r() ** 0.7 * (H - hy), x = r() * W, depth = (y - hy) / (H - hy), size = 1 + depth * 5;
+    out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(size * (0.5 + r()))}" fill="${pickOf(r, [p[3], p[4], p[2], '#ffffff'])}" opacity="${f(0.35 + r() * 0.5)}"/>`;
+  }
+  for (let i = 0; i < 90; i++) out += `<ellipse cx="${f(r() * W)}" cy="${f(r() * hy)}" rx="${f(2 + r() * 4)}" ry="${f(1 + r() * 2)}" fill="${pickOf(r, [p[4], '#ffffff', p[3]])}" opacity="${f(0.15 + r() * 0.3)}"/>`;
+  out += motes(id, r, 10, '#ffffff', [0, hy - 60, W, 200]);
+  return out + finish(id, p, { glaze: 0.12, canvas: 0.55 });
+}
+
+// Each movement draws from several scenes; its own signature scene comes up most often.
+const SCENES = {
+  Impressionism: [impressionism, garden, cloudsea, mirror, veils],
+  Expressionism: [expressionism, aurora, silk, nebula, veils],
+  Abstract: [abstract, nebula, silk, bloom, orbs],
+  Minimalism: [minimalism, mirror, orbs, veils, cloudsea],
+  'Pop Art': [popArt, bloom, orbs, silk],
+  Realism: [realism, cloudsea, aurora, cathedral, mirror],
+  Surrealism: [surrealism, orbs, mirror, cathedral, veils],
+  Cubism: [cubism, bloom, cathedral, nebula],
+  Futurism: [futurism, silk, nebula, aurora],
+  Vaporwave: [vaporwave, aurora, orbs, mirror, silk, veils],
+};
+function sceneFor(style, r) {
+  const list = SCENES[style] || SCENES.Surrealism;
+  return list[Math.floor(r() * list.length)];
+}
+
+// ——— Colour: every work gets its own palette, tuned to its movement's feeling ———
+
+const hex = (h, s, l) => {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const c = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
+  return `#${c(0)}${c(8)}${c(4)}`;
+};
+// hues: ranges to draw the base hue from (none = any); sat: saturation range; shift: how far the lights drift.
+const PROFILES = {
+  Impressionism: { sat: [40, 70], shift: [-50, 50] },
+  Expressionism: { sat: [55, 85], shift: [-80, 80] },
+  Abstract: { sat: [45, 85], shift: [-120, 120] },
+  Minimalism: { sat: [8, 35], shift: [-30, 30] },
+  'Pop Art': { sat: [65, 90], shift: [-160, 160] },
+  Realism: { hues: [[15, 50], [190, 235], [80, 140]], sat: [30, 60], shift: [-40, 40] },
+  Surrealism: { sat: [40, 75], shift: [-90, 90] },
+  Cubism: { hues: [[20, 50], [200, 230], [340, 380]], sat: [30, 60], shift: [-40, 40] },
+  Futurism: { sat: [70, 100], shift: [-140, 140] },
+  Vaporwave: { hues: [[250, 340], [160, 210], [20, 40]], sat: [50, 85], shift: [-90, 90] },
+};
+export function moodPalette(art, r) {
+  const pr = PROFILES[art.style] || PROFILES.Surrealism;
+  const range = pr.hues ? pickOf(r, pr.hues) : [0, 360];
+  const h = range[0] + r() * (range[1] - range[0]);
+  const s = pr.sat[0] + r() * (pr.sat[1] - pr.sat[0]);
+  const d = pr.shift[0] + r() * (pr.shift[1] - pr.shift[0]);
+  const accent = r() < 0.25 ? 180 : 0; // now and then, a complementary light
+  return [hex(h, s * 0.6, 6 + r() * 7), hex(h + d * 0.4, s * 0.7, 20 + r() * 12), hex(h + d, s, 44 + r() * 14),
+    hex(h + d * 1.5 + accent, s * 0.9, 68 + r() * 12), hex(h + d * 2 + accent, Math.min(90, s + 10) * 0.6, 91 + r() * 6)];
+}
+
+/** A last breath of the ethereal over some works: drifting light, threads, or a halo. */
+function ethereal(r, p, id) {
+  const k = r();
+  if (k < 0.3) return motes(id, r, 6 + Math.floor(r() * 10), '#ffffff');
+  if (k < 0.45) {
+    let out = '<g style="mix-blend-mode:screen" stroke-linecap="round">';
+    for (let i = 0; i < 12; i++) { const x = r() * W, y = r() * H * 0.6; out += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x + (r() - 0.5) * 10)}" y2="${f(y + 40 + r() * 120)}" stroke="${p[4]}" stroke-width=".6" opacity="${f(0.2 + r() * 0.4)}"/>`; }
+    return `${out}</g>`;
+  }
+  if (k < 0.6) return `<g style="mix-blend-mode:screen"><circle cx="${f(60 + r() * 180)}" cy="${f(60 + r() * 200)}" r="${f(30 + r() * 70)}" fill="none" stroke="${p[4]}" stroke-width=".8" opacity=".45" filter="url(#${id}f)"/></g>`;
+  return '';
+}
+
+function generatorFor(art, r) {
+  const scene = sceneFor(art.style, r);
   switch (art.category) {
     case 'sculpture': return sculpture;
     case 'street': return street;
-    case 'digital': case 'ai': case 'nft': return withMotes(movement);
-    case 'mixed': return (r, p, id) => movement(r, p, id) + goldLeaf(r, p);
-    default: return movement;
+    case 'digital': case 'ai': case 'nft': return withMotes(scene);
+    case 'mixed': return (rr, p, id) => scene(rr, p, id) + goldLeaf(rr);
+    default: return scene;
   }
-}
-
-export function moodPalette(art, r) {
-  return pickOf(r, MOOD_PALETTES[art.style] || MOOD_PALETTES.Surrealism);
 }
 
 /** An Original as standalone SVG markup. */
@@ -456,7 +681,8 @@ export function luminousSVG(art) {
   const r = mulberry32(hashString(`${art.id}${art.title}luminous`));
   const p = moodPalette(art, r);
   const id = `l${art.id.replace(/[^a-z0-9]/gi, '')}`;
-  const body = generatorFor(art)(r, p, id, art);
+  let body = generatorFor(art, r)(r, p, id, art) + ethereal(r, p, id);
+  if (r() < 0.5 && art.category !== 'street') body = `<g transform="translate(${W} 0) scale(-1 1)">${body}</g>`; // mirrored compositions
   const svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(art.title)}"><defs>${baseDefs(id, p)}</defs>${body}</svg>`;
   cache.set(art.id, svg);
   return svg;
