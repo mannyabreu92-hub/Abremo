@@ -1,4 +1,5 @@
 // Share pages: abremi.app/art/ID, /artist/ID, /movement/SLUG, and the Foundations pages /foundations, /master/SLUG, /museum.
+// Also /collection/ID for a member's public collection, while the collection_share switch is on (0029).
 // The app lives behind "#" addresses, which link previews (WhatsApp, iMessage, Instagram, X) and
 // search engines can't read. These small server pages carry the work's or artist's picture, title
 // and description as preview tags and plain text, then send people on to the same page in the app.
@@ -48,7 +49,7 @@ export function sharePageHTML(p) {
 <html lang="${esc(lang)}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(p.title)}</title>
-<meta name="description" content="${esc(p.description)}">
+${p.noindex ? '<meta name="robots" content="noindex">\n' : ''}<meta name="description" content="${esc(p.description)}">
 <link rel="canonical" href="${esc(url)}">
 ${(p.alternates || []).map((l) => `<link rel="alternate" hreflang="${esc(l)}" href="${esc(`${SITE}/${l === 'en' ? '' : `${l}/`}${path}`)}">`).join('\n')}${p.alternates?.length ? `\n<link rel="alternate" hreflang="x-default" href="${esc(`${SITE}/${path}`)}">\n` : ''}<meta property="og:site_name" content="Abremi">
 <meta property="og:type" content="${p.kind === 'artist' ? 'profile' : 'article'}">
@@ -195,12 +196,45 @@ export function notFoundHTML() {
 </head><body><main><h1>Page not found</h1><p>The work may have been removed or isn’t released yet. <a href="/">Go to Abremi</a></p></main></body></html>`;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A member's public collection (only while the collection_share switch is on). Private collections are never
+ * returned by public_collection, so they are a not-found page. Not for search engines: it's a member's own curation. */
+export async function collectionShare(db, id) {
+  if (!UUID_RE.test(id)) return { status: 404, html: notFoundHTML() };
+  if (!db.ready) return { status: 404, html: notFoundHTML() };
+  try {
+    const flags = await db.get('rpc/feature_flags', '');
+    if (!flags?.collection_share) return { status: 404, html: notFoundHTML() };
+    const c = await db.get('rpc/public_collection', `p_id=${encodeURIComponent(id)}`);
+    if (!c?.id || c.is_private) return { status: 404, html: notFoundHTML() };
+    const ids = (c.items || []).slice(0, 24);
+    const works = ids.length ? await db.get('artworks', `id=in.(${ids.map((x) => `"${encodeURIComponent(String(x).replace(/"/g, ''))}"`).join(',')})&select=id,title,image_path,thumb_path,width,height,artist:artists(name)`) : [];
+    const byId = Object.fromEntries(works.map((w) => [w.id, w]));
+    const ordered = ids.map((x) => byId[x]).filter(Boolean);
+    const cover = ordered.find((w) => w.image_path || w.thumb_path);
+    const image = db.storage(cover?.image_path || cover?.thumb_path);
+    const n = (c.items || []).length;
+    const by = c.owner_name ? `A collection by ${c.owner_name}` : 'A collection';
+    const count = `${n} work${n === 1 ? '' : 's'}`;
+    return { status: 200, html: sharePageHTML({
+      kind: 'collection', id: c.id, noindex: true, title: `${c.name} — Abremi`, description: clip(c.description || `${by} on Abremi: ${count}.`, 200),
+      image, imageAlt: cover ? `${cover.title}${cover.artist?.name ? ` by ${cover.artist.name}` : ''}` : c.name, width: cover?.width, height: cover?.height,
+      heading: c.name, sub: `${by} · ${count}`, body: clip(c.description, 600),
+      list: ordered.map((w) => ({ text: `${w.title}${w.artist?.name ? ` — ${w.artist.name}` : ''}`, url: `/art/${encodeURIComponent(w.id)}` })),
+      jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: c.name, url: `${SITE}/collection/${c.id}`, ...(c.description ? { description: clip(c.description, 600) } : {}), ...(image ? { image } : {}) },
+    }) };
+  } catch {
+    return { status: 404, html: notFoundHTML() };
+  }
+}
+
 /** deps as catalogReader → async (kind, id) => { status, html } */
 export function createShare(deps) {
   const db = catalogReader(deps);
   return async function share(kind, id, lang = 'en') {
     if (['foundations', 'museum', 'master'].includes(kind)) return foundationsShare(kind, id || '', lang || 'en');
     if (kind === 'featured') return featuredShare(id || '', lang || 'en');
+    if (kind === 'collection') return collectionShare(db, id || '');
     if (!['art', 'artist', 'movement'].includes(kind) || !ID_RE.test(id || '')) return { status: 404, html: notFoundHTML() };
     const classic = kind === 'movement' && classicBySlug(id);
     if (classic) {

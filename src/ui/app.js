@@ -5146,7 +5146,10 @@ const ACTIONS = {
   },
   'share-collection': async (el) => {
     const c = state.collections.find((x) => x.id === el.dataset.v) || sharedCollections.get(el.dataset.v)?.data;
-    const url = `${location.origin}${location.pathname}#collection/${encodeURIComponent(el.dataset.v)}`;
+    // With the collection_share switch on, a link that shows the collection in previews (api/share.js).
+    const url = featureOn('collection_share') && /^[0-9a-f-]{36}$/i.test(el.dataset.v)
+      ? `${location.origin}/collection/${encodeURIComponent(el.dataset.v)}`
+      : `${location.origin}${location.pathname}#collection/${encodeURIComponent(el.dataset.v)}`;
     try {
       if (navigator.share) await navigator.share({ title: `${c?.name || 'A collection'} on Abremi`, url });
       else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
