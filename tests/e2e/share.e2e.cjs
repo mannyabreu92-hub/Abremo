@@ -70,7 +70,7 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.match(sitemap.headers()['content-type'], /xml/);
   assert.match(await sitemap.text(), /<urlset[\s\S]*https:\/\/abremi\.app\//);
   const home = await (await page.request.get(BASE)).text();
-  assert.match(home, /property="og:image" content="https:\/\/abremi\.app\/icons\/screenshot-wide\.jpg"/);
+  assert.match(home, /property="og:image" content="https:\/\/abremi\.app\/brand\/share\.png"/);
   step('robots.txt points to the sitemap; the home page has preview tags');
 
   assert.deepEqual(errors, []);

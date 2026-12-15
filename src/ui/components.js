@@ -5,6 +5,7 @@ import { artSVG } from './art.js';
 import { categoryById, countryByCode, PALETTES } from '../core/seed.js';
 import { t, locale, regionName } from './i18n.js';
 import { flagOf } from '../core/countries.js';
+import { markSVG } from './brand-mark.js';
 
 export { t };
 /** A medium's or movement's name in the current language. */
@@ -59,15 +60,12 @@ const P = {
   folderPlus: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 11v6M9 14h6"/>',
 };
 
-/** The ABREMI symbol: a geometric A (solid left stroke, fine right stroke, offset crossbar). Flat, no gradient. */
-export const ABREMI_SYMBOL_PATHS = '<path d="M15.3 3.2 3.6 28.8h6.2L17.9 9.6z"/><path d="M16.4 3.2h2.1l10 25.6h-2.2z"/><path d="M10.6 20.3h13.4l.6 1.7H10z"/>';
-
+/** The Abremi mark: an A in two brushstrokes with lamplight in the seam (see src/ui/brand-mark.js). */
 export function AbremiSymbol(size = 28, label = '') {
-  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
-  return `<svg class="abremi-symbol" width="${size}" height="${size}" viewBox="0 0 32 32" fill="currentColor" ${a11y}>${ABREMI_SYMBOL_PATHS}</svg>`;
+  return markSVG({ size, label, seam: size <= 18 ? 1.6 : 1 });
 }
 
-export function AbremiLogo({ size = 26 } = {}) {
+export function AbremiLogo({ size = 30 } = {}) {
   return `<span class="abremi-logo">${AbremiSymbol(size)}<span class="brand-word">Abremi</span></span>`;
 }
 
