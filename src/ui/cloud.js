@@ -197,6 +197,14 @@ export async function createSupabaseCloud(url, key) {
       return Array.isArray(rows) ? rows[0] : rows;
     },
 
+    /** Feature switches (0029): { key: true/false }. Older databases have none, so everything stays off. */
+    async featureFlags() {
+      const { data, error } = await sb.rpc('feature_flags');
+      return error ? {} : (data || {});
+    },
+    async adminFeatureFlags() { return check(await sb.rpc('admin_feature_flags')); },
+    async setFeatureFlag(key, on) { check(await sb.rpc('admin_set_feature_flag', { p_key: key, p_on: on })); },
+
     async updateProfile(fields) {
       if (!user) throw new Error('Sign in first');
       return check(await sb.from('profiles').update(fields).eq('id', user.id).select().single());
