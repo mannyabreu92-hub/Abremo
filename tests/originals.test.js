@@ -91,3 +91,19 @@ test('no two Originals look alike, and they are painted in many different hands'
   const grounds = svgs.map((s) => s.match(/<rect x="-12" y="-12" width="324" height="424" fill="(#[0-9a-f]{6})"/)[1]);
   assert.ok(new Set(grounds).size > svgs.length * 0.6, `${new Set(grounds).size} distinct grounds`);
 });
+
+test('Originals are dealt their scenes in turn: neighbours in a movement never share a scene, and repeats come at another time of day', async () => {
+  const { sceneKey } = await import('../src/ui/art-painted.js');
+  const byStyle = {};
+  for (const w of originals.artworks) (byStyle[w.style] ||= []).push(w);
+  for (const [style, works] of Object.entries(byStyle)) {
+    assert.deepEqual(works.map((w) => w.variant), works.map((_, i) => i), `${style}: variants in order`);
+    const keys = works.map(sceneKey);
+    const n = keys[0].scenes;
+    assert.ok(n >= 6, `${style} has ${n} scenes`);
+    for (let i = 0; i + n <= keys.length; i++) {
+      assert.equal(new Set(keys.slice(i, i + n).map((k) => k.scene)).size, n, `${style}: any ${n} in a row are all different scenes`);
+    }
+    for (let i = n; i < keys.length; i++) assert.notEqual(keys[i].time, keys[i - n].time, `${style}: a repeated scene comes at another time of day`);
+  }
+});

@@ -38,6 +38,7 @@ export function originalsCatalog(catalog) {
     for (const w of works) n[w[key]] = (n[w[key]] || 0) + 1;
     return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   };
+  const seen = {};
   const studio = {
     id: STUDIO_ID,
     name: STUDIO_NAME,
@@ -54,8 +55,11 @@ export function originalsCatalog(catalog) {
   return {
     ...catalog,
     artists: [studio],
+    // variant: the work's turn within its movement, so the painter deals scenes in order and
+    // neighbouring works never share one.
     artworks: works.map((w) => ({
       ...w,
+      variant: (seen[w.style] = (seen[w.style] ?? -1) + 1),
       artistId: STUDIO_ID,
       medium: STUDIO_MEDIUM,
       mood: moodOf(w.style),
