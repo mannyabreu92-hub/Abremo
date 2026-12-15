@@ -43,6 +43,12 @@ window.__abremiCloud = async () => {
   // Same rules as 0007: own work and moderator-excluded reactions don't count; neither do self-follows.
   const ownerOf = (db, artworkId) => db.uploads.find((u) => u.id === artworkId)?.owner || null;
   const counted = (db) => db.reactions.filter((r) => !r.excluded && ownerOf(db, r.artwork_id) !== r.user_id);
+  const ctxWorks = (rows) => {
+    const m = {};
+    for (const r of rows) { const w = (m[r.artwork_id] ||= { id: r.artwork_id, people: new Set(), admirations: 0, treasures: 0 }); w.people.add(r.user_id); if (r.kind === 'like') w.admirations++; else w.treasures++; }
+    return Object.values(m).map((w) => ({ ...w, people: w.people.size }))
+      .sort((a, b) => b.people - a.people || b.treasures - a.treasures || a.id.localeCompare(b.id)).slice(0, 20);
+  };
   const countedFollows = (db) => db.follows.filter((f) => f.artist_id !== `m_${f.user_id}`);
   const scoresOf = (db) => {
     const now = Date.now(), m = {};
@@ -1378,6 +1384,25 @@ window.__abremiCloud = async () => {
       const owner = Object.keys(db.tasteShares || {}).find((u) => db.tasteShares[u] === shareId);
       if (!owner) return null;
       return { name: profileOf(db, owner).name, choices: (db.tasteChoices || []).filter((c) => c.user === owner).map(({ winner, loser }) => ({ winner, loser })) };
+    },
+    // ——— 0031: contextual rankings (same rules as the migration: people counts, member works only) ———
+    async risingThisWeek() {
+      const db = load(), day = 86400000, now = Date.now();
+      const ok = (id) => db.uploads.some((u) => u.id === id && mvVisible(u) && now - Date.parse(u.created_at) <= 30 * day);
+      const recent = counted(db).filter((r) => (r.kind === 'like' || r.kind === 'super') && now - (r.time ?? now) <= 7 * day && ok(r.artwork_id));
+      return { from: new Date(now - 7 * day).toISOString(), to: new Date(now).toISOString(), contributors: new Set(recent.map((r) => r.user_id)).size, works: ctxWorks(recent) };
+    },
+    async audienceRanking(ids) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 1000) throw new Error('Choose a medium or movement');
+      const db = load(), day = 86400000, now = Date.now(), set = new Set(ids);
+      const rows = counted(db).filter((r) => (r.kind === 'like' || r.kind === 'super') && now - (r.time ?? now) <= 90 * day);
+      const per = {};
+      for (const r of rows) if (set.has(r.artwork_id)) per[r.user_id] = (per[r.user_id] || 0) + 1;
+      const audience = new Set(Object.keys(per).filter((u) => per[u] >= 3));
+      const base = { from: new Date(now - 90 * day).toISOString(), to: new Date(now).toISOString(), audience: audience.size, enough: audience.size >= 5 };
+      if (!base.enough) return { ...base, works: [] };
+      const ok = (id) => db.uploads.some((u) => u.id === id && mvVisible(u));
+      return { ...base, works: ctxWorks(rows.filter((r) => audience.has(r.user_id) && ok(r.artwork_id))).filter((w) => w.people >= 2) };
     },
     async adminFeatureFlags() {
       if (!(load().admins || []).includes(user?.id)) throw new Error('Admins only');

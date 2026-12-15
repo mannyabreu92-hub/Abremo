@@ -107,7 +107,7 @@ const FEATURE_LABELS = {
   signup_profile: ['Profile at sign-up', 'After their first sign-in, new members are asked for their name, country and Fan or Artist.'],
   discovery_loop: ['Discovery loop', 'A “Find your taste” page: pick between two works. Guests can play; picks never change rankings.'],
   taste_map: ['Taste Map', 'On the Find your taste page: what someone leans toward after 10 picks, with reset and opt-in sharing. Needs Discovery loop on.'],
-  context_rankings: ['Contextual rankings', 'Not built yet: switching it on does nothing.'],
+  context_rankings: ['Contextual rankings', 'A “Rankings in context” page linked from Rankings: new work gaining attention this week, and what fans of a medium or movement admire. People counts only; it never changes the Rankings.'],
   collection_share: ['Shareable collections', 'Not built yet: switching it on does nothing.'],
   artist_insights: ['Artist insights', 'Not built yet: switching it on does nothing.'],
 };

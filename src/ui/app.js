@@ -38,6 +38,7 @@ import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from
 import { artistChecklist, inviteFromLink, needsProfileSetup, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
 import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
+import { contextPage } from './views/context.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
@@ -229,6 +230,7 @@ const VIEWS = {
   privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
   foundations: renderFoundations, master: renderMaster, museum: renderMuseum, featured: renderFeatured,
   taste: renderTaste, tastemap: renderSharedTaste, // behind the switches discovery_loop / taste_map (0030)
+  context: renderContext, // behind the switch context_rankings (0031)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -249,14 +251,14 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', context: 'Rankings in context' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -1553,6 +1555,45 @@ async function tastePick(winnerId) {
   nextTastePair();
   if (currentView() === 'taste') renderView();
 }
+// ——— Contextual rankings (switch context_rankings, migration 0031) ———
+// Alongside the Rankings, never replacing them: people counts from the server (totals only), real
+// member works only. With the switch off, this page doesn't exist.
+const ctx = { cache: new Map() };
+const CTX_TTL = 5 * 60 * 1000;
+async function loadContext(key, fetcher) {
+  ctx.cache.set(key, { loading: true, at: Date.now() });
+  let entry;
+  try { entry = { data: await fetcher(), at: Date.now() }; } catch { entry = { failed: true, at: Date.now() }; }
+  ctx.cache.set(key, entry);
+  if (currentView() === 'context') renderView();
+}
+function renderContext(root) {
+  if (!featureOn('context_rankings')) return renderNotFound(root);
+  const [tabRaw, value = ''] = route().param.split('/');
+  const tab = ['new', 'medium', 'movement'].includes(tabRaw) ? tabRaw : 'new';
+  let choices = [], chosen = '', ids = null;
+  if (tab === 'medium') {
+    choices = CATEGORIES.map((c) => ({ href: `#context/medium/${c.id}`, label: t(c.label), on: c.id === value }));
+    const c = categoryById[value];
+    if (c) { chosen = t(c.label); ids = world.artworks.filter((w) => w.category === c.id).map((w) => w.id); }
+  } else if (tab === 'movement') {
+    choices = STYLES.map((s) => ({ href: `#context/movement/${styleSlug(s)}`, label: t(s), on: styleSlug(s) === value }));
+    const s = STYLES.find((x) => styleSlug(x) === value);
+    if (s) { chosen = t(s); ids = world.artworks.filter((w) => w.style === s).map((w) => w.id); }
+  }
+  const key = tab === 'new' ? 'new' : `${tab}/${value}`;
+  let entry = ctx.cache.get(key);
+  if ((tab === 'new' || ids) && (!entry || (!entry.loading && Date.now() - entry.at > CTX_TTL))) {
+    entry = { loading: true };
+    loadContext(key, tab === 'new' ? () => cloud.risingThisWeek() : () => (ids.length ? cloud.audienceRanking(ids.slice(0, 1000)) : Promise.resolve({ audience: 0, enough: false, works: [], from: new Date(Date.now() - 90 * 864e5).toISOString(), to: new Date().toISOString() })));
+  }
+  const data = entry?.data || null;
+  const rows = (data?.works || []).map((r) => {
+    const work = world.artworkById[r.id];
+    return work && !work.sample ? { ...r, work, artistName: world.artistById[work.artistId]?.name } : null;
+  }).filter(Boolean);
+  root.innerHTML = contextPage({ tab, choices, chosen, data, rows, loading: Boolean(entry?.loading), failed: Boolean(entry?.failed) });
+}
 // Foundations: the masters of Dominican art (editorial; never ranked, priced or counted as members).
 function renderFoundations(root) { root.innerHTML = foundationsPage(); }
 function renderMaster(root) { root.innerHTML = masterPage(route().param); }
@@ -2701,6 +2742,7 @@ function renderCharts(root) {
       ${Icon('globe', { size: 26, label: t('Worldwide') })}
     </header>
     <div class="seg seg-gold" role="tablist">${tabs}</div>
+    ${featureOn('context_rankings') ? `<a class="link-arrow ctx-link" href="#context/new">${t('Rankings in context')} ${Icon('arrow', { size: 14 })}</a>` : ''}
     ${body}
     ${COMMUNITY ? `<button class="link-arrow how-ranked" data-act="how-ranked">${Icon('info', { size: 14 })} ${t('How rankings work')}</button>` : ''}
     <p class="fine explainer">${t('<b>Score</b> is popularity: every admiration weighted by who gave it (Fan 1, Artist 3, Critic 5, Collector 9; Treasures count ×{x}). <b>Credible</b> is the share of that score from critics and collectors. Rankings are organic: nobody can pay to move them.', { x: SAVE_MULTIPLIER })}</p>

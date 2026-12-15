@@ -1931,3 +1931,34 @@ a.post-count:hover { color: var(--text); }
   .taste-card-actions .link-arrow { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .taste-pair { transition: none; } }
+
+/* ——— Contextual rankings (switch context_rankings, 0031) ——— */
+.ctx .seg { margin: 4px 0 18px; }
+.ctx .seg a { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: var(--r-pill); font-size: 13.5px; color: var(--text-2); text-decoration: none; transition: color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.ctx .seg a:hover { color: var(--text); }
+.ctx .seg a.is-on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line) inset; }
+.ctx .chip { display: inline-flex; align-items: center; text-decoration: none; }
+.ctx-title-line { margin: 8px 0 14px; }
+.ctx-measure { display: grid; gap: 10px; margin: 0 0 22px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ctx-measure div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+.ctx-measure dt { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--abremi-gold); padding-top: 2px; }
+.ctx-measure dd { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.ctx-list { list-style: none; margin: 0 0 22px; padding: 0; }
+.ctx-row { display: grid; grid-template-columns: 40px 64px 1fr; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ctx-row .lot { font-variant-numeric: tabular-nums; color: var(--text-3, var(--text-2)); font-size: 13px; letter-spacing: .08em; }
+.ctx-thumb { width: 64px; height: 64px; overflow: hidden; border: 1px solid var(--line); padding: 0; background: none; }
+.ctx-thumb img, .ctx-thumb svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ctx-label { display: grid; gap: 2px; min-width: 0; }
+.ctx-title { text-align: left; font-weight: 600; color: var(--text); padding: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-label small { color: var(--text-2); font-size: 12.5px; }
+.ctx-hint { margin: 6px 0 22px; }
+@media (max-width: 640px) {
+  .ctx-measure div { grid-template-columns: 1fr; gap: 2px; }
+  .ctx-row { grid-template-columns: 30px 56px 1fr; gap: 10px; }
+  .ctx-thumb { width: 56px; height: 56px; }
+}
+.ctx .seg a { white-space: nowrap; }
+@media (max-width: 640px) {
+  .ctx .seg { display: flex; width: 100%; }
+  .ctx .seg a { flex: 1 1 0; justify-content: center; padding: 0 8px; font-size: 13px; }
+}
