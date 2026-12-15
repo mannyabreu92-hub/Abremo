@@ -2066,3 +2066,19 @@ a.post-count:hover { color: var(--text); }
   .boot-splash.is-gone { opacity: 0; }
 }
 @keyframes boot-out { to { opacity: 0; visibility: hidden; } }
+
+/* ——— Way-finding: Back bar on every page that isn't a tab ——— */
+.trail { position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top)); z-index: 25;
+  background: rgba(6,5,5,.9); backdrop-filter: saturate(140%) blur(16px); -webkit-backdrop-filter: saturate(140%) blur(16px);
+  border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.trail-inner { max-width: 1280px; margin: 0 auto; padding: 0 var(--gutter); height: 48px; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.trail-back { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; margin-left: -10px;
+  border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; flex: none; }
+.trail-back:hover, .trail-back:focus-visible { border-color: var(--gold); }
+.trail-back .icon { color: var(--gold); }
+.trail-path { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
+.trail-path a { color: var(--text-2); white-space: nowrap; }
+.trail-path a:hover { color: var(--text); }
+.trail-sep { color: var(--muted); }
+.trail-here { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+@media print { .trail { display: none !important; } }

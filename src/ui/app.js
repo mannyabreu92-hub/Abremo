@@ -47,6 +47,7 @@ import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/report
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
+import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, ROOT_VIEWS } from '../core/nav.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
 import {
   esc, fmt, money, flag, countryName, initials, Icon, ArtImage, Avatar, PremiumButton, IconButton, AbremiSymbol,
@@ -328,10 +329,41 @@ function renderView() {
   }
   VIEWS[name]($('#view'));
   document.title = pageTitle(name, route().param);
+  renderTrail(name, route().param);
   const footer = $('#site-footer');
   if (footer) footer.innerHTML = footerHTML(); // on every view
   observeImpressions();
   renderGuide();
+}
+
+// ——— Way-finding: a Back bar on every page that isn't a tab, and where it goes ———
+/** How many steps into the app this history entry is (0 = where the visit started). */
+const navDepth = () => Number(history.state?.abremiDepth) || 0;
+function markNavDepth() {
+  if (history.state?.abremiDepth !== undefined) return; // came back to an entry we already know
+  history.replaceState({ ...(history.state || {}), abremiDepth: lastDepth + 1 }, '');
+}
+let lastDepth = -1;
+function sectionOf(name) {
+  return NAV_SECTION[name] || (ROOT_VIEWS.includes(name) ? name : 'home');
+}
+function renderTrail(name, param) {
+  const view = $('#view');
+  view.querySelector(':scope > .trail')?.remove();
+  if (!isSubPage(name, param) || name === 'notfound') return;
+  const section = sectionOf(name);
+  const sectionLabel = section === 'home' ? t('Home') : section === 'profile' ? t('Me') : t(VIEW_TITLES[section] || section);
+  const here = document.title.replace(/ — Abremi$/, '');
+  view.insertAdjacentHTML('afterbegin', `<nav class="trail" aria-label="${t('Where you are')}"><div class="trail-inner">
+    <button class="trail-back" data-act="back">${Icon('back', { size: 16 })}<span>${t('Back')}</span></button>
+    <span class="trail-path"><a href="#${section}">${esc(sectionLabel)}</a>${here && here !== sectionLabel ? `<span class="trail-sep" aria-hidden="true">›</span><span class="trail-here" aria-current="page">${esc(here)}</span>` : ''}</span>
+  </div></nav>`);
+}
+function goBack() {
+  if (sheetRenderer) { closeSheet(); return; }
+  const { name, param } = route();
+  const to = backTarget(name, param, navDepth(), NAV_SECTION);
+  if (to.history) history.back(); else location.hash = to.hash;
 }
 
 // ——— Analytics (community mode): impressions, artwork views and profile visits of member work ———
@@ -380,6 +412,8 @@ function navigate() {
   // On a page with its own address (/privacy, a mistyped path), going to an app page moves to the home address.
   const hashName = location.hash.slice(1).split('?')[0].split('/')[0];
   if (pathView() && VIEWS[HASH_ALIASES[hashName] || hashName]) history.replaceState(history.state, '', `/${location.hash}`);
+  markNavDepth();
+  lastDepth = navDepth();
   closeSheet();
   closePopovers();
   closeSearch();
@@ -867,16 +901,16 @@ function renderDiscover(root) {
   const rows = discoverRows({ artworks: catalog(), featuredArtists: founding.ids, paidArtists: Object.keys(member.badges || {}),
     interests, category: discover.category });
   const styles = rows.styles.slice(0, discover.styles);
-  const body = [
-    discoverRowHTML({ key: 'featured', eyebrow: t('Chosen by Abremi'), title: t('Featured on Abremi'), works: rows.featured,
+  const body = arrangeDiscover({
+    featured: discoverRowHTML({ key: 'featured', eyebrow: t('Chosen by Abremi'), title: t('Featured on Abremi'), works: rows.featured,
       note: t('Picked by our team. It doesn’t affect rankings.') }),
-    discoverRowHTML({ key: 'subscribers', eyebrow: t('Abremi members'), title: t('From Pro and Elite artists'), works: rows.subscribers,
+    subscribers: discoverRowHTML({ key: 'subscribers', eyebrow: t('Abremi members'), title: t('From Pro and Elite artists'), works: rows.subscribers,
       tag: ` <span class="tag discover-paid-tag">${t('Paid plan')}</span>`,
       note: t('Artists on a paid Abremi plan. A plan only puts work in this row: it never changes the other rows or the rankings.') }),
-    discoverRowHTML({ key: 'for-you', eyebrow: t('Your taste'), title: t('Picked for you'), works: rows.forYou,
+    forYou: discoverRowHTML({ key: 'for-you', eyebrow: t('Your taste'), title: t('Picked for you'), works: rows.forYou,
       note: t('From the styles and mediums you admire and asked to see.') }),
-    ...styles.map((r) => discoverRowHTML({ key: `style-${r.style}`, eyebrow: t('Style'), title: esc(t(r.style)), works: r.works })),
-  ].join('');
+    styles: styles.map((r) => discoverRowHTML({ key: `style-${r.style}`, eyebrow: t('Style'), title: esc(t(r.style)), works: r.works })),
+  }).join('');
   root.innerHTML = `<div class="shell discover">
     <header class="page-head discover-head">
       <p class="eyebrow">${t('Discover')}</p>
@@ -982,7 +1016,7 @@ function renderArtworkPage(root) {
     return;
   }
   trackArtwork('artwork_view', id);
-  keepFields(root, () => { root.innerHTML = `<div class="shell artwork-page"><button class="link-arrow back-link" data-act="back">${Icon('back', { size: 14 })} ${t('Back')}</button>${artworkSheet(id)}</div>`; });
+  keepFields(root, () => { root.innerHTML = `<div class="shell artwork-page">${artworkSheet(id)}</div>`; });
 }
 
 /** Artists have their own page (#artist/<id>), so links and search results navigate there. */
@@ -4473,7 +4507,7 @@ const ACTIONS = {
   react: (el) => react(world.artworkById[el.dataset.id], el.dataset.v),
   artwork: (el) => { closePopovers(); trackArtwork('artwork_view', el.dataset.id); openSheet(() => artworkSheet(el.dataset.id), { wide: true }); },
   artist: (el) => { closePopovers(); openArtist(el.dataset.id); },
-  back: () => (history.length > 1 ? history.back() : (location.hash = 'artists')),
+  back: () => goBack(),
   'artist-tab': (el) => { artistTab = el.dataset.v; renderView(); },
   'how-ranked': () => openSheet(() => howRankedSheet({ originals: originalsOn() })),
   'coach-tool': (el) => { Object.assign(careers.coach, { tool: el.dataset.v, error: '' }); renderView(); },
@@ -5672,6 +5706,22 @@ document.addEventListener('focusin', (e) => {
 
 window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
 window.addEventListener('hashchange', navigate);
+// Installed app: there is no browser Back, so a swipe in from the left edge goes back.
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let swipeStart = null;
+if (standalone) {
+  document.addEventListener('touchstart', (e) => { const p = e.touches[0]; swipeStart = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const p = e.changedTouches[0];
+    if (isBackSwipe(swipeStart, { x: p.clientX, y: p.clientY }) && (sheetRenderer || isSubPage(route().name, route().param))) goBack();
+    swipeStart = null;
+  }, { passive: true });
+}
+// Tapping the tab you are already on goes back to the top of it.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('.tabbar a, .nav-links a');
+  if (a && a.getAttribute('href') === (location.hash || '#home')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }); }
+});
 // Daily Masterpiece countdowns tick each second; at midnight the next masterpiece is revealed.
 setInterval(() => {
   const els = document.querySelectorAll('[data-countdown]');
@@ -5694,5 +5744,7 @@ pwa = initPWA({
 try { await setLang(detectLang()); } catch { await setLang('en'); }
 applyStaticText();
 takeSignInLink();
+if (history.state?.abremiDepth === undefined) history.replaceState({ ...(history.state || {}), abremiDepth: 0 }, '');
+lastDepth = navDepth();
 renderView();
 connectCommunity();

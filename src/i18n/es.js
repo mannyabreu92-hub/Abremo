@@ -1,6 +1,7 @@
 // Spanish translations of Abremi's interface. Keys are the English text; tests/i18n.test.js
 // checks every key used by the translated screens is here, with the same {placeholders}.
 export default {
+  "Where you are": "Dónde estás",
   "(approx.)": "(aprox.)",
   "+{n} this week": "+{n} esta semana",
   ", granted by Abremi": ", concedido por Abremi",
