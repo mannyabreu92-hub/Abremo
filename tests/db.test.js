@@ -1197,7 +1197,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'feature_flags', // 0029: which switches are on (read-only)
       'public_taste_map', // 0030: a Taste Map its owner chose to share
       'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
-      'commission_rates']; // 0036: the commission rate per tier, for the pricing page
+      'commission_rates', // 0036: the commission rate per tier, for the pricing page
+      'instant_unsubscribe']; // 0037: the link in every instant email (needs the private token)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1920,9 +1921,9 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     fails('anon', `select my_alert_settings()`, /permission denied/);
     for (const who of [A, 'anon']) noRowsFor(who, `select count(*) from alert_settings`);
     fails(A, `insert into alert_settings (user_id) values ('${A}')`, /permission denied/);
-    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, weekly_email_available: false });
+    assert.deepEqual(JSON.parse(as(A, `select my_alert_settings()`)), { new_work: true, auctions: true, saved_works: true, social: true, weekly_email: false, weekly_email_available: false, instant_email: false, instant_email_available: false, instant_email_included: false });
     const after = JSON.parse(as(A, `select set_alert_settings('{"new_work": false, "social": false}')`));
-    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false, weekly_email: false, weekly_email_available: false });
+    assert.deepEqual(after, { new_work: false, auctions: true, saved_works: true, social: false, weekly_email: false, weekly_email_available: false, instant_email: false, instant_email_available: false, instant_email_included: false });
     assert.deepEqual(JSON.parse(as(B, `select my_alert_settings()`)).new_work, true, 'each member has their own');
     psql(`update notifications set read_at = now() where kind = 'new_work'`);
     publishNew('Quiet One');
@@ -2268,6 +2269,84 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('plan_commission', 'plan_listing_state')`), '2');
     assert.equal(psql(`select enabled from feature_flags where key = 'paid_tiers'`), 'f');
+  });
+
+  // ——— 0037: instant email alerts (Pro and Elite) ———
+  await t.test('instant email alerts: opt-in, Pro and Elite only (refused server-side for Free), queued from the free in-app alerts', () => {
+    const P1 = '00000000-0000-0000-0000-000000000202';
+    const T = '00000000-0000-0000-0000-000000000361';
+    const K = '00000000-0000-0000-0000-000000000362';
+    const queued = (who) => psql(`select count(*) from instant_alert_queue where user_id = '${who}' and sent_at is null`);
+    const settings = (who) => JSON.parse(as(who, 'select my_alert_settings()'));
+    const [work, other] = psql(`select string_agg(id, ',' order by created_at desc) from (select id, created_at from artworks where owner_id = '${T}' and not hidden order by created_at desc limit 2) x`).split(',');
+    as(K, `insert into reactions (artwork_id, kind) values ('${work}', 'super') on conflict (user_id, artwork_id) do update set kind = 'super'`);
+
+    // Switch off: nothing new is offered, and nothing can be turned on.
+    fails(K, `select set_alert_settings('{"instant_email": true}')`, /aren’t available yet/);
+    assert.equal(settings(K).instant_email_available, false);
+    as(P1, `select admin_set_feature_flag('paid_tiers', true)`);
+
+    // Free: refused by the database, naming Pro. The in-app alert still arrives, free.
+    fails(K, `select set_alert_settings('{"instant_email": true}')`, /Instant email alerts come with Pro[\s\S]*plan_required:pro:instant_alerts/);
+    assert.equal(settings(K).instant_email_included, false);
+    psql(`update artworks set price = 610 where id = '${work}'`);
+    assert.match(as(K, `select title from notifications where kind = 'artwork_alert' order by created_at desc limit 1`), /has a new price/);
+    assert.equal(queued(K), '0');
+
+    // Pro, opted in: the same alerts are queued for email. Turning other settings on/off needs no plan.
+    as(P1, `select admin_grant_plan('${K}', 'pro', current_date + 30)`);
+    as(P1, `select admin_grant_plan('${T}', 'pro', current_date + 30)`);
+    const mine = JSON.parse(as(K, `select set_alert_settings('{"instant_email": true}')`));
+    assert.deepEqual([mine.instant_email, mine.instant_email_included], [true, true]);
+    psql(`update artworks set price = 620 where id = '${work}'`);
+    assert.equal(queued(K), '1');
+    as(T, `select create_drop('Low Tide', '', now() + interval '2 hours', array['${other}'])`);
+    assert.equal(queued(K), '2', 'a drop from an artist K follows');
+    assert.equal(psql(`select string_agg(kind, ',' order by id) from instant_alert_queue where user_id = '${K}'`), 'artwork_alert,drop_announced');
+    as(B, `select set_alert_settings('{"social": false}')`);
+
+    // Without the email sender (no Vault key here) nothing is sent; the queue waits.
+    assert.equal(psql('select send_instant_alerts()'), '0');
+    assert.equal(queued(K), '2');
+    // The email: escaped, with the unsubscribe link.
+    const mail = JSON.parse(psql(`select instant_email('[{"title": "A <b>new</b> price", "link": "art/x"}]'::jsonb, '3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42')`));
+    assert.equal(mail.subject, 'A <b>new</b> price');
+    assert.match(mail.html, /A &lt;b&gt;new&lt;\/b&gt; price/);
+    assert.match(mail.unsubscribe, /\/api\/unsubscribe\?t=3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42&k=instant$/);
+    fails(K, 'select send_instant_alerts()', /permission denied/);
+    fails('anon', 'select count(*) from instant_alert_queue', /permission denied/);
+
+    // The email link pauses instant email only (weekly email and in-app alerts untouched); unsent items are dropped.
+    const token = psql(`select unsub_token from alert_settings where user_id = '${K}'`);
+    assert.equal(as('anon', `select instant_unsubscribe('${token}')`), 't');
+    assert.equal(queued(K), '0');
+    assert.equal(settings(K).instant_email, false);
+    psql(`update artworks set price = 630 where id = '${work}'`);
+    assert.equal(queued(K), '0');
+    as(K, `select set_alert_settings('{"instant_email": true}')`);
+    // A downgrade keeps the choice but stops the emails; re-upgrading brings them back.
+    as(P1, `select admin_revoke_plan('${K}')`);
+    psql(`update artworks set price = 640 where id = '${work}'`);
+    assert.equal(queued(K), '0');
+    assert.equal(psql(`select instant_email from alert_settings where user_id = '${K}'`), 't', 'kept');
+    as(P1, `select admin_grant_plan('${K}', 'elite', current_date + 30)`);
+    psql(`update artworks set price = 650 where id = '${work}'`);
+    assert.equal(queued(K), '1');
+
+    as(P1, `select admin_set_feature_flag('paid_tiers', false)`);
+    psql(`update artworks set price = 660 where id = '${work}'`);
+    assert.equal(queued(K), '1', 'switch off: nothing more is queued');
+    as(P1, `select admin_revoke_plan('${K}')`);
+    as(P1, `select admin_revoke_plan('${T}')`);
+  });
+
+  await t.test('0037 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0037_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'instant_alert_queue'`), '0');
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'alert_settings' and column_name = 'instant_email'`), '0');
+    assert.ok(JSON.parse(as(A, 'select my_alert_settings()')).new_work, 'alert settings work after the undo');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'instant_alert_queue'`), '1');
   });
 
   // ——— 0034: reporting artworks and artist pages ———

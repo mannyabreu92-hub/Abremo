@@ -804,12 +804,20 @@ window.__abremiCloud = async () => {
     },
     async alertSettings() {
       await wait();
-      return user ? alertPrefs(load(), user.id) : null;
+      if (!user) return null;
+      const db = load();
+      // 0037: instant email (Pro and Elite), offered only with paid tiers on and the email sender set up
+      return { instant_email: false, ...alertPrefs(db, user.id), instant_email_available: tiersOn(db) && db.digestReady !== false,
+        instant_email_included: Boolean(planOf(db, user.id).includes_instant_alerts) };
     },
     async setAlertSettings(changes) {
       needUser(); await wait();
       const db = load();
-      const next = alertPrefs(db, user.id);
+      if (changes.instant_email === true) {
+        if (!tiersOn(db)) throw new Error('Instant email alerts aren’t available yet');
+        if (!planOf(db, user.id).includes_instant_alerts) throw planWall('Instant email alerts come with Pro and Elite', 'instant_alerts');
+      }
+      const next = { instant_email: false, ...alertPrefs(db, user.id) };
       for (const k of Object.keys(next)) if (typeof changes[k] === 'boolean') next[k] = changes[k];
       (db.alertSettings ||= {})[user.id] = next;
       save(db);

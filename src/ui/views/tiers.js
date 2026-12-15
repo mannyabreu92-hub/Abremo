@@ -22,6 +22,7 @@ export const PAID_FEATURES = {
   analytics: { title: 'Studio analytics', body: 'Views, admirations, treasures, follower growth and collector interest for each of your works, over time.' },
   drops: { title: 'Drops and editions', body: 'Schedule the release of new works, or offer a work as a numbered edition of prints.' },
   auctions: { title: 'Auctions', body: 'Put one of your works up for auction with a starting price and an optional reserve.' },
+  instant_alerts: { title: 'Instant email alerts', body: 'Get an email the moment an artist you follow announces a drop or a work you treasured changes price. The same alerts stay free in the app.' },
   early_access: { title: 'Early access to drops', body: 'See the works in upcoming drops before everyone else: {pro} hours early with Pro, {elite} hours early with Elite.' },
   listings: { title: 'Unlimited listings', body: 'Free accounts list up to {free} works. Works beyond that are kept, never deleted, and you choose which are listed.' },
   collections: { title: 'Unlimited collections', body: 'Free accounts keep up to {free} collections. The collections you already have are never removed.' },
@@ -47,6 +48,7 @@ export function tierIncludes(code, { rates = null } = {}) {
     out.push(['Full discovery: the discovery loop, Art Battles, rankings, Foundations and Featured']);
     out.push(['Admire, treasure and follow as many artists as you like']);
     out.push(['Your Taste Map']);
+    out.push(['In-app alerts: new work and drops from artists you follow, and price changes on works you treasured']);
     out.push(['Up to {n} collections', { n: p.max_collections ?? '' }]);
     out.push(['Buy works, send purchase interest and report problems']);
     out.push(['Artists: a profile and up to {n} listed works', { n: p.max_listed_works ?? '' }]);
@@ -58,6 +60,7 @@ export function tierIncludes(code, { rates = null } = {}) {
       out.push(['Auctions (in test mode for now: no real money changes hands yet)']);
       out.push(['Studio analytics: views, admirations, treasures, follower growth and collector interest']);
       out.push(['Unlimited collections']);
+      out.push(['Instant email alerts: drops from artists you follow and price changes on works you treasured, as they happen']);
     }
     out.push([code === 'elite' ? 'Early access to drops: {n} hours before release, so Elite sees drops first' : 'Early access to drops: {n} hours before release', { n: p.early_access_hours }]);
     out.push([code === 'elite' ? 'An Elite badge on your profile' : 'A Pro badge on your profile']);
@@ -72,7 +75,7 @@ export function tierIncludes(code, { rates = null } = {}) {
 /** What each paid tier will add but isn't built yet: shown as "coming next", never as included. */
 export const TIER_COMING = {
   free: [],
-  pro: ['Instant alerts when an artist you follow announces a drop, and when a treasured work’s price changes', 'A portfolio page for your collection', 'The full Taste Map: complete history and taste comparisons'],
+  pro: ['A portfolio page for your collection', 'The full Taste Map: complete history and taste comparisons'],
   elite: ['Private, off-market works', 'Eligibility for featured placement and priority in curated sections (chosen by curators, never by rankings)', 'Verified presentation on your profile'],
 };
 

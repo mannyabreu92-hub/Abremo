@@ -47,3 +47,18 @@ test('bad tokens, no database and database errors end with a plain page', async 
   assert.equal(out.status, 502);
   assert.match(out.html, /Something went wrong/);
 });
+
+test('instant email alerts (0037) have their own link: asks first, then pauses only the instant emails', async () => {
+  const db = fakeDb();
+  const run = createUnsubscribe({ fetchImpl: db.fetchImpl, supabaseUrl: 'https://db.example.co', supabaseKey: 'pk' });
+  const ask = await run('GET', TOKEN, 'instant');
+  assert.match(ask.html, /Stop instant email alerts\?/);
+  assert.match(ask.html, new RegExp(`action="/api/unsubscribe\\?t=${TOKEN}&amp;k=instant"`));
+  assert.equal(db.calls.length, 0);
+  const done = await run('POST', TOKEN, 'instant');
+  assert.match(done.html, /won’t get instant email alerts/);
+  assert.equal(db.calls[0].url, 'https://db.example.co/rest/v1/rpc/instant_unsubscribe');
+  const other = await run('POST', TOKEN, 'nonsense');
+  assert.equal(db.calls[1].url, 'https://db.example.co/rest/v1/rpc/digest_unsubscribe', 'anything else is the weekly email');
+  assert.match(other.html, /won’t get the weekly email/);
+});
