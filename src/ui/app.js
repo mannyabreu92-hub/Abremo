@@ -5719,10 +5719,10 @@ if (standalone) {
     swipeStart = null;
   }, { passive: true });
 }
-// Tapping the tab you are already on goes back to the top of it.
+// Tapping the tab you are already on (or the Abremi logo on the home page) goes back to the top of it.
 document.addEventListener('click', (e) => {
-  const a = e.target.closest?.('.tabbar a, .nav-links a');
-  if (a && a.getAttribute('href') === (location.hash || '#home')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }); }
+  const a = e.target.closest?.('.tabbar a, .nav-links a, .nav .brand');
+  if (a && a.getAttribute('href') === (location.hash || (pathView() ? null : '#home'))) { e.preventDefault(); window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }); }
 });
 // Daily Masterpiece countdowns tick each second; at midnight the next masterpiece is revealed.
 setInterval(() => {
