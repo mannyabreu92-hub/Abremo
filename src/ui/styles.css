@@ -2064,6 +2064,7 @@ a.post-count:hover { color: var(--text); }
   .boot-splash { display: grid; place-items: center; position: fixed; inset: 0; z-index: 9999; background: #060505; pointer-events: none;
     transition: opacity .45s ease; animation: boot-out .45s ease 4s forwards; }
   .boot-splash.is-gone { opacity: 0; }
+  .boot-splash[hidden] { display: grid !important; } /* starts hidden in the page so a stale stylesheet can't show it; shown here only */
 }
 @keyframes boot-out { to { opacity: 0; visibility: hidden; } }
 

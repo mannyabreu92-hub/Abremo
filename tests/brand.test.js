@@ -54,7 +54,7 @@ test('every brand asset is the promised size', () => {
 
 test('the installed app opens on the mark, and the start screen never blocks a tap', () => {
   const html = file('index.html').toString();
-  assert.match(html, /<div class="boot-splash" id="boot-splash" aria-hidden="true"><img src="icons\/splash-mark\.png"/);
+  assert.match(html, /<div class="boot-splash" id="boot-splash" aria-hidden="true" hidden><img src="icons\/splash-mark\.png"/);
   const css = file('src/ui/styles.css').toString();
   assert.match(css, /\.boot-splash \{ display: none; \}/, 'only in the installed app');
   assert.match(css, /@media \(display-mode: standalone\) \{\s*\.boot-splash \{[^}]*pointer-events: none/);
@@ -71,4 +71,13 @@ test('the sign-in and confirm-signup emails wear the brand and keep the code and
     assert.doesNotMatch(html, /#d6ad68|border-radius:999px|icon-192/, `${f}: nothing of the old design`);
   }
   assert.equal(pngSize('brand/email-header.png'), '400x240', 'the email header at 2x');
+});
+
+test('the launch splash starts hidden, so an old cached stylesheet can never leave it on the page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="boot-splash" id="boot-splash"[^>]*\shidden>/);
+  const css = readFileSync(new URL('../src/ui/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(display-mode: standalone\)[^{]*\{\s*\.boot-splash \{ display: grid;/, 'the installed app still shows it');
+  assert.match(css, /\.boot-splash\[hidden\] \{ display: grid !important; \}/, 'and beats the global [hidden] rule');
 });
