@@ -87,12 +87,25 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.doesNotMatch(terms, /they are not real people/);
   step('the Terms describe Abremi Originals instead of the sample catalog');
 
+  // A Life in Pictures: its own row on Discover, and a wall text on each work.
+  await page.goto(BASE + '#discover');
+  await page.waitForSelector('.discover-row[data-row="life"]');
+  assert.equal(await page.locator('.discover-row[data-row="life"] .art-card').count(), 12);
+  assert.match(await page.locator('.discover-row[data-row="life"]').textContent(), /A Life in Pictures/);
+  await openWork('w36');
+  assert.equal((await page.locator('.artwork-page #modal-title').textContent()).trim(), 'Formation, 0500');
+  assert.match(await page.locator('.artwork-page .life-series').textContent(), /From the series A Life in Pictures/);
+  assert.match(await page.locator('.artwork-page .artwork-description').textContent(), /U\.S\. Army years/);
+  step('A Life in Pictures: a row on Discover, and each work tells its story');
+
   // Spanish.
   await page.evaluate(() => localStorage.setItem('abremi:lang', 'es'));
   await openWork('w10');
   const es = await page.locator('.artwork-page .spec').textContent();
   assert.match(es, /Obra digital generativa/);
   assert.match(es, /Archivo digital o impresión, a acordar contigo/);
+  await openWork('w36');
+  assert.match(await page.locator('.artwork-page .artwork-description').textContent(), /Ejército de EE\. UU\./);
   step('in Spanish too');
 
   assert.deepEqual(errors, []);
