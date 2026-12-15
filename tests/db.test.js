@@ -2166,8 +2166,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`update artworks set hidden = false, release_at = null, created_at = now() - interval '2 days' where id = '${M}';
           update artworks set hidden = false, release_at = null, created_at = now() - interval '60 days' where id = '${Old}'`);
     const ids = `array['${S.join("','")}']`;
-    const react = (users) => psql(users.map((u, i) => `insert into reactions (user_id, artwork_id, kind) values
-      ${S.map((s) => `('${u}', '${s}', 'like')`).join(', ')}, ('${u}', '${M}', '${i < 2 ? 'super' : 'like'}'), ('${u}', '${Old}', 'like')
+    const react = (users) => psql(users.map((u) => `insert into reactions (user_id, artwork_id, kind) values
+      ${S.map((s) => `('${u}', '${s}', 'like')`).join(', ')}, ('${u}', '${M}', '${U.indexOf(u) < 2 ? 'super' : 'like'}'), ('${u}', '${Old}', 'like')
       on conflict do nothing;`).join('\n'));
     const before = psql(`select (select count(*) from battle_votes) || '|' || (select coalesce(sum(base_elo), 0) from artworks)`);
 
