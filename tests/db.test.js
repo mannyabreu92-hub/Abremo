@@ -1193,7 +1193,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
-      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact'];
+      'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
+      'feature_flags']; // 0029: which switches are on (read-only)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2148,6 +2149,37 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.match(src(), /Set a price/);
     as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
+  });
+
+  // ——— 0029: feature switches ———
+  await t.test('feature switches: everyone can read them, all start off, only admins change them', () => {
+    const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
+    const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
+    const all = flagsOf('anon');
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'signup_profile', 'taste_map']);
+    assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
+    noRowsFor('anon', 'select count(*) from feature_flags');
+    fails(A, 'select count(*) from feature_flags', /permission denied/);
+    fails(A, `update feature_flags set enabled = true`, /permission denied/);
+    fails(A, `select admin_set_feature_flag('signup_profile', true)`, /Admins only/);
+    fails(A, 'select * from admin_feature_flags()', /Admins only/);
+    fails('anon', `select admin_set_feature_flag('signup_profile', true)`, /permission denied/);
+    as(P1, `select admin_set_feature_flag('signup_profile', true)`);
+    assert.equal(flagsOf(B).signup_profile, true);
+    assert.equal(flagsOf(B).taste_map, false);
+    assert.match(as(P1, `select string_agg(key || '=' || enabled, ',') from admin_feature_flags()`), /signup_profile=true/);
+    fails(P1, `select admin_set_feature_flag('no_such_thing', true)`, /Unknown feature switch/);
+    assert.equal(psql(`select count(*) from audit_events where action = 'feature.on' and target_id = 'signup_profile'`), '1');
+    as(P1, `select admin_set_feature_flag('signup_profile', false)`);
+    assert.equal(flagsOf('anon').signup_profile, false);
+  });
+
+  await t.test('0029 can be undone, and setup.sql re-applies it with every switch off', () => {
+    psql(file('supabase/migrations/down/0029_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
+    assert.equal(psql('select count(*) from feature_flags'), '6');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

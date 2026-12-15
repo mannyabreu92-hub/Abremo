@@ -50,6 +50,7 @@ export function adminPage(data, { roleLabel, competitionSection, contentSection 
     ${galleriesHTML(data.galleries || [])}
     ${plansAdminHTML(data.holders || [], planSearch)}
     ${betaHTML(data.invites, data.feedback || [], data.errors || [])}
+    ${featureSwitchesHTML(data.features)}
     ${disputesHTML(data.disputes || [])}
     ${guideMetricsHTML(data.guide)}
     <section class="section section-tight" id="admin-index">${SectionHeader({ eyebrow: 'The Abremi Index', title: 'Weekly chart' })}
@@ -98,6 +99,27 @@ export function plansAdminHTML(holders, { query, results }) {
         <small>${esc(planName(h.plan))} · ${h.source === 'grant' ? 'granted' : 'paid'}${h.ends_at ? ` · until ${esc(day(h.ends_at))}` : ''}${h.note ? ` · “${esc(h.note)}”` : ''}</small></span>
         ${h.source === 'grant' ? PremiumButton('Remove', { act: 'plan-revoke', variant: 'ghost', attrs: `data-id="${esc(h.user_id)}" data-name="${esc(h.name)}" data-danger` }) : ''}</li>`).join('')}</ul>`
       : '<p class="muted">Everyone is on Artist Free.</p>'}
+  </section>`;
+}
+
+/** Feature switches (0029): new surfaces ship off; an admin turns each one on or off here, no redeploy. */
+const FEATURE_LABELS = {
+  signup_profile: ['Profile at sign-up', 'After their first sign-in, new members are asked for their name, country and Fan or Artist.'],
+  discovery_loop: ['Discovery loop', 'Not built yet: switching it on does nothing.'],
+  taste_map: ['Taste Map', 'Not built yet: switching it on does nothing.'],
+  context_rankings: ['Contextual rankings', 'Not built yet: switching it on does nothing.'],
+  collection_share: ['Shareable collections', 'Not built yet: switching it on does nothing.'],
+  artist_insights: ['Artist insights', 'Not built yet: switching it on does nothing.'],
+};
+export function featureSwitchesHTML(features) {
+  if (!features) return '';
+  return `<section class="section section-tight" id="admin-features">${SectionHeader({ eyebrow: 'Beta', title: 'New features' })}
+    ${features.length ? `<ul class="grant-list">${features.map((f) => {
+      const [label, note] = FEATURE_LABELS[f.key] || [f.key, f.description || ''];
+      return `<li class="grant-row"><span class="rank-text"><b>${esc(label)} · ${f.enabled ? 'On' : 'Off'}</b><small>${esc(note)}</small></span>
+        ${PremiumButton(f.enabled ? 'Turn off' : 'Turn on', { act: 'feature-switch', variant: f.enabled ? 'ghost' : 'secondary', attrs: `data-v="${esc(f.key)}" data-on="${f.enabled ? '0' : '1'}"` })}</li>`;
+    }).join('')}</ul>` : '<p class="muted">No feature switches yet. Run migration 0029 in Supabase to add them.</p>'}
+    <p class="fine">Every new feature starts off. Turning one off puts the site back as it was, without a redeploy.</p>
   </section>`;
 }
 

@@ -35,7 +35,8 @@ import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, c
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
 import { plansPage, galleryForm, galleryPageHTML, feedbackSheet, membershipCardHTML } from './views/membership.js';
 import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from './views/launch.js';
-import { artistChecklist, inviteFromLink } from '../core/onboarding.js';
+import { artistChecklist, inviteFromLink, needsProfileSetup, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
+import { profileSetupSheet } from './views/setup.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
@@ -1816,16 +1817,17 @@ async function teaserPalette(src) {
 
 // ——— Phase 6: plans, gallery accounts, beta tools ———
 // What a member's plan includes is decided by the database; this only shows it.
-const member = { flags: null, mine: undefined, gallery: undefined, badges: {}, busy: '', planSearch: { query: '', results: null }, feedbackKind: 'bug', galleries: new Map() };
+const member = { flags: null, features: {}, mine: undefined, gallery: undefined, badges: {}, busy: '', planSearch: { query: '', results: null }, feedbackKind: 'bug', galleries: new Map() };
 async function loadMembership() {
   if (!cloud?.appFlags) return;
-  const [flags, mine, gallery, badges] = await Promise.all([
+  const [flags, mine, gallery, badges, features] = await Promise.all([
     cloud.appFlags().catch(() => member.flags),
     me ? cloud.myPlan().catch(() => member.mine ?? null) : null,
     me ? cloud.myGallery().catch(() => member.gallery ?? null) : null,
     cloud.planBadges().catch(() => member.badges),
+    cloud.featureFlags ? cloud.featureFlags().catch(() => member.features) : {},
   ]);
-  Object.assign(member, { flags, mine, gallery, badges: badges || {} });
+  Object.assign(member, { flags, mine, gallery, badges: badges || {}, features: features || {} });
 }
 
 function renderPlans(root) {
@@ -1933,6 +1935,19 @@ function renderWelcome(root) {
     return;
   }
   root.innerHTML = checklistHTML(myChecklist());
+}
+
+// ——— Profile at sign-up (feature switch signup_profile, 0029) ———
+const SETUP_SKIP_KEY = (id) => `abremi:profile-setup-skipped:${id}`;
+const setup = { name: '', country: 'US', role: 'fan', error: '', busy: false };
+function setupSkipped() { try { return Boolean(me && localStorage.getItem(SETUP_SKIP_KEY(me.id))); } catch { return false; } }
+/** Asks a brand-new member to make their profile, once, if the switch is on. */
+function maybeProfileSetup() {
+  if (!COMMUNITY || sheetRenderer) return;
+  if (!needsProfileSetup({ enabled: member.features?.signup_profile, signedIn: Boolean(me), name: state.user.name, skipped: setupSkipped() })) return;
+  Object.assign(setup, { name: '', country: suggestedCountry(state.user.country, navigator.languages || [navigator.language], ALL_COUNTRY_CODES),
+    role: state.user.role === 'artist' ? 'artist' : 'fan', error: '', busy: false });
+  openSheet(() => profileSetupSheet(setup));
 }
 
 /** Makes the signed-in member an artist (saved on the account), then opens the checklist. */
@@ -3579,9 +3594,10 @@ async function loadAdmin() {
       cloud.guideMetrics ? cloud.guideMetrics(30).catch(() => null) : null,
       cloud.disputes ? cloud.disputes().catch(() => []) : [],
     ]);
+    const features = cloud.adminFeatureFlags ? await cloud.adminFeatureFlags().catch(() => []) : null;
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
     moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
-    adminData = { queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, at: Date.now() };
+    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -3722,6 +3738,7 @@ async function signedIn(user) {
   await loadSales();
   renderView();
   afterSignInIntent();
+  maybeProfileSetup();
 }
 
 async function signOut() {
@@ -3909,6 +3926,7 @@ async function connectCommunity() {
   await loadSales();
   if (!sheetRenderer) renderView();
   else refresh();
+  maybeProfileSetup();
   setInterval(quietRefresh, 90_000);
   document.addEventListener('visibilitychange', quietRefresh);
   // Live updates: the database bumps a public pulse when anything changes; refetch the totals.
@@ -4294,6 +4312,41 @@ const ACTIONS = {
   'tour-next': (el) => { tourStep = Number(el.dataset.v) || 0; refreshSheet(); },
   'tour-done': () => { markWelcomed(); closeSheet(); location.hash = 'discover'; },
   'welcome-dismiss': () => { markWelcomed(); renderView(); },
+  'setup-skip': () => {
+    try { localStorage.setItem(SETUP_SKIP_KEY(me.id), '1'); } catch { /* private mode: asked again next time */ }
+    closeSheet();
+  },
+  'setup-save': async () => {
+    if (!me || setup.busy) return;
+    Object.assign(setup, { name: ($('#setup-name')?.value || '').trim(), country: $('#setup-country')?.value || setup.country,
+      role: document.querySelector('#profile-setup input[name=setup-role]:checked')?.value || setup.role });
+    const problems = validateProfileSetup(setup);
+    const say = { 'Add your name.': t('Add your name.'), 'Keep your name under 40 characters.': t('Keep your name under 40 characters.'),
+      'Choose a name of your own.': t('Choose a name of your own.'), 'Choose your country.': t('Choose your country.'), 'Choose Fan or Artist.': t('Choose Fan or Artist.') };
+    if (problems.length) { setup.error = say[problems[0]] || problems[0]; refreshSheet(); return; }
+    Object.assign(setup, { busy: true, error: '' });
+    refreshSheet();
+    const fields = { name: setup.name, country: setup.country };
+    if (setup.role !== state.user.role) fields.role = setup.role;
+    try {
+      await cloud.updateProfile(fields);
+      state.user = { ...state.user, ...fields };
+      commit();
+      setup.busy = false;
+      closeSheet();
+      if (setup.role === 'artist') { toast(t('Welcome, artist. Here’s how to set up your page.'), { force: true }); location.hash = 'welcome'; }
+      else { toast(t('Profile saved. Welcome to Abremi.'), { force: true }); renderView(); }
+    } catch (e) {
+      Object.assign(setup, { busy: false, error: e?.message || t('That didn’t work. Try again.') });
+      refreshSheet();
+    }
+  },
+  'feature-switch': async (el) => {
+    const on = el.dataset.on === '1';
+    if (!confirm(on ? 'Turn this feature on for everyone?' : 'Turn this feature off? The site goes back to how it was before.')) return;
+    try { await cloud.setFeatureFlag(el.dataset.v, on); member.features = await cloud.featureFlags(); toast(on ? 'Turned on.' : 'Turned off.', { force: true }); await loadAdmin(); }
+    catch (e) { toast(e?.message || 'Could not change it.', { force: true }); }
+  },
   'join-artist': () => {
     if (!COMMUNITY) { location.hash = 'profile'; setTimeout(() => $('[data-act=set-role][data-v=artist]')?.click(), 300); return; }
     if (me) return becomeArtist();

@@ -28,3 +28,38 @@ export function inviteFromLink(param) {
   const code = String(param || '').trim().toUpperCase();
   return /^[A-Z0-9]{4,10}$/.test(code) ? code : '';
 }
+
+// ——— Profile at sign-up (feature switch signup_profile, migration 0029) ———
+// A new account is named "Member 1A2B" by the database (0003). Until the member picks a name, they
+// are asked once, right after signing in, for their name, country and whether they're a fan or an
+// artist. Skipping is remembered on that device.
+export const PLACEHOLDER_NAME = /^Member [0-9A-F]{4}$/;
+
+/** Whether to show the "Make your profile" step. */
+export function needsProfileSetup({ enabled, signedIn, name, skipped }) {
+  return Boolean(enabled && signedIn && !skipped && PLACEHOLDER_NAME.test(String(name || '')));
+}
+
+/** The country to suggest: the one saved, unless it's the database default (US) and the browser's
+ * language names another country we know (es-DO → DO). */
+export function suggestedCountry(saved, languages = [], known = []) {
+  if (saved && saved !== 'US') return saved;
+  const codes = new Set(known);
+  for (const lang of languages) {
+    const region = String(lang || '').split(/[-_]/)[1]?.toUpperCase();
+    if (region && /^[A-Z]{2}$/.test(region) && codes.has(region)) return region;
+  }
+  return saved || 'US';
+}
+
+/** Problems with the profile form, empty when it can be saved (same rules as the profiles table). */
+export function validateProfileSetup({ name, country, role }) {
+  const errors = [];
+  const n = String(name ?? '').trim();
+  if (!n) errors.push('Add your name.');
+  else if (n.length > 40) errors.push('Keep your name under 40 characters.');
+  else if (PLACEHOLDER_NAME.test(n)) errors.push('Choose a name of your own.');
+  if (!/^[A-Z]{2}$/.test(String(country || ''))) errors.push('Choose your country.');
+  if (!['fan', 'artist'].includes(role)) errors.push('Choose Fan or Artist.');
+  return errors;
+}

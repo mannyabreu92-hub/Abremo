@@ -1324,6 +1324,22 @@ window.__abremiCloud = async () => {
       save(db);
     },
     // ——— Phase 6 (same rules as 0012) ———
+    // ——— 0029: feature switches (all off unless a test turns one on) ———
+    async featureFlags() {
+      const db = load();
+      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, ...(db.features || {}) };
+    },
+    async adminFeatureFlags() {
+      if (!(load().admins || []).includes(user?.id)) throw new Error('Admins only');
+      const on = await this.featureFlags();
+      return Object.keys(on).sort().map((key) => ({ key, enabled: on[key], description: '' }));
+    },
+    async setFeatureFlag(key, enabled) {
+      const db = load();
+      if (!(db.admins || []).includes(user?.id)) throw new Error('Admins only');
+      db.features = { ...(db.features || {}), [key]: Boolean(enabled) };
+      save(db);
+    },
     async appFlags() {
       const db = load();
       return { invite_required: Boolean(db.settings?.invite_required), payments_enabled: false, sales_enabled: Boolean(db.settings?.sales_enabled) };
