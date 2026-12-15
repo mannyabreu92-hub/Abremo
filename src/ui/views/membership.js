@@ -7,7 +7,7 @@ import { PLANS, EVERY_PLAN, planBenefits } from '../../core/plans.js';
 import { opportunityCard } from './careers.js';
 import { t, formatDate } from '../i18n.js';
 
-const day = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (d) => formatDate(d);
 
 /**
  * The Plans page.
@@ -55,10 +55,10 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
 export function gallerySummaryHTML(gallery) {
   const state = !gallery ? null : gallery.status;
   return `<section class="section section-tight" id="gallery-account">${SectionHeader({ eyebrow: 'For galleries', title: 'Gallery account' })}
-    ${state === 'verified' ? `<p>${Icon('check', { size: 16 })} <a href="#gallery/${esc(gallery.id)}"><b>${esc(gallery.name)}</b></a> is a verified gallery.</p>`
-      : state === 'pending' ? `<p class="muted">${esc(gallery.name)}: waiting for a moderator to verify it.</p>`
-      : state === 'rejected' ? `<p class="muted">${esc(gallery.name)} couldn’t be verified${gallery.review_note ? `: ${esc(gallery.review_note)}` : ''}. You can update the details and apply again.</p>`
-      : '<p class="muted">Galleries get a verified page on Abremi and can post open calls, exhibitions and residencies. A moderator checks every application.</p>'}
+    ${state === 'verified' ? `<p>${Icon('check', { size: 16 })} ${t('{gallery} is a verified gallery.', { gallery: `<a href="#gallery/${esc(gallery.id)}"><b>${esc(gallery.name)}</b></a>` })}</p>`
+      : state === 'pending' ? `<p class="muted">${esc(t('{gallery}: waiting for a moderator to verify it.', { gallery: gallery.name }))}</p>`
+      : state === 'rejected' ? `<p class="muted">${esc(t('{gallery} couldn’t be verified.', { gallery: gallery.name }))}${gallery.review_note ? ` ${esc(gallery.review_note)}` : ''} ${t('You can update the details and apply again.')}</p>`
+      : `<p class="muted">${t('Galleries get a verified page on Abremi and can post open calls, exhibitions and residencies. A moderator checks every application.')}</p>`}
     ${PremiumButton(state ? 'Edit gallery details' : 'Apply as a gallery', { act: 'gallery-open', variant: 'secondary' })}
   </section>`;
 }
@@ -67,32 +67,32 @@ export function gallerySummaryHTML(gallery) {
 export function galleryForm(g, { busy = false, error = '' } = {}) {
   const v = (k) => esc(g?.[k] || '');
   return `<form class="sheet-form" id="gallery-form">
-    <p class="eyebrow">Gallery account</p><h2 class="display-md" id="modal-title">${g ? 'Gallery details' : 'Apply as a gallery'}</h2>
-    <p class="muted">A moderator checks the website before the gallery is verified.${g?.status === 'verified' ? ' Changing the name sends it back for review.' : ''}</p>
-    <label class="field"><span>Gallery name</span><input id="gal-name" maxlength="120" required value="${v('name')}"></label>
+    <p class="eyebrow">${t('Gallery account')}</p><h2 class="display-md" id="modal-title">${g ? t('Gallery details') : t('Apply as a gallery')}</h2>
+    <p class="muted">${t('A moderator checks the website before the gallery is verified.')}${g?.status === 'verified' ? ` ${t('Changing the name sends it back for review.')}` : ''}</p>
+    <label class="field"><span>${t('Gallery name')}</span><input id="gal-name" maxlength="120" required value="${v('name')}"></label>
     <div class="field-row">
-      <label class="field"><span>City</span><input id="gal-city" maxlength="80" required value="${v('city')}"></label>
-      <label class="field"><span>Country code</span><input id="gal-country" maxlength="2" required placeholder="PT" autocapitalize="characters" value="${v('country')}"></label>
+      <label class="field"><span>${t('City')}</span><input id="gal-city" maxlength="80" required value="${v('city')}"></label>
+      <label class="field"><span>${t('Country code')}</span><input id="gal-country" maxlength="2" required placeholder="PT" autocapitalize="characters" value="${v('country')}"></label>
     </div>
-    <label class="field"><span>Website (https)</span><input id="gal-website" type="url" maxlength="300" required placeholder="https://" value="${v('website')}"></label>
-    <label class="field"><span>About the gallery</span><textarea id="gal-bio" rows="4" maxlength="1000">${v('bio')}</textarea></label>
+    <label class="field"><span>${t('Website (https)')}</span><input id="gal-website" type="url" maxlength="300" required placeholder="https://" value="${v('website')}"></label>
+    <label class="field"><span>${t('About the gallery')}</span><textarea id="gal-bio" rows="4" maxlength="1000">${v('bio')}</textarea></label>
     ${error ? `<p class="form-error" id="gal-error" role="alert">${esc(error)}</p>` : '<p class="form-error" id="gal-error" role="alert" hidden></p>'}
-    <div class="detail-actions">${PremiumButton(busy ? 'Sending…' : g ? 'Save' : 'Send for verification', { act: 'gallery-submit', attrs: busy ? 'disabled' : '' })}</div>
+    <div class="detail-actions">${PremiumButton(busy ? t('Sending…') : g ? t('Save') : t('Send for verification'), { act: 'gallery-submit', attrs: busy ? 'disabled' : '' })}</div>
   </form>`;
 }
 
 /** #gallery/<id>: a verified gallery's public page and its open listings. */
 export function galleryPageHTML(g, { signedIn = false, artist = false } = {}) {
-  if (!g) return `<div class="shell">${EmptyState({ icon: 'search', title: 'Gallery not found', body: 'It may not be verified yet.', action: '<a class="btn btn-secondary" href="#opportunities"><span>Opportunities</span></a>' })}</div>`;
+  if (!g) return `<div class="shell">${EmptyState({ icon: 'search', title: 'Gallery not found', body: 'It may not be verified yet.', action: `<a class="btn btn-secondary" href="#opportunities"><span>${t('Opportunities')}</span></a>` })}</div>`;
   return `<div class="shell gallery-page">
-    <header class="page-head"><p class="eyebrow">${Icon('check', { size: 14 })} Verified gallery${g.verified_at ? ` since ${esc(day(g.verified_at))}` : ''}</p>
+    <header class="page-head"><p class="eyebrow">${Icon('check', { size: 14 })} ${g.verified_at ? esc(t('Verified gallery since {date}', { date: day(g.verified_at) })) : t('Verified gallery')}</p>
       <h1 class="display-lg">${esc(g.name)}</h1>
       <p class="muted">${esc(g.city)} · <span class="flag">${flag(g.country)}</span> ${esc(countryName(g.country) || g.country)}</p>
       ${g.bio ? `<p class="lede">${esc(g.bio)}</p>` : ''}
-      <a class="btn btn-secondary" href="${esc(g.website)}" target="_blank" rel="noopener noreferrer nofollow"><span>Visit their website</span>${Icon('arrow', { size: 16 })}</a></header>
+      <a class="btn btn-secondary" href="${esc(g.website)}" target="_blank" rel="noopener noreferrer nofollow"><span>${t('Visit their website')}</span>${Icon('arrow', { size: 16 })}</a></header>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'Open now', title: 'Opportunities' })}
       ${g.opportunities?.length ? `<div class="opportunity-list">${g.opportunities.map((o) => opportunityCard({ ...o, organizer: g.name, gallery_id: null }, { signedIn, artist })).join('')}</div>`
-        : '<p class="muted">No open listings right now.</p>'}</section>
+        : `<p class="muted">${t('No open listings right now.')}</p>`}</section>
   </div>`;
 }
 
@@ -101,21 +101,21 @@ export const FEEDBACK_KINDS = { bug: 'Something’s broken', idea: 'An idea', ot
 /** Sheet: send feedback to the Abremi team. */
 export function feedbackSheet({ kind = 'bug', busy = false, error = '' } = {}) {
   return `<form class="sheet-form" id="feedback-form">
-    <p class="eyebrow">Beta</p><h2 class="display-md" id="modal-title">Send feedback</h2>
-    <p class="muted">It goes straight to the people building Abremi.</p>
-    <div class="chip-row chip-row-wrap" role="radiogroup" aria-label="Kind of feedback">${Object.entries(FEEDBACK_KINDS).map(([k, v]) => `<button type="button" class="chip${k === kind ? ' is-on' : ''}" role="radio" aria-checked="${k === kind}" data-act="feedback-kind" data-v="${k}">${esc(v)}</button>`).join('')}</div>
-    <label class="field"><span>What happened, or what would help?</span><textarea id="feedback-message" rows="5" maxlength="2000" required></textarea></label>
+    <p class="eyebrow">${t('Beta')}</p><h2 class="display-md" id="modal-title">${t('Send feedback')}</h2>
+    <p class="muted">${t('It goes straight to the people building Abremi.')}</p>
+    <div class="chip-row chip-row-wrap" role="radiogroup" aria-label="${t('Kind of feedback')}">${Object.entries(FEEDBACK_KINDS).map(([k, v]) => `<button type="button" class="chip${k === kind ? ' is-on' : ''}" role="radio" aria-checked="${k === kind}" data-act="feedback-kind" data-v="${k}">${esc(t(v))}</button>`).join('')}</div>
+    <label class="field"><span>${t('What happened, or what would help?')}</span><textarea id="feedback-message" rows="5" maxlength="2000" required></textarea></label>
     ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
-    <p class="fine">Sent with the page you’re on and your browser type, nothing else.</p>
-    <div class="detail-actions">${PremiumButton(busy ? 'Sending…' : 'Send', { act: 'feedback-submit', attrs: busy ? 'disabled' : '' })}</div>
+    <p class="fine">${t('Sent with the page you’re on and your browser type, nothing else.')}</p>
+    <div class="detail-actions">${PremiumButton(busy ? t('Sending…') : t('Send'), { act: 'feedback-submit', attrs: busy ? 'disabled' : '' })}</div>
   </form>`;
 }
 
 /** The plan line on Profile. */
 export function membershipCardHTML(mine, { community }) {
   const name = mine?.plan?.name || 'Artist Free';
-  return `<section class="section section-tight">${SectionHeader({ eyebrow: 'Membership', title: 'Your plan', action: `<a class="link-arrow" href="#plans">See plans ${Icon('arrow', { size: 16 })}</a>` })}
-    <p>${community ? `<b>${esc(name)}</b>${mine?.ends_at ? ` · until ${esc(day(mine.ends_at))}` : ''}` : 'Plans come with accounts.'}</p>
-    <p class="fine">Plans never change rankings.</p>
+  return `<section class="section section-tight">${SectionHeader({ eyebrow: 'Membership', title: 'Your plan', action: `<a class="link-arrow" href="#plans">${t('See plans')} ${Icon('arrow', { size: 16 })}</a>` })}
+    <p>${community ? `<b>${esc(name)}</b>${mine?.ends_at ? ` · ${esc(t('until {date}', { date: day(mine.ends_at) }))}` : ''}` : t('Plans come with accounts.')}</p>
+    <p class="fine">${t('Plans never change rankings.')}</p>
   </section>`;
 }

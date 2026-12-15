@@ -54,37 +54,37 @@ export function validateArtistProfile({ bio = '', statement = '', website = '', 
 export function artworkEditForm(w) {
   const select = (name, options, value) => `<select id="edit-${name}">${options.map(([v, label]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
   return `<form class="auth" id="artwork-edit-form" novalidate data-id="${esc(w.id)}">
-    <p class="eyebrow">Edit artwork</p>
+    <p class="eyebrow">${t('Edit artwork')}</p>
     <h2 class="display-md" id="modal-title">${esc(w.title)}</h2>
-    <label class="field"><span>Title</span><input id="edit-title" maxlength="60" value="${esc(w.title)}"></label>
+    <label class="field"><span>${t('Title')}</span><input id="edit-title" maxlength="60" value="${esc(w.title)}"></label>
     <div class="field-row">
-      <label class="field"><span>Medium</span>${select('category', CATEGORIES.map((c) => [c.id, c.label]), w.category)}</label>
-      <label class="field"><span>Movement</span>${select('style', STYLES.map((s) => [s, s]), w.style)}</label>
+      <label class="field"><span>${t('Medium')}</span>${select('category', CATEGORIES.map((c) => [c.id, t(c.label)]), w.category)}</label>
+      <label class="field"><span>${t('Movement')}</span>${select('style', STYLES.map((s) => [s, t(s)]), w.style)}</label>
     </div>
-    <label class="field"><span>Materials</span><input id="edit-medium" maxlength="80" value="${esc(w.medium)}" placeholder="Oil on linen"></label>
+    <label class="field"><span>${t('Materials')}</span><input id="edit-medium" maxlength="80" value="${esc(w.medium)}" placeholder="${t('Oil on linen')}"></label>
     <div class="field-row">
-      <label class="field"><span>Year</span><input id="edit-year" type="number" inputmode="numeric" min="1900" max="2100" value="${esc(w.year)}"></label>
-      <label class="field"><span>Size</span><input id="edit-dimensions" maxlength="${ARTWORK_LIMITS.dimensions}" value="${esc(w.dimensions)}" placeholder="60 × 80 cm"></label>
-      <label class="field"><span>Edition size (prints you make and ship; leave empty for an original)</span><input id="edit-edition" type="number" min="2" max="500" inputmode="numeric" value="${w.editionSize || ''}" placeholder="e.g. 50"></label>
+      <label class="field"><span>${t('Year')}</span><input id="edit-year" type="number" inputmode="numeric" min="1900" max="2100" value="${esc(w.year)}"></label>
+      <label class="field"><span>${t('Size')}</span><input id="edit-dimensions" maxlength="${ARTWORK_LIMITS.dimensions}" value="${esc(w.dimensions)}" placeholder="60 × 80 cm"></label>
+      <label class="field"><span>${t('Edition size (prints you make and ship; leave empty for an original)')}</span><input id="edit-edition" type="number" min="2" max="500" inputmode="numeric" value="${w.editionSize || ''}" placeholder="${t('e.g. 50')}"></label>
     </div>
     <div class="field-row">
-      <label class="field"><span>Availability</span>${select('availability', Object.entries(AVAILABILITY), w.availability || 'available')}</label>
-      <label class="field"><span>Price (USD)</span><input id="edit-price" type="number" inputmode="numeric" min="10" step="10" value="${esc(w.price)}" placeholder="Needed when Available"></label>
+      <label class="field"><span>${t('Availability')}</span>${select('availability', Object.entries(AVAILABILITY).map(([k, v]) => [k, t(v)]), w.availability || 'available')}</label>
+      <label class="field"><span>${t('Price (USD)')}</span><input id="edit-price" type="number" inputmode="numeric" min="10" step="10" value="${esc(w.price)}" placeholder="${t('Needed when Available')}"></label>
     </div>
-    <label class="field"><span>Description</span><textarea id="edit-description" rows="5" maxlength="${ARTWORK_LIMITS.description}" placeholder="The story behind the work.">${esc(w.description)}</textarea>${counter('edit-description', w.description, ARTWORK_LIMITS.description)}</label>
+    <label class="field"><span>${t('Description')}</span><textarea id="edit-description" rows="5" maxlength="${ARTWORK_LIMITS.description}" placeholder="${t('The story behind the work.')}">${esc(w.description)}</textarea>${counter('edit-description', w.description, ARTWORK_LIMITS.description)}</label>
     <p class="form-error" id="edit-error" role="alert" hidden></p>
     <div class="detail-actions">${PremiumButton('Save changes', { act: 'save-artwork' })}</div>
-    <p class="fine">“Sold” is what you report; Abremi doesn’t verify sales yet.</p>
+    <p class="fine">${t('“Sold” is what you report; Abremi doesn’t verify sales yet.')}</p>
   </form>`;
 }
 
 /** Rename a collection and describe it. */
 export function collectionEditForm(c) {
   return `<form class="auth" id="collection-edit-form" novalidate data-id="${esc(c.id)}">
-    <p class="eyebrow">Edit collection</p>
+    <p class="eyebrow">${t('Edit collection')}</p>
     <h2 class="display-md" id="modal-title">${esc(c.name)}</h2>
-    <label class="field"><span>Name</span><input id="collection-edit-name" maxlength="60" value="${esc(c.name)}"></label>
-    <label class="field"><span>Description</span><textarea id="collection-edit-description" rows="3" maxlength="500">${esc(c.description)}</textarea></label>
+    <label class="field"><span>${t('Name')}</span><input id="collection-edit-name" maxlength="60" value="${esc(c.name)}"></label>
+    <label class="field"><span>${t('Description')}</span><textarea id="collection-edit-description" rows="3" maxlength="500">${esc(c.description)}</textarea></label>
     <div class="detail-actions">${PremiumButton('Save', { act: 'save-collection', attrs: `data-v="${esc(c.id)}"` })}</div>
   </form>`;
 }

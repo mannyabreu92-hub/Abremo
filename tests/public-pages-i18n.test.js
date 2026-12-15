@@ -43,3 +43,27 @@ test('Spanish visitors see the Plans, Index and Opportunities pages in Spanish',
     assert.match(o, /Inscripción gratuita/);
   } finally { useDictionary('en', {}); }
 });
+
+test('Members’ own screens (Studio, artist profile, edit work, gallery, feedback) follow the language', async () => {
+  const { studioPage } = await import('../src/ui/views/studio.js');
+  const { artistProfileForm, artworkEditForm } = await import('../src/ui/views/forms.js');
+  const { galleryForm, feedbackSheet, membershipCardHTML } = await import('../src/ui/views/membership.js');
+  const day = { day: '2026-12-01', views: 1, likes: 0, followers: 0 };
+  const s = { days: 30, current: {}, previous: {}, daily: [day, { ...day, day: '2026-12-02' }], works: [], roles: {}, countries: [], followers_total: 0 };
+  const work = { id: 'w1', title: 'Tide', category: 'oil', style: 'Impressionism', availability: 'available' };
+  useDictionary('en', {});
+  assert.match(studioPage(s, []), /Your audience/);
+  assert.match(artistProfileForm({ name: 'Member 1A2B' }), /id="profile-name"[^>]*value=""/, 'a placeholder name is not shown as the name');
+  useDictionary('es', es);
+  try {
+    const studio = studioPage(s, []);
+    assert.match(studio, /Tu público/);
+    assert.match(studio, /Visualizaciones de obras por día/);
+    assert.doesNotMatch(studio, /Your audience|Show as table/);
+    assert.match(artistProfileForm({ name: 'Ana' }), /Cómo te conocen los coleccionistas/);
+    assert.match(artworkEditForm(work), /Editar obra/);
+    assert.match(galleryForm(null), /Solicitar como galería/);
+    assert.match(feedbackSheet(), /Algo no funciona/);
+    assert.match(membershipCardHTML(null, { community: true }), /Los planes nunca cambian las clasificaciones/);
+  } finally { useDictionary('en', {}); }
+});
