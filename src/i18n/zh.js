@@ -830,6 +830,7 @@ export default {
   "Page not found": "找不到页面",
   "Paid plan": "付费方案",
   "Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.": "付费方案尚未开售。Abremi 正处于测试阶段：在可以购买之前会公布价格，除非你主动选择，否则不会收取任何费用。",
+  "Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.": "付费方案尚未开售。以上为计划价格：在开启计费前无法购买，且未经你选择绝不会收费。",
   "Paid · to ship": "已付款 · 待发货",
   "Painting": "绘画",
   "Passport": "护照",

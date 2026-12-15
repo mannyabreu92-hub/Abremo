@@ -106,7 +106,7 @@ export function tiersPage({ community, signedIn, mine, tier, rates, payments, bu
   return `<div class="shell plans-page tiers-page">
     <header class="page-head"><p class="eyebrow">${t('Membership')}</p><h1 class="display-lg">${t('Plans')}</h1>
       <p class="muted">${t('Discovery is free, forever: browsing, Art Battles, rankings, admiring, treasuring, following and buying never need a plan. Pro and Elite add tools for selling and collecting seriously.')}</p></header>
-    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
+    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.')}</p>` : ''}
     ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
     ${status}
     <div class="plan-grid tier-grid">${TIERS.map(card).join('')}</div>

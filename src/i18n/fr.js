@@ -830,6 +830,7 @@ export default {
   "Page not found": "Page introuvable",
   "Paid plan": "Abonnement payant",
   "Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.": "Les formules payantes ne sont pas encore en vente. Abremi est en bêta : les prix seront annoncés avant tout achat, et rien n’est facturé sans votre choix.",
+  "Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.": "Les plans payants ne sont pas encore en vente. Voici les prix prévus : rien ne peut être acheté avant l’activation de la facturation, et rien n’est jamais facturé sans votre choix.",
   "Paid · to ship": "Payée · à expédier",
   "Painting": "Peinture",
   "Passport": "Passeport",

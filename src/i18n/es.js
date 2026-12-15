@@ -830,6 +830,7 @@ export default {
   "Page not found": "Página no encontrada",
   "Paid plan": "Plan de pago",
   "Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.": "Los planes de pago aún no están a la venta. Abremi está en beta: los precios se anunciarán antes de que se pueda comprar nada, y no se cobra nada a menos que tú lo elijas.",
+  "Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.": "Los planes de pago aún no están a la venta. Estos son los precios previstos: no se puede comprar nada hasta que se active el cobro, y nunca se cobra nada a menos que lo elijas.",
   "Paid · to ship": "Pagado · por enviar",
   "Painting": "Pintura",
   "Passport": "Pasaporte",
