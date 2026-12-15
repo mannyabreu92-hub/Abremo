@@ -35,15 +35,17 @@ function page(body, title) {
 <meta name="robots" content="noindex">
 <title>${title} · Abremi</title>
 <style>
-body{margin:0;background:#0b0c0d;color:#f3efe7;font:16px/1.55 Inter,Helvetica,Arial,sans-serif}
-main{max-width:520px;margin:0 auto;padding:48px 20px;display:grid;gap:14px}
-.mark{color:#d6ad68;letter-spacing:.18em;font-size:12px;text-transform:uppercase;text-decoration:none}
-h1{font:400 30px/1.2 Georgia,'Times New Roman',serif;margin:6px 0 0}
-p{margin:0;color:#b9b3a8}
-button,a.btn{justify-self:start;margin-top:8px;padding:12px 22px;border:0;border-radius:999px;background:#d6ad68;color:#0b0c0d;font:600 16px Inter,Helvetica,Arial,sans-serif;cursor:pointer;text-decoration:none}
-a.link{color:#d6ad68}
+@font-face{font-family:Fraunces;font-weight:100 900;font-display:swap;src:url(/fonts/fraunces-latin.woff2) format('woff2')}
+body{margin:0;background:#060505;color:#F5F0E6;font:16px/1.6 Inter,Helvetica,Arial,sans-serif}
+main{max-width:480px;margin:0 auto;padding:40px 20px 56px;display:grid;gap:14px;text-align:center;justify-items:center}
+.mark img{display:block;width:200px;height:120px}
+h1{font:300 32px/1.15 Fraunces,Georgia,'Times New Roman',serif;margin:18px 0 0}
+p{margin:0;color:#B5AEA2}
+form{margin:0}
+button,a.btn{margin-top:14px;padding:15px 28px;border:0;border-radius:0;background:#F2EDE4;color:#060505;font:600 12px Inter,Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+a.link{color:#B5AEA2;font-size:13px;text-decoration:underline;text-decoration-color:rgba(198,161,91,.5);text-underline-offset:3px}
 </style></head>
-<body><main><a class="mark" href="/">Abremi</a>${body}
+<body><main><a class="mark" href="/"><img src="/brand/email-header.png" alt="ABREMI" width="200" height="120"></a>${body}
 <p><a class="link" href="/#profile/alerts">Alert settings</a></p></main></body></html>`;
 }
 

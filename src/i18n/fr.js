@@ -1,6 +1,7 @@
 // French translations of Abremi's interface. Keys are the English text; tests/i18n.test.js
 // checks every key used by the translated screens is here, with the same {placeholders}.
 export default {
+  "Where you are": "Où vous êtes",
   "(approx.)": "(approx.)",
   "+{n} this week": "+{n} cette semaine",
   ", granted by Abremi": ", accordé par Abremi",

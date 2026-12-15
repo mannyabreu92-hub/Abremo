@@ -2017,7 +2017,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select status_code || ':' || emails from digest_recent_results() limit 1`), '200:1');
     // A test send goes out now, even with nothing new.
     assert.equal(psql(`select send_test_digest('BEN@example.com')`), '1');
-    assert.match(psql(`select body->0->>'html' from net.calls order by id desc limit 1`), /Nothing new this week|<h2/);
+    assert.match(psql(`select body->0->>'html' from net.calls order by id desc limit 1`), /Nothing new this week|<h2|Your week in art/);
     assert.throws(() => psql(`select send_test_digest('nobody@example.com')`), /No member with that email/);
   });
 
@@ -2347,6 +2347,40 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.ok(JSON.parse(as(A, 'select my_alert_settings()')).new_work, 'alert settings work after the undo');
     psql(file('supabase/setup.sql'));
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'instant_alert_queue'`), '1');
+  });
+
+  // ——— 0038: the emails in the gallery-night design ———
+  await t.test('emails: the weekly and instant emails share the ink frame with the mark; same subjects, links and text', () => {
+    const mail = JSON.parse(psql(`select instant_email('[{"title": "A <b>new</b> price", "link": "art/x"}, {"title": "Drop & more", "link": "drop/d1"}]'::jsonb, '3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42')`));
+    assert.equal(mail.subject, '2 new alerts on Abremi');
+    assert.match(mail.html, /background:#060505/, 'ink background');
+    assert.match(mail.html, /<img src="https:\/\/abremi\.app\/brand\/email-header\.png"[^>]*alt="ABREMI"/, 'the mark and ABREMI at the top');
+    assert.match(mail.html, /A &lt;b&gt;new&lt;\/b&gt; price/, 'titles escaped');
+    assert.match(mail.html, /Drop &amp; more/);
+    assert.ok(!mail.html.includes('<b>new</b>'));
+    assert.match(mail.html, /href="https:\/\/abremi\.app\/#art\/x"/);
+    assert.match(mail.html, /href="https:\/\/abremi\.app\/api\/unsubscribe\?t=3f2b8c1e-9d4a-4b7e-8c21-5a6f0e9d1c42&amp;k=instant"/, 'unsubscribe link in the HTML');
+    assert.match(mail.text, /^Just now on Abremi\n\n- A <b>new<\/b> price: https:\/\/abremi\.app\/#art\/x\n/, 'plain text unchanged');
+    assert.doesNotMatch(mail.html, /#f6f3ee|border-radius:999px/, 'no trace of the old light design');
+    const week = JSON.parse(psql(`select digest_email('{"works": [{"id": "u_9", "title": "Night <i>Room</i>", "artist": "A & B"}], "auctions": [], "saved": []}'::jsonb, '00000000-0000-0000-0000-00000000abcd')`));
+    assert.equal(week.subject, 'Your week on Abremi: 1 new work');
+    assert.match(week.html, /Your week in art/);
+    assert.match(week.html, /Night &lt;i&gt;Room&lt;\/i&gt;[\s\S]*by A &amp; B/);
+    assert.match(week.html, /email-header\.png/);
+    for (const f of ['email_frame(text, text, text, text, text, text, text)', 'email_item(text, text, text)', 'email_section(text, text)']) {
+      assert.equal(psql(`select has_function_privilege('authenticated', 'public.${f}', 'execute')`), 'f', `${f} is internal`);
+      assert.equal(psql(`select has_function_privilege('anon', 'public.${f}', 'execute')`), 'f');
+    }
+  });
+
+  await t.test('0038 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0038_down.sql'));
+    assert.equal(psql(`select count(*) from pg_proc where proname = 'email_frame'`), '0');
+    const old = JSON.parse(psql(`select instant_email('[{"title": "T", "link": "art/x"}]'::jsonb, gen_random_uuid())`));
+    assert.match(old.html, /#f6f3ee/, 'back to the 0037 email');
+    assert.match(JSON.parse(psql(`select digest_email('{"works": [], "auctions": [], "saved": []}'::jsonb, gen_random_uuid())`)).html, /#f6f3ee/);
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from pg_proc where proname = 'email_frame'`), '1');
   });
 
   // ——— 0034: reporting artworks and artist pages ———

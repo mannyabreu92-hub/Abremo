@@ -1,6 +1,7 @@
 // Simplified Chinese translations of Abremi's interface. Keys are the English text; tests/i18n.test.js
 // checks every key used by the translated screens is here, with the same {placeholders}.
 export default {
+  "Where you are": "当前位置",
   "(approx.)": "（约）",
   "+{n} this week": "本周 +{n}",
   ", granted by Abremi": "，由 Abremi 授予",

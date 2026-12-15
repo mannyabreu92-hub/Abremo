@@ -183,20 +183,6 @@ function sculpture(r, p, id, art) {
   return out;
 }
 
-function graffiti(r, p, id, art) {
-  let out = `<defs><pattern id="${id}p" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#8d5a46"/><rect x="1" y="1" width="38" height="8" fill="#a8664e"/><rect x="-19" y="11" width="38" height="8" fill="#9c5e48"/><rect x="21" y="11" width="38" height="8" fill="#a3624b"/></pattern>${linear(`${id}t`, [p[4], p[2], p[3]])}</defs>
-<rect width="${W}" height="${H}" fill="url(#${id}p)"/>`;
-  for (let i = 0; i < 8; i++) out += `<circle cx="${f(r() * W)}" cy="${f(r() * H)}" r="${f(20 + r() * 50)}" fill="${col(r, p)}" opacity="${f(0.25 + r() * 0.3)}"/>`;
-  const word = esc(art.title.split(' ')[0].toUpperCase().slice(0, 7));
-  out += `<text x="150" y="215" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="${word.length > 5 ? 54 : 70}" fill="url(#${id}t)" stroke="#111" stroke-width="5" paint-order="stroke" transform="rotate(${f(r() * 14 - 7)} 150 200)">${word}</text>`;
-  for (let i = 0; i < 14; i++) {
-    const x = 50 + r() * 200, y = 215 + r() * 15, len = 20 + r() * 80;
-    out += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x)}" y2="${f(y + len)}" stroke="${p[2]}" stroke-width="${f(2 + r() * 3)}" stroke-linecap="round"/><circle cx="${f(x)}" cy="${f(y + len)}" r="3" fill="${p[2]}"/>`;
-  }
-  for (let i = 0; i < 120; i++) out += `<circle cx="${f(r() * W)}" cy="${f(r() * H)}" r="${f(r() * 1.8)}" fill="${col(r, p)}"/>`;
-  return out;
-}
-
 function pixel(r, p) {
   const gw = 12, gh = 16, cell = W / gw;
   let out = `<rect width="${W}" height="${H}" fill="${p[0]}"/>`;
@@ -260,7 +246,6 @@ function generatorFor(art) {
   switch (art.category) {
     case 'sculpture': return sculpture;
     case 'photography': return art.style === 'Realism' || art.style === 'Minimalism' ? (r, p, id) => landscape(r, p, id, true) : STYLE_GEN[art.style];
-    case 'street': return graffiti;
     case 'nft': return pixel;
     case 'ai': return art.style === 'Impressionism' || art.style === 'Vaporwave' ? STYLE_GEN[art.style] : flow;
     case 'mixed': return art.style === 'Cubism' ? shards : collage;
@@ -269,7 +254,8 @@ function generatorFor(art) {
 }
 
 export function artSVG(art) {
-  if (art.original) return paintedSVG(art); // Abremi Originals have their own painter
+  // Abremi Originals and street art use the hand-painted renderer (street art as a mural on a wall).
+  if (art.original || art.category === 'street') return paintedSVG(art);
   if (cache.has(art.id)) return cache.get(art.id);
   const r = mulberry32(hashString(art.id + art.title));
   const id = `g${art.id.replace(/[^a-z0-9]/gi, '')}`;
