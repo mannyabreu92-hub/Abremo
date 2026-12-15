@@ -1196,7 +1196,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
       'feature_flags', // 0029: which switches are on (read-only)
       'public_taste_map', // 0030: a Taste Map its owner chose to share
-      'rising_this_week', 'audience_ranking']; // 0031: contextual rankings (totals only)
+      'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
+      'commission_rates']; // 0036: the commission rate per tier, for the pricing page
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2107,7 +2108,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
   await t.test('auctions never touch the rankings', () => {
     const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
-    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert|digest/.test(f)), []);
+    // tier functions (0036) only name the feature to gate it ("Auctions come with Pro and Elite")
+    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert|digest|tier/.test(f)), []);
   });
 
   await t.test('0022 can be undone, and setup.sql re-applies it', () => {
@@ -2151,6 +2153,121 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.match(src(), /Set a price/);
     as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
+  });
+
+  // ——— 0036: paid tiers ———
+  await t.test('paid tiers: off changes nothing; on, discovery stays free and paid tools are refused server-side; downgrades keep everything', () => {
+    const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
+    const T = '00000000-0000-0000-0000-000000000361'; // an artist on Free
+    const K = '00000000-0000-0000-0000-000000000362'; // a collector on Free
+    psql(`insert into auth.users (id, email) values ('${T}', 'tier-artist@example.com'), ('${K}', 'tier-collector@example.com');
+          update profiles set created_at = now() - interval '30 days' where id in ('${T}', '${K}')`);
+    as(T, `update profiles set role = 'artist' where id = '${T}'`);
+    const pub = (i) => {
+      put(T, `${T}/t${i}.webp`); put(T, `${T}/t${i}-thumb.webp`);
+      return publish(T, { image: `${T}/t${i}.webp`, thumb: `${T}/t${i}-thumb.webp`, title: `Tier ${i}` }).split('|')[0];
+    };
+    const tier = (who) => JSON.parse(as(who, 'select my_tier()'));
+    const hint = (who, sql, re) => fails(who, sql, re);
+    const visible = (ids) => as('anon', `select count(*) from artworks where id in (${ids.map((x) => `'${x}'`).join(',')})`);
+
+    // Switch off: exactly as before. 12 works, 4 collections, analytics, standard 20% commission.
+    const works = Array.from({ length: 12 }, (_, i) => pub(i));
+    for (const n of [1, 2, 3, 4]) as(K, `insert into collections (name) values ('K${n}')`);
+    assert.ok(JSON.parse(as(T, 'select studio_analytics(30)')));
+    assert.equal(psql(`select commission_rate_for('${T}')`), '0.20');
+    assert.equal(as(T, 'select my_tier()->>\'on\''), 'false');
+    assert.equal(as(K, `select early_access_works()::text`), '[]', 'nothing to see with the switch off');
+
+    as(P1, `select admin_set_feature_flag('paid_tiers', true)`);
+
+    // Discovery is never gated: admire, treasure, follow, vote, purchase interest, Taste Map.
+    as(K, `insert into reactions (artwork_id, kind) values ('${works[0]}', 'like')`);
+    as(K, `insert into reactions (artwork_id, kind) values ('${works[1]}', 'super')`);
+    as(K, `insert into follows (artist_id, role) values ((select artist_id from artworks where id = '${works[0]}'), 'collector')`);
+    psql(`update artworks set availability = 'not_for_sale' where id = '${works[2]}'`);
+    as(K, `select set_artwork_interest('${works[2]}', true)`);
+    as(K, `select record_taste_choice('${w1.id}', '${w2.id}')`);
+    assert.ok(JSON.parse(as('anon', 'select community_snapshot()')));
+
+    // Paid tools: refused by the database itself, naming the tier (hint plan_required:<tier>:<feature>).
+    hint(T, 'select studio_analytics(30)', /Studio analytics come with Pro[\s\S]*plan_required:pro:analytics/);
+    hint(T, `select create_drop('Night', '', now() + interval '1 hour', array['${works[3]}'])`, /Drops and editions come with Pro[\s\S]*plan_required:pro:drops/);
+    hint(T, `select set_edition('${works[3]}', 10)`, /plan_required:pro:drops/);
+    hint(T, `select create_auction('${works[3]}', 10000, null, now() + interval '2 days')`, /Auctions come with Pro[\s\S]*plan_required:pro:auctions/);
+    hint(K, 'select early_access_works()', /Early access to drops comes with Pro[\s\S]*plan_required:pro:early_access/);
+    // Limits apply to new listings and collections; what's already there is kept (12 listed, 4 collections).
+    put(T, `${T}/t99.webp`); put(T, `${T}/t99-thumb.webp`);
+    hint(T, `select id from publish_artwork('Tier 99', 'oil', 'Abstract', '', 2026, 450, '${T}/t99.webp', '${T}/t99-thumb.webp', 1200, 1600)`, /list up to 10 works[\s\S]*plan_required:pro:listings/);
+    hint(K, `insert into collections (name) values ('K5')`, /up to 3 collections[\s\S]*plan_required:pro:collections/);
+    assert.equal(visible(works), '12', 'never-paid members keep every work they already listed');
+    let me = tier(T);
+    assert.deepEqual([me.on, me.plan, me.listed, me.max_listed_works, me.analytics], [true, 'free', 12, 10, false]);
+
+    // Pro: the walls lift.
+    as(P1, `select admin_grant_plan('${T}', 'pro', current_date + 30)`);
+    as(P1, `select admin_grant_plan('${K}', 'pro', current_date + 30)`);
+    assert.ok(JSON.parse(as(T, 'select studio_analytics(30)')));
+    works.push(pub(12));
+    as(K, `insert into collections (name) values ('K5')`);
+    assert.equal(as(K, 'select json_typeof(early_access_works())'), 'array');
+    assert.equal(tier(T).listed, 13);
+    assert.equal(psql(`select commission_rate_for('${T}')`), '0.20', 'Pro pays the standard rate');
+
+    // Downgrade: nothing deleted; the newest 10 stay listed, the rest are unlisted-but-kept.
+    as(P1, `select admin_revoke_plan('${T}')`);
+    me = tier(T);
+    assert.deepEqual([me.plan, me.listed, me.unlisted.length], ['free', 10, 3]);
+    assert.equal(psql(`select count(*) from artworks where owner_id = '${T}'`), '13', 'every work is still there');
+    assert.equal(visible(works), '10');
+    const kept = me.unlisted.map((w) => w.id);
+    assert.deepEqual(kept.sort(), works.slice(0, 3).sort(), 'the oldest are the ones unlisted');
+    // The artist chooses which 10: room has to be made first.
+    hint(T, `select set_work_listed('${kept[0]}', true)`, /plan_required:pro:listings/);
+    as(T, `select set_work_listed('${works[12]}', false)`);
+    as(T, `select set_work_listed('${kept[0]}', true)`);
+    assert.equal(tier(T).listed, 10);
+    fails(K, `select set_work_listed('${kept[1]}', true)`, /your own works/);
+    // A moderator hiding a kept work takes it out of the plan's hands: re-upgrading never brings it back.
+    as(P1, `select resolve_work_report('artwork', '${kept[1]}', 'hide')`);
+    assert.equal(psql(`select plan_unlisted_at is null and hidden from artworks where id = '${kept[1]}'`), 't');
+
+    // Re-upgrade: every kept work is listed again (except the moderated one).
+    as(P1, `select admin_grant_plan('${T}', 'elite', current_date + 30)`);
+    assert.equal(visible(works), '12');
+    assert.equal(tier(T).unlisted.length, 0);
+
+    // Commission: one configurable source. Elite pays the standard rate until a rate is set.
+    assert.equal(psql(`select commission_rate_for('${T}')`), '0.20');
+    fails(T, `select admin_set_commission('elite', 0.1)`, /Admins only/);
+    fails('anon', 'select commission_rate_for(null)', /permission denied/);
+    as(P1, `select admin_set_commission('elite', 0.15)`);
+    assert.equal(psql(`select commission_rate_for('${T}')`), '0.15');
+    assert.deepEqual(JSON.parse(as('anon', 'select commission_rates()')), { free: 0.2, pro: null, elite: 0.15, gallery: null });
+    assert.match(psql(`select prosrc from pg_proc where proname = 'begin_purchase'`), /commission_rate_for\(w\.owner_id\)/);
+    assert.doesNotMatch(psql(`select prosrc from pg_proc where proname = 'begin_purchase'`), /0\.20/, 'no second copy of the rate');
+
+    // A downgrade again, then the switch off: everything comes back and the rate is standard for all.
+    as(P1, `select admin_revoke_plan('${T}')`);
+    assert.equal(tier(T).listed, 10);
+    as(P1, `select admin_set_feature_flag('paid_tiers', false)`);
+    assert.equal(visible(works), '12', 'off = the site as before (only the moderated work stays hidden)');
+    assert.equal(psql(`select count(*) from artworks where plan_unlisted_at is not null`), '0');
+    assert.ok(JSON.parse(as(T, 'select studio_analytics(30)')));
+    assert.equal(psql(`select commission_rate_for('${T}')`), '0.20');
+    as(P1, `select admin_set_commission('elite', null)`);
+    as(P1, `select admin_revoke_plan('${K}')`);
+  });
+
+  await t.test('0036 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0036_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('plan_commission', 'plan_listing_state')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'paid_tiers'`), '0');
+    assert.match(psql(`select prosrc from pg_proc where proname = 'begin_purchase'`), /0\.20/);
+    assert.equal(psql(`select count(*) from pg_proc where proname = 'studio_analytics_core'`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('plan_commission', 'plan_listing_state')`), '2');
+    assert.equal(psql(`select enabled from feature_flags where key = 'paid_tiers'`), 'f');
   });
 
   // ——— 0034: reporting artworks and artist pages ———
@@ -2423,7 +2540,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'purchase_interest', 'signup_profile', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'paid_tiers', 'purchase_interest', 'signup_profile', 'studio_originals', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2446,7 +2563,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '8');
+    assert.equal(psql('select count(*) from feature_flags'), '10');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

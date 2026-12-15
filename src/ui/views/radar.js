@@ -108,8 +108,8 @@ function dropCard(d, image) {
       <b>${esc(d.title)}</b><small>${esc(d.artist_name)} · ${d.works} work${d.works === 1 ? '' : 's'}</small></span></a>`;
 }
 
-/** A drop's page. ctx: { image(path), card(artworkId) → HTML, signedIn } */
-export function dropPage(d, { image = (p) => p, card = (_id) => '', signedIn = false } = {}) {
+/** A drop's page. ctx: { image(path), card(artworkId) → HTML, signedIn, early (paid_tiers: offer early access) } */
+export function dropPage(d, { image = (p) => p, card = (_id) => '', signedIn = false, early = false } = {}) {
   const upcoming = d.phase === 'upcoming';
   return `<div class="shell drop-page">
     <header class="drop-hero">
@@ -121,6 +121,7 @@ export function dropPage(d, { image = (p) => p, card = (_id) => '', signedIn = f
         ${upcoming ? `<p class="drop-countdown" data-release="${esc(d.release_at)}">${Icon('clock', { size: 18 })} <b>${esc(countdown(d.release_at))}</b> · ${esc(new Date(d.release_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</p>` : ''}
         <div class="detail-actions">
           ${upcoming && !d.mine ? (signedIn ? PremiumButton(d.subscribed ? 'You’ll be notified' : 'Notify me', { act: 'drop-subscribe', variant: d.subscribed ? 'secondary' : 'primary', icon: 'bell', attrs: `data-id="${esc(d.id)}" data-v="${d.subscribed ? 'off' : 'on'}"` }) : PremiumButton('Sign in to be notified', { act: 'sign-in' })) : ''}
+          ${upcoming && !d.mine && signedIn && early ? PremiumButton('See it early', { act: 'drop-early', variant: 'secondary', icon: 'clock', attrs: `data-id="${esc(d.id)}"` }) : ''}
           ${upcoming && d.mine ? PremiumButton('Cancel drop', { act: 'drop-cancel', variant: 'ghost', attrs: `data-id="${esc(d.id)}" data-danger` }) : ''}
         </div>
         ${upcoming ? `<p class="fine">${d.mine ? 'Only you can see these works until the release. Your followers were notified.' : 'The works are revealed at the release time. Followers of the artist are notified automatically.'}</p>` : ''}

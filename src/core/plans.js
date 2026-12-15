@@ -1,20 +1,22 @@
 // Abremi plans: what each one includes. The database (supabase/migrations/0012) holds the same
 // values and is the only thing that grants them; tests/db.test.js checks the two agree.
-// No prices: those are set when payments are switched on, after the product, provider, tax and
+// Prices (0036) are shown only when the paid_tiers switch is on; billing stays test-mode until the product, provider, tax and
 // refund reviews. Plans never affect rankings.
 
 /**
  * @typedef {{ code: 'free' | 'pro' | 'elite' | 'gallery', name: string, audience: 'artist' | 'gallery',
  *   coach_monthly: number, analytics_days: number, max_upcoming_drops: number, priority_review: boolean,
- *   direct_opportunities: boolean, badge: 'Pro' | 'Elite' | null, sort: number, assistant_daily: number }} Plan
+ *   direct_opportunities: boolean, badge: 'Pro' | 'Elite' | null, sort: number, assistant_daily: number,
+ *   price_cents_monthly: number | null, max_listed_works: number | null, max_collections: number | null,
+ *   early_access_hours: number, includes_analytics: boolean, includes_drops: boolean, includes_auctions: boolean }} Plan
  */
 
 /** @type {Plan[]} */
 export const PLANS = [
-  { code: 'free', name: 'Artist Free', audience: 'artist', coach_monthly: 0, analytics_days: 90, max_upcoming_drops: 1, priority_review: false, direct_opportunities: false, badge: null, sort: 1, assistant_daily: 30 },
-  { code: 'pro', name: 'Artist Pro', audience: 'artist', coach_monthly: 60, analytics_days: 365, max_upcoming_drops: 3, priority_review: false, direct_opportunities: false, badge: 'Pro', sort: 2, assistant_daily: 60 },
-  { code: 'elite', name: 'Artist Elite', audience: 'artist', coach_monthly: 150, analytics_days: 365, max_upcoming_drops: 3, priority_review: true, direct_opportunities: false, badge: 'Elite', sort: 3, assistant_daily: 100 },
-  { code: 'gallery', name: 'Gallery', audience: 'gallery', coach_monthly: 100, analytics_days: 90, max_upcoming_drops: 1, priority_review: false, direct_opportunities: true, badge: null, sort: 4, assistant_daily: 60 },
+  { code: 'free', name: 'Artist Free', audience: 'artist', coach_monthly: 0, analytics_days: 90, max_upcoming_drops: 1, priority_review: false, direct_opportunities: false, badge: null, sort: 1, assistant_daily: 30, price_cents_monthly: 0, max_listed_works: 10, max_collections: 3, early_access_hours: 0, includes_analytics: false, includes_drops: false, includes_auctions: false },
+  { code: 'pro', name: 'Artist Pro', audience: 'artist', coach_monthly: 60, analytics_days: 365, max_upcoming_drops: 3, priority_review: false, direct_opportunities: false, badge: 'Pro', sort: 2, assistant_daily: 60, price_cents_monthly: 1200, max_listed_works: null, max_collections: null, early_access_hours: 24, includes_analytics: true, includes_drops: true, includes_auctions: true },
+  { code: 'elite', name: 'Artist Elite', audience: 'artist', coach_monthly: 150, analytics_days: 365, max_upcoming_drops: 3, priority_review: true, direct_opportunities: false, badge: 'Elite', sort: 3, assistant_daily: 100, price_cents_monthly: 3900, max_listed_works: null, max_collections: null, early_access_hours: 36, includes_analytics: true, includes_drops: true, includes_auctions: true },
+  { code: 'gallery', name: 'Gallery', audience: 'gallery', coach_monthly: 100, analytics_days: 90, max_upcoming_drops: 1, priority_review: false, direct_opportunities: true, badge: null, sort: 4, assistant_daily: 60, price_cents_monthly: null, max_listed_works: null, max_collections: null, early_access_hours: 0, includes_analytics: true, includes_drops: true, includes_auctions: true },
 ];
 
 /** What every plan includes, whatever it costs. */

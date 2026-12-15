@@ -17,6 +17,7 @@ import { PLANS, EVERY_PLAN, planBenefits } from '../src/core/plans.js';
 import { OPPORTUNITY_KINDS } from '../src/ui/views/careers.js';
 import { FEEDBACK_KINDS } from '../src/ui/views/membership.js';
 import { MOODS, STUDIO_MEDIUM } from '../src/core/originals.js';
+import { PAID_FEATURES, TIER_COMING, TIER_NAMES, TIERS, tierIncludes } from '../src/ui/views/tiers.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const STR = String.raw`'((?:\\.|[^'\\])*)'`;
@@ -40,7 +41,7 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Footer and page titles.
   'footerHTML', 'pageTitle', 'renderIndex', 'renderOpportunities', 'studioHTML', 'renderStudio'];
 /** View files that are translated in full. */
-export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js', 'src/ui/views/foundations.js', 'src/ui/views/featured.js', 'src/ui/views/setup.js', 'src/ui/views/taste.js', 'src/ui/views/context.js', 'src/ui/views/trust.js', 'src/ui/views/interest.js', 'src/ui/views/reports.js'];
+export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js', 'src/ui/views/foundations.js', 'src/ui/views/featured.js', 'src/ui/views/setup.js', 'src/ui/views/taste.js', 'src/ui/views/context.js', 'src/ui/views/trust.js', 'src/ui/views/interest.js', 'src/ui/views/reports.js', 'src/ui/views/tiers.js'];
 
 function functionSource(src, name) {
   const start = src.search(new RegExp(String.raw`\n(async )?function ${name}\(`));
@@ -104,6 +105,11 @@ export function collectKeys() {
     slice('src/ui/views/membership.js', 'export function gallerySummaryHTML')]) { add(tKeys(part)); add(autoKeys(part)); }
   add(Object.values(FEEDBACK_KINDS));
   add([...Object.values(MOODS), STUDIO_MEDIUM]); // Abremi Originals: Mood and Medium
+  // Paid tiers (0036): names, what each includes (with and without a set Elite rate), coming next, the walls.
+  const someRates = { free: 0.2, pro: null, elite: 0.15 }, noRates = { free: 0.2, pro: null, elite: null };
+  add([...Object.values(TIER_NAMES), ...Object.values(TIER_COMING).flat(), ...Object.values(PAID_FEATURES).flatMap((f) => [f.title, f.body]),
+    ...TIERS.flatMap((c) => [...tierIncludes(c, { rates: someRates }), ...tierIncludes(c, { rates: noRates })].map(([k]) => k)),
+    'See it early', 'Listed again.', 'Could not open early access.', 'Could not list it.']);
   add([...EVERY_PLAN, ...PLANS.flatMap((p) => planBenefits(p).map(([k]) => k)), 'An {badge} badge on your artist page', 'A {badge} badge on your artist page',
     '{n} upcoming drop at a time', '{n} upcoming drops at a time', 'Analytics for up to a year', 'Analytics for up to 90 days', ...Object.values(OPPORTUNITY_KINDS)]);
   // Community: everything but the moderators' list (admin stays English).
