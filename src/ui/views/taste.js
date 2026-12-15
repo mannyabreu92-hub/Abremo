@@ -14,7 +14,7 @@ export function pickCardHTML(w, { artist, reaction, following }) {
     <figcaption class="wall-label">
       <b>${esc(w.title)}</b>
       <span>${esc(artist?.name || '')}${w.year ? `, ${esc(w.year)}` : ''}</span>
-      <small>${esc(t(w.style))} · ${esc(w.medium || '')}${w.sample ? ` · <i class="taste-sample">${t('Sample work')}</i>` : ''}</small>
+      <small>${esc(t(w.style))} · ${esc(w.original ? t(w.medium) : w.medium || '')}${w.original ? ` · <i class="taste-sample">${t('Abremi Original')}</i>` : w.sample ? ` · <i class="taste-sample">${t('Sample work')}</i>` : ''}</small>
       <span class="taste-card-actions">
         <button class="btn btn-icon${reaction === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${esc(w.id)}" aria-label="${esc(t('Treasure'))}">${Icon('bookmark', { size: 16 })}</button>
         ${artist && !artist.sample ? `<button class="link-arrow" data-act="follow" data-id="${esc(artist.id)}">${following ? t('Following') : t('Follow artist')}</button>` : ''}

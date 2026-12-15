@@ -19,6 +19,7 @@ import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSig
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
 import { howRankedSheet } from './views/explainers.js';
@@ -85,7 +86,20 @@ function myArtistId() {
 }
 /** Signed-in members and demo users move the rankings; guests in community mode do not. */
 const counts = () => !COMMUNITY || Boolean(me);
-let world = createWorld(seed, viewState());
+// Abremi Originals (switch studio_originals): the same works, credited to Abremi's own studio.
+let worldSeed = seed;
+let originalsSeed = null;
+const originalsOn = () => featureOn('studio_originals');
+function catalogSeed() { return originalsOn() ? (originalsSeed ||= originalsCatalog(seed)) : seed; }
+/** Rebuild the catalog when the Originals switch changes. True if it did. */
+function syncCatalog() {
+  const next = catalogSeed();
+  if (next === worldSeed) return false;
+  worldSeed = next;
+  world = createWorld(worldSeed, viewState());
+  return true;
+}
+let world = createWorld(worldSeed, viewState());
 const rng = mulberry32((Date.now() ^ 0x9e3779b9) >>> 0);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -139,7 +153,7 @@ let scanning = false;
 
 function commit() {
   if (!saveState(state)) toast('Storage is full — some changes may not persist.');
-  world = createWorld(seed, viewState());
+  world = createWorld(worldSeed, viewState());
 }
 
 // ——— Helpers ———
@@ -149,9 +163,12 @@ const role = () => ROLES.find((r) => r.id === state.user.role);
 const artistOf = (art) => world.artistById[art.artistId];
 const reactionOf = (id) => state.interactions[id];
 /** Community mode's catalog is sample content; say so wherever a sample work or artist is shown in full. */
-const SampleNote = (kind) => `<p class="sample-note">${Icon('info', { size: 14 })} ${kind === 'artist'
+const SampleNote = (kind, item) => (item?.original ? `<p class="sample-note original-note">${Icon('spark', { size: 14 })} ${kind === 'artist'
+  ? t('Abremi Originals is Abremi’s own studio. Every work here is a generative digital work made by the studio and sold directly by Abremi, with no commission. Its followers, admirations and rankings come only from real members.')
+  : t('An Abremi Original: a generative digital work by Abremi’s own studio, sold directly by Abremi. Available as a digital file or a print; the format and price are arranged with you.')}</p>`
+  : `<p class="sample-note">${Icon('info', { size: 14 })} ${kind === 'artist'
   ? t('Sample artist: part of Abremi’s starter catalog, not a real person. Their followers and rankings come only from real members.')
-  : t('Sample artwork from Abremi’s starter catalog. Not for sale; its admirations, treasures and rankings come only from real members.')}</p>`;
+  : t('Sample artwork from Abremi’s starter catalog. Not for sale; its admirations, treasures and rankings come only from real members.')}</p>`);
 const cardCtx = (w, extra = {}) => ({ artist: artistOf(w), reaction: reactionOf(w.id), ...extra });
 const card = (w, extra) => ArtworkCard(w, cardCtx(w, extra));
 const isMine = (w) => w.artistId === myArtistId();
@@ -759,7 +776,7 @@ function renderHome(root) {
       </section>` : ''}
 
       <section class="section">
-        ${SectionHeader({ eyebrow: 'Discover', title: homeFeed.mode === 'following' ? 'From artists you follow' : homeFeed.mode === 'new' ? 'New discoveries' : nothingRanked ? 'Sample works' : 'Trending now', action: `<div class="seg seg-sm" role="tablist">
+        ${SectionHeader({ eyebrow: 'Discover', title: homeFeed.mode === 'following' ? 'From artists you follow' : homeFeed.mode === 'new' ? 'New discoveries' : nothingRanked && originalsOn() ? 'Abremi Originals' : nothingRanked ? 'Sample works' : 'Trending now', action: `<div class="seg seg-sm" role="tablist">
           <button role="tab" class="${homeFeed.mode === 'trending' ? 'is-on' : ''}" aria-selected="${homeFeed.mode === 'trending'}" data-act="home-mode" data-v="trending">${t('Trending')}</button>
           <button role="tab" class="${homeFeed.mode === 'new' ? 'is-on' : ''}" aria-selected="${homeFeed.mode === 'new'}" data-act="home-mode" data-v="new">${t('New')}</button>
           <button role="tab" class="${homeFeed.mode === 'following' ? 'is-on' : ''}" aria-selected="${homeFeed.mode === 'following'}" data-act="home-mode" data-v="following">${t('Following')}</button></div>` })}
@@ -888,22 +905,25 @@ function artworkSheet(id) {
   return `<div class="detail-grid">
     <figure class="detail-figure">
       <div class="detail-art">${ArtImage(w, { eager: true })}</div>
-      <figcaption class="wall-label detail-label"><i class="art-title">${esc(w.title)}</i><span class="art-artist">${esc(a.name)}</span><span class="art-meta">${esc(w.medium)}${w.year ? `, ${w.year}` : ''}</span></figcaption>
+      <figcaption class="wall-label detail-label"><i class="art-title">${esc(w.title)}</i><span class="art-artist">${esc(a.name)}</span><span class="art-meta">${esc(w.original ? t(w.medium) : w.medium)}${w.year ? `, ${w.year}` : ''}</span></figcaption>
     </figure>
     <div class="detail-body">
       <p class="eyebrow">${esc(t(categoryById[w.category].label))} · <a class="eyebrow-link" href="#movement/${styleSlug(w.style)}">${esc(t(w.style))}</a></p>
       <h2 class="display-md" id="modal-title">${esc(w.title)}</h2>
-      ${w.sample ? SampleNote('artwork') : ''}
+      ${w.sample ? SampleNote('artwork', w) : ''}
       <div class="panel-artist">
         <button class="artist-line" data-act="artist" data-id="${a.id}">${Avatar(a, 'sm')}<span><b>${esc(a.name)}${verifiedBadge(a.id)}</b><small>${esc(countryName(a.country))}</small></span></button>
         ${a.isMe ? '' : `<button class="follow-btn${following ? ' is-on' : ''}" data-act="follow" data-id="${a.id}" aria-pressed="${following}">${following ? t('Following') : t('Follow')}</button>`}
       </div>
       ${w.description ? `<p class="artwork-description">${esc(w.description)}</p>` : ''}
       <dl class="spec">
-        <div><dt>${t('Medium')}</dt><dd>${esc(w.medium)}</dd></div>
+        <div><dt>${t('Medium')}</dt><dd>${esc(w.original ? t(w.medium) : w.medium)}</dd></div>
         <div><dt>${t('Year')}</dt><dd>${w.year}</dd></div>
         ${w.dimensions ? `<div><dt>${t('Size')}</dt><dd>${esc(w.dimensions)}</dd></div>` : ''}
         ${w.editionSize ? `<div><dt>${t('Edition')}</dt><dd>${t('Prints, edition of {size} · {left} left', { size: w.editionSize, left: Math.max(0, w.editionSize - (w.editionsSold || 0)) })}</dd></div>` : ''}
+        ${w.original ? `<div><dt>${t('Mood')}</dt><dd>${esc(t(moodOf(w.style)))}</dd></div>
+        <div><dt>${t('Format')}</dt><dd>${t('Digital file or print, arranged with you')}</dd></div>
+        <div><dt>${t('Price')}</dt><dd>${t('On request')}</dd></div>` : ''}
         ${w.sample ? '' : `<div><dt>${forSale(w) ? t('Price') : t('Availability')}</dt><dd>${forSale(w) ? (w.availability === 'on_request' ? t('On request') : money(w.price)) : esc(t(AVAILABILITY[w.availability]))}</dd></div>`}
       </dl>
       ${featureOn('artist_insights') && w.member && !w.sample ? (() => { const u = imageUseOf(a.id); return imageUseLineHTML(u.policy, u.loading); })() : ''}
@@ -911,6 +931,7 @@ function artworkSheet(id) {
       <div class="detail-actions">
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
         <button class="btn btn-icon${r === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${id}" aria-pressed="${r === 'super'}" aria-label="${t('Treasure')}">${Icon('treasure', { size: 18 })}</button>
+        ${w.original ? PremiumButton('Inquire', { act: 'original-inquire', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
         ${w.sample || !forSale(w) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
         ${canBuy(w) ? PremiumButton(w.editionSize ? `${t('Buy a print')} · ${money(w.price)}` : `${t('Buy')} · ${money(w.price)}`, { act: 'checkout-buy', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && forSale(w) ? PremiumButton('Make an offer', { act: 'offer-open', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
@@ -930,7 +951,7 @@ function artworkSheet(id) {
       ${myReview ? `<blockquote class="quote"><span class="stars-static">${'★'.repeat(myReview.rating)}${'☆'.repeat(5 - myReview.rating)}</span>${esc(myReview.text)}</blockquote>` : ''}
       <div class="stat-row">
         <div><b>${globalRank ?? '—'}</b><small>${t('Worldwide')}</small></div>
-        <div><b>${countryRank ?? '—'}</b><small>${esc(countryName(a.country))}</small></div>
+        ${a.country ? `<div><b>${countryRank ?? '—'}</b><small>${esc(countryName(a.country))}</small></div>` : ''}
         <div><b>${catRank ?? '—'}</b><small>${esc(t(categoryById[w.category].label))}</small></div>
         <div><b>${!COMMUNITY || state.community?.elo?.[w.id] != null ? Math.round(world.eloOf(w)) : '—'}</b><small>${t('Battle Elo')}</small></div>
       </div>
@@ -997,6 +1018,24 @@ function contactSheet(artistId) {
     <label class="field"><span class="sr-only">${t('Message')}</span><textarea id="msg" rows="5" placeholder="${t('Commission request, studio visit, collaboration…')}"></textarea></label>
     <div class="detail-actions">${PremiumButton('Send', { act: 'send-message', attrs: `data-artist="${artistId}"` })}</div>
     <p class="fine">Prototype: messages are stored on this device only.</p></div>`;
+}
+
+/**
+ * Abremi Originals are sold directly by Abremi's own studio. Nothing is paid in the app: the buyer writes
+ * to the studio, and the format (digital file or print) and price are agreed with them. No commission.
+ */
+function originalInquirySheet(w) {
+  const subject = encodeURIComponent(w ? `${t('Abremi Original')}: ${w.title}` : t('Abremi Originals'));
+  const write = contact.email
+    ? `<a class="btn btn-primary" href="mailto:${esc(contact.email)}?subject=${subject}">${Icon('mail', { size: 16 })}<span>${t('Write to the studio')}</span></a>`
+    : COMMUNITY && !contact.loaded ? '<div class="skeleton-list" aria-hidden="true"><div class="skel skel-row"></div></div>'
+      : `<a class="btn btn-primary" href="/contact"><span>${t('Contact Abremi')}</span></a>`;
+  return `<div class="buy original-sheet"><p class="eyebrow">${t('Abremi Original')}</p>
+    <h2 class="display-sm" id="modal-title">${esc(w ? w.title : t('Abremi Originals'))}</h2>
+    ${w ? `<div class="original-sheet-work"><span class="rank-thumb">${ArtImage(w)}</span><small>${esc(t(w.style))} · ${esc(t(moodOf(w.style)))}</small></div>` : ''}
+    <p>${t('Abremi Originals are sold directly by Abremi’s own studio. Write to us with the title and we’ll agree the format with you, a high-resolution digital file or a print, and the price.')}</p>
+    <div class="detail-actions">${write}</div>
+    <p class="fine">${t('Nothing is paid in the app. The full price goes to the studio; there is no commission.')}</p></div>`;
 }
 
 function reviewSheet(id) {
@@ -1462,7 +1501,7 @@ function renderMovement(root) {
 // ——— Privacy, Terms, Contact (real addresses) and "Page not found" ———
 const salesOpen = () => COMMUNITY && Boolean(member.flags?.sales_enabled);
 function renderPrivacy(root) { root.innerHTML = privacyPage({ salesOn: salesOpen() }); }
-function renderTerms(root) { root.innerHTML = termsPage({ salesOn: salesOpen() }); }
+function renderTerms(root) { root.innerHTML = termsPage({ salesOn: salesOpen(), originals: originalsOn() }); }
 const contact = { email: null, loaded: false, loading: false };
 async function loadContact() {
   if (contact.loading || !cloud) return; // the page renders again once the backend is connected
@@ -1601,7 +1640,7 @@ function renderContext(root) {
     const work = world.artworkById[r.id];
     return work && !work.sample ? { ...r, work, artistName: world.artistById[work.artistId]?.name } : null;
   }).filter(Boolean);
-  root.innerHTML = contextPage({ tab, choices, chosen, data, rows, loading: Boolean(entry?.loading), failed: Boolean(entry?.failed) });
+  root.innerHTML = contextPage({ tab, choices, chosen, data, rows, loading: Boolean(entry?.loading), failed: Boolean(entry?.failed), originals: originalsOn() });
 }
 // Foundations: the masters of Dominican art (editorial; never ranked, priced or counted as members).
 function renderFoundations(root) { root.innerHTML = foundationsPage(); }
@@ -1874,6 +1913,7 @@ function openInquiry({ artworkId = null, artistId = null, kind }) {
   if (!me) return openSignIn();
   const w = artworkId ? world.artworkById[artworkId] : null;
   const a = w ? artistOf(w) : world.artistById[artistId];
+  if (a?.original || w?.original) return openSheet(() => originalInquirySheet(w?.original ? w : null));
   if (!a || a.sample || w?.sample) return toast('Sample works and artists can’t be contacted.');
   if (a.isMe) return toast('That’s your own work.');
   radar.inquiryFor = { artworkId: w?.id || null, artistId: a.id };
@@ -2002,6 +2042,7 @@ async function loadMembership() {
     cloud.featureFlags ? cloud.featureFlags().catch(() => member.features) : {},
   ]);
   Object.assign(member, { flags, mine, gallery, badges: badges || {}, features: features || {} });
+  syncCatalog();
 }
 
 function renderPlans(root) {
@@ -2220,7 +2261,7 @@ function renderIndex(root) {
   if (d === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 6, variant: 'list' })}</div>`; return; }
   const v = lazyPage(root, 'index');
   if (!v) return;
-  root.innerHTML = v.indexPage(d, { thumb: (id) => (world.artworkById[id] ? ArtImage(world.artworkById[id]) : '') });
+  root.innerHTML = v.indexPage(d, { originals: originalsOn(), thumb: (id) => (world.artworkById[id] ? ArtImage(world.artworkById[id]) : '') });
   $('#index-week', root)?.addEventListener('change', (e) => { idx.week = e.target.value; renderView(); });
   $('#index-chart', root)?.addEventListener('change', (e) => { idx.chart = e.target.value; renderView(); });
 }
@@ -2336,7 +2377,7 @@ function guideRef(ref, reason) {
     const following = Boolean(state.follows[a.id]);
     return `<article class="guide-card" data-guide-ref="artist" data-id="${esc(a.id)}">
       <button class="guide-card-avatar" data-act="artist" data-id="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${Avatar(a, 'md')}</button>
-      <div class="guide-card-body"><b>${esc(a.name)}</b><small>${esc(countryName(a.country))}${a.sample ? ' · sample artist' : ''}</small>${why}
+      <div class="guide-card-body"><b>${esc(a.name)}</b><small>${esc(countryName(a.country))}${a.original ? ` · ${esc(t('Abremi’s own studio'))}` : a.sample ? ' · sample artist' : ''}</small>${why}
         <div class="guide-card-actions"><button class="link" data-act="artist" data-id="${esc(a.id)}">${esc(GUIDE_COPY.view)}</button>
         ${a.isMe ? '' : `<button class="link" data-act="follow" data-id="${esc(a.id)}" aria-pressed="${following}">${esc(following ? GUIDE_COPY.following : GUIDE_COPY.follow)}</button>`}</div></div></article>`;
   }
@@ -2850,6 +2891,7 @@ let artistTab = 'artwork';
 function renderArtistPage(root) {
   const id = route().param;
   const a = world.artistById[id];
+  if (!a && originalsOn() && isRetiredSampleArtist(id)) { location.replace(`#artist/${STUDIO_ID}`); return; }
   if (!a) {
     root.innerHTML = `<div class="shell">${EmptyState({ title: 'Artist not found', body: 'They may have left Abremi.', action: `<a class="btn btn-secondary" href="#artists"><span>${t('All artists')}</span></a>` })}</div>`;
     return;
@@ -2873,13 +2915,14 @@ function renderArtistPage(root) {
         <span class="artist-portrait">${Avatar(a, 'xl')}</span>
         <div class="artist-header-actions">
           ${a.isMe ? `<span class="tag tag-gold">${t('This is you')}</span>` : `<button class="btn ${following ? 'btn-secondary' : 'btn-primary'}" data-act="follow" data-id="${id}" aria-pressed="${following}"><span>${following ? t('Following') : t('Follow')}</span></button>
+            ${a.original ? IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'original-inquire', attrs: '' }) : ''}
             ${a.sample ? '' : `${state.user.role === 'collector' ? PremiumButton('Sponsor', { act: 'sponsor', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
             ${COMMUNITY && a.member && state.user.role === 'artist' ? PremiumButton('Message', { act: 'artist-message', variant: 'secondary', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
             ${IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'contact', attrs: `data-id="${id}"` })}`}`}
         </div>
         <h1 class="display-md">${esc(a.name)}${verifiedBadge(id)}${member.badges[id] ? ` <span class="plan-badge" title="${esc(t('Artist {plan} member (a plan; it doesn’t affect rankings)', { plan: member.badges[id] }))}">${esc(member.badges[id])}</span>` : ''}</h1>
         ${COMMUNITY && (loadFounding(), isFounding(id)) ? `<p class="founding-badge"><span class="tag tag-gold" title="${t('Chosen by Abremi to open the platform. It doesn’t affect rankings.')}">${t('Founding artist')}</span></p>` : ''}
-        ${a.sample ? SampleNote('artist') : ''}
+        ${a.sample ? SampleNote('artist', a) : ''}
         ${isVerified(id) && verified.map[id].managed ? `<p class="muted verified-note">${t('Studio managed by the artist’s family, with Abremi’s confirmation.')}</p>` : ''}
         ${isAdmin && a.member ? `<div class="admin-artist-tools">${isVerified(id)
           ? `<button class="link-arrow" data-act="toggle-verified" data-id="${id}" data-v="">${Icon('x', { size: 14 })} Remove verification</button>`
@@ -2941,7 +2984,7 @@ function renderArtists(root) {
   const real = list.filter((r) => r.item.member).length, sample = list.length - real;
   const where = artistsView.country ? `${esc(countryName(artistsView.country))} · ` : '';
   const count = COMMUNITY
-    ? `${where}${tn(real, '{n} member artist', '{n} member artists')}${sample ? ` · ${t('{n} in the starter catalog', { n: fmt(sample) })}` : ''}`
+    ? `${where}${tn(real, '{n} member artist', '{n} member artists')}${sample ? ` · ${originalsOn() ? t('Abremi Originals') : t('{n} in the starter catalog', { n: fmt(sample) })}` : ''}`
     : `${where}${tn(list.length, '{n} artist in the starter catalog', '{n} artists in the starter catalog')}`;
   root.innerHTML = `<div class="shell artists">
     <header class="page-head page-head-row">
@@ -3977,8 +4020,8 @@ async function syncAccount({ importGuest = false } = {}) {
   let imported = 0;
   if (importGuest) {
     const extra = guestContributions(state, mine, {
-      artworkIds: new Set([...seed.artworks, ...(state.community?.artworks || [])].map((w) => w.id)),
-      artistIds: new Set([...seed.artists, ...(state.community?.artists || [])].map((a) => a.id)),
+      artworkIds: new Set([...worldSeed.artworks, ...(state.community?.artworks || [])].map((w) => w.id)),
+      artistIds: new Set([...worldSeed.artists, ...(state.community?.artists || [])].map((a) => a.id)),
     });
     imported = extra.reactions.filter((r) => r.kind !== 'pass').length + extra.follows.length;
     if (extra.reactions.length || extra.follows.length) {
@@ -4398,7 +4441,7 @@ const ACTIONS = {
   artist: (el) => { closePopovers(); openArtist(el.dataset.id); },
   back: () => (history.length > 1 ? history.back() : (location.hash = 'artists')),
   'artist-tab': (el) => { artistTab = el.dataset.v; renderView(); },
-  'how-ranked': () => openSheet(howRankedSheet),
+  'how-ranked': () => openSheet(() => howRankedSheet({ originals: originalsOn() })),
   'coach-tool': (el) => { Object.assign(careers.coach, { tool: el.dataset.v, error: '' }); renderView(); },
   'coach-run': async () => {
     const c = careers.coach;
@@ -4605,7 +4648,7 @@ const ACTIONS = {
   'feature-switch': async (el) => {
     const on = el.dataset.on === '1';
     if (!confirm(on ? 'Turn this feature on for everyone?' : 'Turn this feature off? The site goes back to how it was before.')) return;
-    try { await cloud.setFeatureFlag(el.dataset.v, on); member.features = await cloud.featureFlags(); toast(on ? 'Turned on.' : 'Turned off.', { force: true }); await loadAdmin(); }
+    try { await cloud.setFeatureFlag(el.dataset.v, on); member.features = await cloud.featureFlags(); syncCatalog(); toast(on ? 'Turned on.' : 'Turned off.', { force: true }); await loadAdmin(); }
     catch (e) { toast(e?.message || 'Could not change it.', { force: true }); }
   },
   'join-artist': () => {
@@ -5313,11 +5356,13 @@ const ACTIONS = {
   buy: (el) => {
     const w = world.artworkById[el.dataset.id];
     if (!w) return;
+    if (w.original) return openSheet(() => originalInquirySheet(w));
     if (w.sample) return toast('Sample works aren’t for sale.');
     if (COMMUNITY) return openInquiry({ artworkId: w.id }); // no simulated purchases with real accounts
     openSheet(() => buySheet(w.id));
   },
-  contact: (el) => (world.artistById[el.dataset.id]?.sample ? toast('Sample artists can’t be contacted.')
+  contact: (el) => (world.artistById[el.dataset.id]?.original ? openSheet(() => originalInquirySheet(null))
+    : world.artistById[el.dataset.id]?.sample ? toast('Sample artists can’t be contacted.')
     : COMMUNITY ? openInquiry({ artistId: el.dataset.id, kind: 'commission' }) : openSheet(() => contactSheet(el.dataset.id))),
   review: (el) => {
     const id = el.dataset.id;
@@ -5425,6 +5470,11 @@ const ACTIONS = {
     renderView();
   },
   'scan-sample': () => scanSample(),
+  'original-inquire': (el) => {
+    const w = el.dataset.id ? world.artworkById[el.dataset.id] : null;
+    openSheet(() => originalInquirySheet(w));
+    if (COMMUNITY && !contact.loaded) loadContact().then(() => { if (sheetRenderer) refreshSheet(); });
+  },
   about: () => openSheet(aboutSheet),
   reset: () => {
     if (!confirm(COMMUNITY ? 'Clear the data stored on this device? Your account is not affected.' : 'Reset all demo data on this device?')) return;

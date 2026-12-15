@@ -2207,6 +2207,15 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'work_reports'`), '1');
   });
 
+  // ——— 0035: Abremi Originals (a switch only) ———
+  await t.test('0035 adds the studio_originals switch, off, and can be undone', () => {
+    assert.equal(psql(`select enabled from feature_flags where key = 'studio_originals'`), 'f');
+    psql(file('supabase/migrations/down/0035_down.sql'));
+    assert.equal(psql(`select count(*) from feature_flags where key = 'studio_originals'`), '0');
+    psql(file('supabase/migrations/0035_studio_originals.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'studio_originals'`), 'f');
+  });
+
   // ——— 0033: purchase interest ———
   await t.test('purchase interest: only on works not for sale, the artist sees names (never emails) and can write first', () => {
     const W = psql(`select id from artworks where owner_id = '${E}' order by id limit 1`);

@@ -4,7 +4,7 @@
 import { esc, t } from '../components.js';
 import { ROLES, SAVE_MULTIPLIER } from '../../core/scoring.js';
 
-export function howRankedSheet() {
+export function howRankedSheet({ originals = false } = {}) {
   const weights = ROLES.map((r) => `${esc(t(r.label))} ×${r.weight}`).join(' · ');
   const score = (title, body) => `<div class="how-item"><h3>${title}</h3><p>${body}</p></div>`;
   return `<div class="how-ranked">
@@ -24,7 +24,7 @@ export function howRankedSheet() {
       <li>${t('More than one admiration or treasure per member per work (you can change it, not repeat it).')}</li>
       <li>${t('Activity beyond 600 admirations and treasures, or 200 follows, an hour.')}</li>
       <li>${t('Bursts a moderator confirmed as coordinated: when a work gets 10 or more admirations in an hour and most come from accounts under 3 days old, a moderator reviews it. If confirmed, those admirations stop counting (they’re never deleted), and the decision is recorded.')}</li>
-      <li>${t('The sample catalog’s demo numbers: sample works start at zero like everyone else.')}</li>
+      <li>${originals ? t('Demo numbers on Abremi Originals: the studio’s works start at zero like everyone else.') : t('The sample catalog’s demo numbers: sample works start at zero like everyone else.')}</li>
     </ul>
     <p class="fine">${t('Verified sales will be a separate score when they arrive; an artist marking a work “sold” changes no ranking.')}</p>
   </div>`;
