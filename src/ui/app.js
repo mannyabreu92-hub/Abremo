@@ -47,7 +47,7 @@ import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/report
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
-import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, ROOT_VIEWS } from '../core/nav.js';
+import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroArtwork, ROOT_VIEWS } from '../core/nav.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
 import {
   esc, fmt, money, flag, countryName, initials, Icon, ArtImage, Avatar, PremiumButton, IconButton, AbremiSymbol,
@@ -761,7 +761,9 @@ function renderHome(root) {
   const top = world.topArtworks();
   const mp = todaysMasterpiece();
   if (mp && state.masterpieceSeen !== mp.day) { state.masterpieceSeen = mp.day; saveState(state); }
-  const heroArt = mp?.artwork || top[0].item;
+  // Lead with a strong, finished work (a real photo or an Original); paid plans play no part.
+  // A sample work that leads is drawn by the hand-painted renderer (the picture only; nothing else changes).
+  const heroArt = heroArtwork({ ranked: top.map((r) => r.item).filter((w) => !isMine(w)), masterpiece: mp?.artwork, day: Math.floor(Date.now() / 864e5) });
   const nothingRanked = COMMUNITY && top[0]?.rank == null;
   const feedSource = homeFeed.mode === 'following'
     ? catalog().filter((w) => state.follows[w.artistId]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || world.influence[b.id] - world.influence[a.id])
@@ -782,7 +784,7 @@ function renderHome(root) {
   root.innerHTML = `<div class="home">
     <section class="hero landing">
       <div class="landing-art spotlight">
-        <button class="landing-frame" data-act="artwork" data-id="${heroArt.id}" aria-label="${esc(t('View {title}', { title: heroArt.title }))}">${ArtImage(heroArt, { eager: true })}</button>
+        <button class="landing-frame" data-act="artwork" data-id="${heroArt.id}" aria-label="${esc(t('View {title}', { title: heroArt.title }))}">${ArtImage(heroArt.image || heroArt.original ? heroArt : { ...heroArt, original: true }, { eager: true })}</button>
       </div>
       <div class="landing-copy shell">
         <p class="eyebrow">${t('A new generation of art discovery')}</p>

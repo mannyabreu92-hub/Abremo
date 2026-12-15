@@ -36,3 +36,30 @@ export function isBackSwipe(start, end) {
 export function arrangeDiscover({ featured = '', subscribers = '', forYou = '', styles = [] }, featuredAfterStyles = 2) {
   return [forYou, subscribers, ...styles.slice(0, featuredAfterStyles), featured, ...styles.slice(featuredAfterStyles)].filter(Boolean);
 }
+
+/**
+ * A work strong enough to lead the homepage: a real uploaded photo of a member's work, or a
+ * finished Abremi Original (not a street mural). Paid plans play no part in this.
+ */
+export function isHeroWorthy(w) {
+  return !!w && ((!!w.image && !w.sample) || (!!w.original && w.category !== 'street'));
+}
+
+/**
+ * The homepage's lead artwork. Today's Masterpiece when it is strong; otherwise one of the
+ * highest-ranked strong works (in ranking order, changing each day). Falls back to the
+ * masterpiece or the top work when nothing qualifies.
+ */
+export function heroArtwork({ ranked = [], masterpiece = null, day = 0, among = 8 }) {
+  if (isHeroWorthy(masterpiece)) return masterpiece;
+  const strong = ranked.filter(isHeroWorthy).slice(0, among);
+  const pick = (list) => list[((day % list.length) + list.length) % list.length];
+  if (strong.length) return pick(strong);
+  // Nothing finished yet (e.g. only sample works): a top-ranked work in a style that paints well.
+  const paintable = ranked.filter((w) => w && w.category !== 'street' && !WEAK_LEAD_STYLES.includes(w.style)).slice(0, among);
+  if (paintable.length) return pick(paintable);
+  return masterpiece || ranked[0] || null;
+}
+
+/** Styles whose sample pictures are too sparse to lead the page (a colour field, a few marks). */
+export const WEAK_LEAD_STYLES = ['Abstract', 'Minimalism', 'Vaporwave'];

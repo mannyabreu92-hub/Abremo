@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, ROOT_VIEWS } from '../src/core/nav.js';
+import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroArtwork, isHeroWorthy, ROOT_VIEWS } from '../src/core/nav.js';
 
 test('tab pages have no Back bar; every other page does', () => {
   for (const v of ROOT_VIEWS) assert.equal(isSubPage(v), false, v);
@@ -33,4 +33,25 @@ test('Featured sits lower on Discover, after your rows and the first styles', ()
   assert.deepEqual(order, ['Y', 'S', 'a', 'b', 'F', 'c', 'd']);
   assert.deepEqual(arrangeDiscover({ featured: 'F', styles: ['a'] }), ['a', 'F'], 'few styles: still shown, at the end');
   assert.deepEqual(arrangeDiscover({ featured: '', forYou: 'Y', styles: [] }), ['Y'], 'empty rows drop out');
+});
+
+test('the homepage leads with a strong work: a real photo or a finished Original, never a street mural', () => {
+  const photo = { id: 'p', image: 'x.jpg' };
+  const sample = { id: 's', image: 'x.jpg', sample: true };
+  const orig = { id: 'o', original: true, category: 'oil' };
+  const mural = { id: 'm', original: true, category: 'street' };
+  const gen = { id: 'g' };
+  assert.equal(isHeroWorthy(photo), true);
+  assert.equal(isHeroWorthy(orig), true);
+  for (const w of [sample, mural, gen, null]) assert.equal(isHeroWorthy(w), false);
+
+  assert.equal(heroArtwork({ ranked: [gen, photo], masterpiece: orig, day: 3 }), orig, 'a strong masterpiece stays');
+  assert.equal(heroArtwork({ ranked: [gen, mural, photo, orig], masterpiece: gen, day: 0 }), photo, 'ranking order');
+  assert.equal(heroArtwork({ ranked: [gen, mural, photo, orig], masterpiece: gen, day: 1 }), orig, 'changes by day');
+  const land = { id: 'l', style: 'Impressionism', category: 'oil' };
+  const field = { id: 'f', style: 'Minimalism', category: 'oil' };
+  const wall = { id: 'w', style: 'Expressionism', category: 'street' };
+  assert.equal(heroArtwork({ ranked: [field, wall, land], masterpiece: wall, day: 1 }), land, 'only samples: a style that paints well');
+  assert.equal(heroArtwork({ ranked: [field, wall], masterpiece: wall }), wall, 'nothing better: unchanged');
+  assert.equal(heroArtwork({ ranked: [], masterpiece: null }), null);
 });
