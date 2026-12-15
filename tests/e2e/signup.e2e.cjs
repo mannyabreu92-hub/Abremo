@@ -27,7 +27,7 @@ const step = (name) => console.log(`✓ ${name}`);
     await page.waitForSelector('.account-card');
     if (await page.locator('[data-act=sign-out]').count()) {
       await page.click('[data-act=sign-out]');
-      await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+      await page.waitForFunction(() => document.querySelector('#nav-profile')?.dataset.act === 'sign-in');
     }
     await page.click('[data-act=sign-in]');
     await page.fill('#auth-email', email);

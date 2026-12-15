@@ -3,6 +3,7 @@
 // supabase/migrations/0011_coach_passport_opportunities.sql and api/coach.js.
 
 import { esc, Icon, PremiumButton, EmptyState, SectionHeader } from '../components.js';
+import { t, locale } from '../i18n.js';
 
 export const COACH_TOOLS = {
   bio: { label: 'Biography', blurb: 'Two lengths, from your profile and works.' },
@@ -14,7 +15,7 @@ export const COACH_TOOLS = {
 };
 export const OPPORTUNITY_KINDS = { open_call: 'Open call', exhibition: 'Exhibition', residency: 'Residency', prize: 'Prize' };
 export const EXHIBITION_KINDS = { solo: 'Solo show', group: 'Group show', fair: 'Art fair', online: 'Online exhibition', residency: 'Residency' };
-const date = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const date = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const daysLeft = (d) => Math.ceil((Date.parse(`${String(d).slice(0, 10)}T23:59:59Z`) - Date.now()) / 864e5);
 
 // ——— Coach ———
@@ -95,14 +96,14 @@ export function exhibitionsSheet(list = []) {
 export function opportunityCard(o, { signedIn = false, artist = false } = {}) {
   const left = daysLeft(o.deadline);
   return `<article class="opportunity">
-    <p class="eyebrow">${esc(OPPORTUNITY_KINDS[o.kind] || o.kind)} · ${left <= 0 ? 'Closes today' : `Closes in ${left} day${left === 1 ? '' : 's'}`}</p>
+    <p class="eyebrow">${esc(OPPORTUNITY_KINDS[o.kind] ? t(OPPORTUNITY_KINDS[o.kind]) : o.kind)} · ${esc(left <= 0 ? t('Closes today') : t(left === 1 ? 'Closes in {n} day' : 'Closes in {n} days', { n: left }))}</p>
     <h3>${esc(o.title)}</h3>
-    <p class="muted">${o.gallery_id ? `<a href="#gallery/${esc(o.gallery_id)}">${esc(o.organizer)}</a> <span class="verified-mark" title="Verified gallery">${Icon('check', { size: 12 })} Verified gallery</span>` : esc(o.organizer)} · ${esc(o.location)} · deadline ${esc(date(o.deadline))}</p>
-    <p class="opportunity-fee ${Number(o.fee) > 0 ? 'has-fee' : ''}">${Number(o.fee) > 0 ? `${Icon('info', { size: 14 })} Application fee: ${esc(o.fee_currency)} ${esc(Number(o.fee).toFixed(2).replace(/\.00$/, ''))}` : 'Free to apply'}</p>
-    ${o.eligibility ? `<p><b>Who can apply:</b> ${esc(o.eligibility)}</p>` : ''}
+    <p class="muted">${o.gallery_id ? `<a href="#gallery/${esc(o.gallery_id)}">${esc(o.organizer)}</a> <span class="verified-mark" title="${t('Verified gallery')}">${Icon('check', { size: 12 })} ${t('Verified gallery')}</span>` : esc(o.organizer)} · ${esc(o.location)} · ${esc(t('deadline {date}', { date: date(o.deadline) }))}</p>
+    <p class="opportunity-fee ${Number(o.fee) > 0 ? 'has-fee' : ''}">${Number(o.fee) > 0 ? `${Icon('info', { size: 14 })} ${esc(t('Application fee: {fee}', { fee: `${o.fee_currency} ${Number(o.fee).toFixed(2).replace(/\.00$/, '')}` }))}` : t('Free to apply')}</p>
+    ${o.eligibility ? `<p><b>${t('Who can apply:')}</b> ${esc(o.eligibility)}</p>` : ''}
     ${o.description ? `<p class="muted">${esc(o.description)}</p>` : ''}
     <div class="detail-actions">
-      <a class="btn btn-primary" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer nofollow"><span>Apply on their site</span>${Icon('arrow', { size: 16 })}</a>
+      <a class="btn btn-primary" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer nofollow"><span>${t('Apply on their site')}</span>${Icon('arrow', { size: 16 })}</a>
       ${signedIn ? PremiumButton(o.saved ? 'Saved' : 'Save', { act: 'opportunity-save', variant: 'secondary', icon: 'bookmark', attrs: `data-id="${esc(o.id)}" data-v="${o.saved ? 'off' : 'on'}" aria-pressed="${Boolean(o.saved)}"` }) : ''}
       ${artist ? PremiumButton('Draft with the Coach', { act: 'coach-for-opportunity', variant: 'ghost', icon: 'pen', attrs: `data-id="${esc(o.id)}"` }) : ''}
     </div></article>`;
@@ -111,13 +112,13 @@ export function opportunityCard(o, { signedIn = false, artist = false } = {}) {
 export function opportunitiesPage(list, { kind = '', signedIn = false, artist = false } = {}) {
   const shown = (list || []).filter((o) => !kind || o.kind === kind);
   return `<div class="shell opportunities">
-    <header class="page-head page-head-row"><div><p class="eyebrow">For artists</p><h1 class="display-lg">Opportunities</h1>
-      <p class="muted">Open calls, exhibitions, residencies and prizes, checked by Abremi moderators. Any application fee is shown up front.</p></div>
+    <header class="page-head page-head-row"><div><p class="eyebrow">${t('For artists')}</p><h1 class="display-lg">${t('Opportunities')}</h1>
+      <p class="muted">${t('Open calls, exhibitions, residencies and prizes, checked by Abremi moderators. Any application fee is shown up front.')}</p></div>
       ${signedIn ? PremiumButton('Suggest one', { act: 'opportunity-suggest', variant: 'secondary', icon: 'plus' }) : ''}</header>
-    <div class="chip-row chip-row-wrap">${[['', 'All'], ...Object.entries(OPPORTUNITY_KINDS)].map(([k, v]) => `<button class="chip${k === kind ? ' is-on' : ''}" data-act="opportunity-kind" data-v="${k}">${esc(v)}</button>`).join('')}</div>
+    <div class="chip-row chip-row-wrap">${[['', 'All'], ...Object.entries(OPPORTUNITY_KINDS)].map(([k, v]) => `<button class="chip${k === kind ? ' is-on' : ''}" data-act="opportunity-kind" data-v="${k}">${esc(t(v))}</button>`).join('')}</div>
     ${list == null ? '<div class="skel skel-line"></div>' : shown.length ? `<div class="opportunity-list">${shown.map((o) => opportunityCard(o, { signedIn, artist })).join('')}</div>`
       : EmptyState({ icon: 'search', title: 'No open listings right now', body: signedIn ? 'Know of one? Suggest it and a moderator will check it.' : 'New listings appear here after a moderator checks them.' })}
-    <p class="fine">Saved listings send you a reminder 3 days before the deadline. Abremi doesn’t take part in selection; apply on the organizer’s site.</p>
+    <p class="fine">${t('Saved listings send you a reminder 3 days before the deadline. Abremi doesn’t take part in selection; apply on the organizer’s site.')}</p>
   </div>`;
 }
 

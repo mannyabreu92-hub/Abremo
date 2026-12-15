@@ -2004,3 +2004,11 @@ a.post-count:hover { color: var(--text); }
 .report-reason input { margin-top: 3px; accent-color: var(--abremi-gold); }
 .work-report-head { display: flex; gap: 12px; align-items: center; }
 .work-report-head img { width: 64px; height: 64px; object-fit: cover; }
+
+/* Launch check: on phones the Sign in label is longer in some languages (French “Connexion”),
+   so the top bar's buttons sit a little closer together. */
+@media (max-width: 760px) {
+  .nav-inner { gap: 12px; }
+  .nav-tools { gap: 2px; }
+  .nav-signin { padding: 0 4px 0 6px; }
+}
