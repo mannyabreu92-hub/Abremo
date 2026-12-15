@@ -2,7 +2,7 @@
 // Every artwork renders deterministically from its id, category, style and palette.
 
 import { mulberry32, hashString } from '../core/random.js';
-import { luminousSVG } from './art-luminous.js';
+import { paintedSVG } from './art-painted.js';
 
 const W = 300;
 const H = 400;
@@ -269,7 +269,7 @@ function generatorFor(art) {
 }
 
 export function artSVG(art) {
-  if (art.original) return luminousSVG(art); // Abremi Originals have their own renderer
+  if (art.original) return paintedSVG(art); // Abremi Originals have their own painter
   if (cache.has(art.id)) return cache.get(art.id);
   const r = mulberry32(hashString(art.id + art.title));
   const id = `g${art.id.replace(/[^a-z0-9]/gi, '')}`;

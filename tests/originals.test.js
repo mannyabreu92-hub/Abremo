@@ -1,12 +1,12 @@
 // Abremi Originals (switch studio_originals, 0035): the starter catalog credited to Abremi's own studio,
-// painted by the luminous renderer. Nothing here takes payment or changes the rankings math.
+// painted stroke by stroke by the Originals painter. Nothing here takes payment or changes the rankings math.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSeedWorld, STYLES, CATEGORIES } from '../src/core/seed.js';
 import { sampleCatalog } from '../src/core/community.js';
 import { createWorld } from '../src/core/world.js';
 import { originalsCatalog, STUDIO_ID, STUDIO_NAME, STUDIO_MEDIUM, MOODS, moodOf, isRetiredSampleArtist } from '../src/core/originals.js';
-import { luminousSVG } from '../src/ui/art-luminous.js';
+import { paintedSVG, handFor } from '../src/ui/art-painted.js';
 import { artSVG } from '../src/ui/art.js';
 
 const catalog = sampleCatalog(buildSeedWorld());
@@ -51,30 +51,43 @@ test('rankings are counted exactly as before: only real members’ activity rank
   assert.equal(after.influence[liked.id], before.influence[liked.id]);
 });
 
-test('the luminous renderer paints every movement and medium, deterministically', () => {
+test('the painter paints every movement and medium, deterministically', () => {
   const seen = new Set();
   for (const w of originals.artworks) {
     const key = `${w.category}|${w.style}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const svg = luminousSVG(w);
+    const svg = paintedSVG(w);
     assert.match(svg, /^<svg [^>]*viewBox="0 0 300 400"/);
     assert.ok(svg.endsWith('</svg>'));
     assert.doesNotMatch(svg, /undefined|NaN|Infinity/, key);
-    assert.ok(svg.length < 90_000, `${key} is ${svg.length} bytes`);
-    assert.equal(artSVG(w), svg, 'Originals use the luminous renderer');
+    assert.ok(svg.length < 140_000, `${key} is ${svg.length} bytes`);
+    assert.equal(artSVG(w), svg, 'Originals use the painter');
   }
   for (const c of CATEGORIES) assert.ok([...seen].some((k) => k.startsWith(`${c.id}|`)), c.id);
   // The same work always looks the same; a sample work keeps its old picture.
   const w = originals.artworks[3];
-  assert.equal(luminousSVG({ ...w }), luminousSVG(w));
-  assert.notEqual(artSVG(catalog.artworks[3]), luminousSVG(w));
+  assert.equal(paintedSVG({ ...w }), paintedSVG(w));
+  assert.notEqual(artSVG(catalog.artworks[3]), paintedSVG(w));
 });
 
-test('no two Originals look alike: every work has its own palette and composition', () => {
-  const svgs = originals.artworks.map((w) => luminousSVG(w));
+test('Originals are painted, not airbrushed: strokes, one light, a canvas, no glows', () => {
+  for (const w of originals.artworks.slice(0, 60)) {
+    const svg = paintedSVG(w);
+    assert.ok((svg.match(/<path /g) || []).length > 150, `${w.id} is built from brush strokes`);
+    // One light per work: the surface relief and the canvas grain are lit from the same direction.
+    const az = [...svg.matchAll(/feDistantLight azimuth="(\d+)"/g)].map((m) => m[1]);
+    assert.ok(az.length >= 2 && new Set(az).size === 1, `${w.id} has one light direction`);
+    assert.doesNotMatch(svg, /mix-blend-mode:screen|radialGradient/, `${w.id} has no glows or orbs`);
+  }
+});
+
+test('no two Originals look alike, and they are painted in many different hands', () => {
+  const svgs = originals.artworks.map((w) => paintedSVG(w));
   assert.equal(new Set(svgs).size, svgs.length);
-  // Each work's colours are its own (the light colour in its halo differs from work to work).
-  const lights = svgs.map((s) => s.match(/<radialGradient id="l[a-z0-9]+h"><stop offset="0%" stop-color="(#[0-9a-f]{6})"/)[1]);
-  assert.ok(new Set(lights).size > svgs.length * 0.9, `${new Set(lights).size} distinct palettes`);
+  const hands = new Set(originals.artworks.map((w) => handFor(w)));
+  assert.ok(hands.size >= 7, `${[...hands].join(', ')}`);
+  // Different sittings: grounds differ from work to work.
+  const grounds = svgs.map((s) => s.match(/<rect x="-12" y="-12" width="324" height="424" fill="(#[0-9a-f]{6})"/)[1]);
+  assert.ok(new Set(grounds).size > svgs.length * 0.6, `${new Set(grounds).size} distinct grounds`);
 });
