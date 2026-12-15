@@ -3666,6 +3666,7 @@ const ALERT_OPTIONS = [
   ['saved_works', 'Works you treasured', 'Price and availability changes.'],
   ['social', 'Comments', 'Comments on your posts and works.'],
   ['weekly_email', 'Weekly email', 'A Sunday summary of new work, auctions and treasured works, sent to your sign-in email. Off unless you turn it on. Every email has an unsubscribe link.'],
+  ['instant_email', 'Instant email (Pro and Elite)', 'Drops from artists you follow and price changes on works you treasured, emailed as they happen. Off unless you turn it on. Every email has an unsubscribe link.'],
 ];
 function alertsCardHTML() {
   if (!COMMUNITY || !me || !cloud?.alertSettings) return '';
@@ -3680,7 +3681,7 @@ function alertsCardHTML() {
   return `<section class="panel alerts-card" id="alerts-card">
     <p class="eyebrow">${t('Alerts')}</p>
     <h3 class="sub-head">${t('Choose what you’re told about')}</h3>
-    <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => k !== 'weekly_email' || alertPrefs?.weekly_email_available).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
+    <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => (k !== 'weekly_email' || alertPrefs?.weekly_email_available) && (k !== 'instant_email' || alertPrefs?.instant_email_available)).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
       <span><b>${t(label)}</b><small>${t(note)}</small></span></label>`).join('')}</div>
     <p class="fine">${t('Messages, orders, sales and plan updates are always sent. Alerts appear under the bell.')}</p>
   </section>`;
@@ -3696,7 +3697,8 @@ function bindAlertsCard(root) {
         toast(t('Alert settings saved'), { force: true });
       } catch (e) {
         box.checked = !on;
-        toast(e.message || t('Couldn’t save. Try again.'), { force: true });
+        if (e?.planRequired) showPlanWall(e.planRequired); // 0037: instant email needs Pro or Elite
+        else toast(e.message || t('Couldn’t save. Try again.'), { force: true });
       } finally { box.disabled = false; }
     });
   }

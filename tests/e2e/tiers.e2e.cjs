@@ -186,6 +186,24 @@ const textOf = (page, sel) => page.locator(sel).first().textContent();
   assert.equal(d.uploads.filter((u) => u.owner === 'u-tia@example.com' && !u.hidden).length, 11, 'all listed again (the moderated one stays hidden)');
   step('Pro → Free keeps every work (unlisted, not deleted); re-upgrade lists them again');
 
+  // ——— Instant email alerts: offered to everyone, included with Pro ———
+  await kai.goto(BASE + '#profile/alerts');
+  await kai.reload();
+  await kai.waitForSelector('#alerts-card input[data-alert=instant_email]:not([disabled])');
+  assert.equal(await kai.locator('#alerts-card input[data-alert=instant_email]:checked').count(), 0, 'off unless you turn it on');
+  await kai.click('#alerts-card input[data-alert=instant_email]');
+  await kai.waitForSelector('#sheet .plan-wall[data-wall=instant_alerts]');
+  assert.match(await textOf(kai, '#sheet .plan-wall'), /Pro/);
+  assert.ok(!(await db(kai)).alertSettings?.['u-kai@example.com']?.instant_email, 'Free cannot turn it on');
+  await kai.keyboard.press('Escape');
+  await asAdmin(mod, 'grantPlan', 'u-kai@example.com', 'pro', until, 'e2e');
+  await kai.reload();
+  await kai.waitForSelector('#alerts-card input[data-alert=instant_email]:not([disabled])');
+  await kai.click('#alerts-card input[data-alert=instant_email]');
+  await kai.waitForFunction(() => JSON.parse(localStorage.getItem('mockcloud')).alertSettings?.['u-kai@example.com']?.instant_email === true);
+  await asAdmin(mod, 'revokePlan', 'u-kai@example.com');
+  step('instant email alerts: Free gets the Pro wall, Pro can turn them on; in-app alerts stay free');
+
   // ——— Switch off again: as before ———
   await setTiers(mod, false);
   await kai.goto(BASE + '#plans');
