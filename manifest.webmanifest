@@ -9,7 +9,7 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#060505",
-  "theme_color": "#08090A",
+  "theme_color": "#060505",
   "categories": ["entertainment", "lifestyle", "social"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

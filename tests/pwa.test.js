@@ -80,7 +80,7 @@ test('index.html links the manifest and iOS home-screen tags', () => {
   assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
   assert.match(html, /apple-mobile-web-app-capable" content="yes"/);
   assert.match(html, /viewport-fit=cover/);
-  assert.match(html, /<meta name="theme-color" content="#08090A">/);
+  assert.match(html, /<meta name="theme-color" content="#060505">/);
 });
 
 test('the service worker never caches live data or sign-in', () => {
