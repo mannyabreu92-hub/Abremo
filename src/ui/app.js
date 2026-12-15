@@ -835,7 +835,7 @@ function applyStaticText() {
 }
 
 function footerHTML() {
-  return `<footer class="footer">${AbremiSymbol(18)}<span class="brand-word">Abremi</span><span>${t('Discover art. Shape culture.')}</span>
+  return `<footer class="footer"><span class="abremi-logo">${AbremiSymbol(20)}<span class="brand-word">Abremi</span></span><span>${t('Discover art. Shape culture.')}</span>
     <nav class="footer-links" aria-label="${t('More')}"><a href="#join">${t('For artists')}</a><a href="#index">${t('The Index')}</a><a href="#opportunities">${t('Opportunities')}</a><a href="#plans">${t('Plans')}</a>${COMMUNITY ? `<button class="link" data-act="feedback-open">${t('Send feedback')}</button>` : ''}<button class="link" data-act="about">${t('About')}</button></nav>
     <nav class="footer-links footer-legal" aria-label="${t('Legal')}"><a href="/privacy">${t('Privacy')}</a><a href="/terms">${t('Terms')}</a><a href="/contact">${t('Contact')}</a></nav>
     <span class="footer-copy">© 2026 Abremi</span>

@@ -86,22 +86,22 @@ await shot('icons/splash-mark.png', 360, 360, page0(paintedIn(0.62).replace('wid
 await shot('brand/splash.png', 1290, 2796, page0(splashSVG));
 
 // Share image: the mark on black with its glow, "Abremi" beneath.
-await shot('brand/share.png', 1200, 630, page0(`<div class="s"><div class="m">${paintedIn(0.86)}</div><p>Abremi</p></div>`,
+await shot('brand/share.png', 1200, 630, page0(`<div class="s"><div class="m">${paintedIn(0.86)}</div><p>ABREMI</p></div>`,
   `.s{width:1200px;height:630px;background:radial-gradient(ellipse 520px 380px at 50% 46%,#140c07 0%,${INK} 70%);display:flex;flex-direction:column;align-items:center;justify-content:center}
    .m{width:430px;height:430px;margin-top:-10px}
-   p{margin:4px 0 0;font-family:'Fraunces',serif;font-weight:500;font-size:64px;letter-spacing:.01em;color:${IVORY}}`));
+   p{margin:14px -.26em 0 0;font-family:'Fraunces',serif;font-weight:400;font-variation-settings:'opsz' 144;font-size:46px;letter-spacing:.26em;color:${IVORY}}`));
 
 // Header lockup: measure the word in the browser, then write the SVG to fit it.
 const lp = await browser.newPage();
-await lp.setContent(page0(`<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="300"><text id="w" x="0" y="190" font-family="Fraunces" font-weight="500" font-size="170" letter-spacing="1.7">Abremi</text></svg>`));
+await lp.setContent(page0(`<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="300"><text id="w" x="0" y="190" font-family="Fraunces, Georgia, serif" font-weight="400" font-size="128" letter-spacing="33" style="font-variation-settings:'opsz' 144">ABREMI</text></svg>`));
 await lp.evaluate(() => document.fonts.ready);
 const textW = await lp.evaluate(() => document.getElementById('w').getBBox().width);
 await lp.close();
-const W = Math.ceil(300 + textW + 10);
+const W = Math.ceil(310 + textW - 33 + 6); // less the spacing after the last letter
 const lockup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 260" width="${W}" height="260">`
   + `<style>${FACE}</style>`
   + `<svg x="0" y="0" width="260" height="260" viewBox="95 70 840 840">${inner(smallSVG({ size: 260 }))}</svg>`
-  + `<text x="296" y="190" font-family="Fraunces, Georgia, serif" font-weight="500" font-size="170" letter-spacing="1.7" fill="${IVORY}">Abremi</text></svg>`;
+  + `<text x="310" y="176" font-family="Fraunces, Georgia, serif" font-weight="400" font-size="128" letter-spacing="33" style="font-variation-settings:'opsz' 144" fill="${IVORY}">ABREMI</text></svg>`;
 writeFileSync(at('brand/abremi-lockup.svg'), lockup);
 await shot('brand/abremi-lockup.png', W, 260, page0(lockup), { transparent: true });
 

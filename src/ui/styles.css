@@ -179,7 +179,8 @@ ol, ul { padding: 0; list-style: none; }
 .brand { display: inline-flex; align-items: center; gap: 10px; }
 .brand-mark { width: 30px; height: 30px; border-radius: 2px; display: grid; place-items: center; border: 1px solid var(--gold-line);
   font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1; color: var(--gold); padding: 1px 1px 0 0; }
-.brand-word { font-family: var(--serif); font-size: 21px; letter-spacing: -0.01em; }
+/* The wordmark: display-cut Fraunces capitals, widely spaced, as the great houses set their names. */
+.brand-word { font-family: var(--serif); font-size: 18px; font-weight: 400; font-variation-settings: 'opsz' 144; text-transform: uppercase; letter-spacing: 0.26em; margin-right: -0.26em; font-kerning: normal; }
 .nav-links { display: flex; gap: 4px; }
 .nav-links a { position: relative; padding: 8px 12px; font-size: 14px; color: var(--text-2); border-radius: var(--r-pill); transition: color var(--dur) var(--ease); }
 .nav-links a:hover { color: var(--text); }
@@ -385,7 +386,9 @@ button.tag:hover { color: var(--text); }
 .follow-btn.is-on { color: var(--gold); border-color: var(--gold-line); background: var(--gold-soft); }
 
 .footer { display: flex; gap: 20px; align-items: baseline; flex-wrap: wrap; margin-top: clamp(64px, 9vw, 120px); padding: 32px 0 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-.footer .brand-word { color: var(--text); font-size: 18px; }
+.footer .brand-word { color: var(--text); font-size: 15px; }
+.footer .abremi-logo { gap: 10px; }
+.footer .abremi-logo .brand-word { font-size: 15px; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-left: auto; }
 .footer-links a, .footer .link { color: var(--text-2); font-weight: 400; }
 .footer-links a:hover, .footer .link:hover { color: var(--text); }
@@ -716,7 +719,7 @@ button.tag:hover { color: var(--text); }
   .view { padding-bottom: calc(var(--tab-h) + 40px + env(safe-area-inset-bottom)); }
   .nav-search { border: 0; background: none; width: 38px; height: 38px; padding: 0; justify-content: center; color: var(--text-2); }
   .nav-tools > .icon-btn[href="#scan"], .nav-profile { display: none; }
-  .brand-word { font-size: 20px; }
+  .brand-word { font-size: 16px; }
 
   .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around;
     padding: 0 8px env(safe-area-inset-bottom); background: rgba(8,9,10,.88); backdrop-filter: saturate(140%) blur(18px); -webkit-backdrop-filter: saturate(140%) blur(18px);
@@ -818,9 +821,9 @@ button.tag:hover { color: var(--text); }
 
 /* ——— Brand ——— */
 .brand { display: inline-flex; }
-.abremi-logo { display: inline-flex; align-items: center; gap: 10px; }
+.abremi-logo { display: inline-flex; align-items: center; gap: 14px; }
 .abremi-symbol { color: var(--abremi-gold); flex: none; }
-.abremi-logo .brand-word { font-family: var(--serif); font-size: 23px; font-weight: 500; letter-spacing: 0.01em; color: var(--abremi-text-primary); }
+.abremi-logo .brand-word { font-family: var(--serif); font-size: 19px; font-weight: 400; letter-spacing: 0.26em; color: #F5F0E6; }
 .display-hero { font-family: var(--serif); font-weight: 400; font-size: clamp(44px, 6.2vw, 76px); line-height: 1.02; letter-spacing: -0.02em; }
 .gold-serif { color: var(--abremi-gold); }
 .text-link { font-size: 14px; color: var(--text-2); text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 5px; transition: color var(--dur) var(--ease); }
@@ -1483,7 +1486,7 @@ div.rank-row:hover { background: transparent; }
 .certificate { max-width: 680px; margin: 0 auto; padding: clamp(24px, 5vw, 56px); border: 1px solid var(--abremi-border-gold); border-radius: 2px;
   background: #faf7f0; color: #1a1712; text-align: center; box-shadow: inset 0 0 0 8px #faf7f0, inset 0 0 0 9px rgba(214,173,104,.6); }
 .certificate .eyebrow { color: #8a6a2e; }
-.cert-head .brand-word { font-family: var(--serif); font-size: 30px; color: #1a1712; }
+.cert-head .brand-word { font-family: var(--serif); font-size: 24px; color: #1a1712; }
 .cert-art { margin: 22px auto; max-width: 320px; aspect-ratio: 1; overflow: hidden; }
 .cert-art img { width: 100%; height: 100%; object-fit: contain; }
 .cert-title { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 4vw, 36px); margin: 8px 0 4px; color: #1a1712; }
