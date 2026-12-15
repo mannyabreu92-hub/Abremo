@@ -3308,7 +3308,7 @@ let uploading = false;
 function studioHTML(myWorks, canAnalyze) {
   const where = COMMUNITY ? t('Published works are visible to everyone and enter the rankings and Art Battles straight away.') : t('Demo mode: your works are saved on this device only.');
   return `<section class="section section-tight" id="studio">
-    ${SectionHeader({ eyebrow: 'Studio', title: 'Your work', action: COMMUNITY && me ? `<div class="studio-links"><a class="link-arrow" href="#studio">${Icon('chart', { size: 14 })} Analytics</a><a class="link-arrow" href="#inbox">${Icon('mail', { size: 14 })} Inbox</a><a class="link-arrow" href="#coach">${Icon('pen', { size: 14 })} Coach</a><button class="link-arrow" data-act="exhibitions-open">${Icon('check', { size: 14 })} Passport</button><button class="link-arrow" data-act="open-drop-form">${Icon('clock', { size: 14 })} Schedule a drop</button><button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Artist profile</button>${featureOn('artist_insights') ? `<button class="link-arrow" data-act="image-use-open">${Icon('pen', { size: 14 })} ${t('Image use')}</button>` : ''}${world.artistById[myArtistId()] ? `<a class="link-arrow" href="#artist/${encodeURIComponent(myArtistId())}">Your page ${Icon('arrow', { size: 14 })}</a>` : ''}</div>` : '' })}
+    ${SectionHeader({ eyebrow: 'Studio', title: 'Your work', action: COMMUNITY && me ? `<div class="studio-links"><a class="link-arrow" href="#studio">${Icon('chart', { size: 14 })} ${t('Analytics')}</a><a class="link-arrow" href="#inbox">${Icon('mail', { size: 14 })} ${t('Inbox')}</a><a class="link-arrow" href="#coach">${Icon('pen', { size: 14 })} ${t('Coach')}</a><button class="link-arrow" data-act="exhibitions-open">${Icon('check', { size: 14 })} ${t('Passport')}</button><button class="link-arrow" data-act="open-drop-form">${Icon('clock', { size: 14 })} ${t('Schedule a drop')}</button><button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} ${t('Artist profile')}</button>${featureOn('artist_insights') ? `<button class="link-arrow" data-act="image-use-open">${Icon('pen', { size: 14 })} ${t('Image use')}</button>` : ''}${world.artistById[myArtistId()] ? `<a class="link-arrow" href="#artist/${encodeURIComponent(myArtistId())}">${t('Your page')} ${Icon('arrow', { size: 14 })}</a>` : ''}</div>` : '' })}
     <div class="profile-grid">
       <form id="upload" class="panel upload" novalidate>
         <label class="dropzone dropzone-sm">
@@ -4830,18 +4830,18 @@ const ACTIONS = {
   'gallery-submit': async (el) => {
     const v = (k) => ($(`#gal-${k}`)?.value || '').trim();
     const fail = (msg) => { const e = $('#gal-error'); e.textContent = msg; e.hidden = false; };
-    if (v('name').length < 2 || v('city').length < 2) return fail('Add the gallery’s name and city.');
-    if (!/^[A-Za-z]{2}$/.test(v('country'))) return fail('Use the two-letter country code, e.g. PT or US.');
-    if (!/^https:\/\/\S+$/.test(v('website'))) return fail('Add the gallery’s website (https://).');
+    if (v('name').length < 2 || v('city').length < 2) return fail(t('Add the gallery’s name and city.'));
+    if (!/^[A-Za-z]{2}$/.test(v('country'))) return fail(t('Use the two-letter country code, e.g. PT or US.'));
+    if (!/^https:\/\/\S+$/.test(v('website'))) return fail(t('Add the gallery’s website (https://).'));
     el.disabled = true;
     try {
       const before = member.gallery?.status;
       await cloud.applyGallery({ name: v('name'), city: v('city'), country: v('country').toUpperCase(), website: v('website'), bio: v('bio') });
       member.gallery = await cloud.myGallery();
       closeSheet();
-      toast(member.gallery?.status === 'verified' ? 'Saved.' : before === 'verified' ? 'Saved. The new name goes to a moderator for review.' : 'Sent. A moderator will check it.', { force: true });
+      toast(member.gallery?.status === 'verified' ? t('Saved.') : before === 'verified' ? t('Saved. The new name goes to a moderator for review.') : t('Sent. A moderator will check it.'), { force: true });
       renderView();
-    } catch (e) { el.disabled = false; fail(/after 3 days/.test(e?.message || '') ? e.message : /check constraint/.test(e?.message || '') ? 'Check the details: the website must start with https://.' : e?.message || 'Could not send it.'); }
+    } catch (e) { el.disabled = false; fail(/after 3 days/.test(e?.message || '') ? e.message : /check constraint/.test(e?.message || '') ? t('Check the details: the website must start with https://.') : e?.message || t('Could not send it.')); }
   },
   'gallery-review': async (el) => {
     try {
@@ -4908,13 +4908,13 @@ const ACTIONS = {
   },
   'feedback-submit': async (el) => {
     const message = ($('#feedback-message')?.value || '').trim();
-    if (message.length < 5) return toast('Tell us a little more (5 characters or more).');
+    if (message.length < 5) return toast(t('Tell us a little more (5 characters or more).'));
     el.disabled = true;
     try {
       await cloud.submitFeedback(member.feedbackKind, message, `#${location.hash.slice(1).split('?')[0]}`);
       closeSheet();
-      toast('Thank you. The Abremi team will read it.', { force: true });
-    } catch (e) { el.disabled = false; toast(e?.message || 'Could not send it.', { force: true }); }
+      toast(t('Thank you. The Abremi team will read it.'), { force: true });
+    } catch (e) { el.disabled = false; toast(e?.message || t('Could not send it.'), { force: true }); }
   },
   'feedback-resolve': async (el) => {
     try { await cloud.resolveFeedback(el.dataset.id, null); toast('Resolved.', { force: true }); await loadAdmin(); }
@@ -5088,11 +5088,11 @@ const ACTIONS = {
       await refreshCommunity();
       await loadSales();
       closeSheet();
-      toast('Saved.', { force: true });
+      toast(t('Saved.'), { force: true });
       renderView();
     } catch (e) {
       el.disabled = false;
-      fail(e?.message || 'Could not save. Try again.');
+      fail(e?.message || t('Could not save. Try again.'));
     }
   },
   'edit-artist-profile': () => {
@@ -5228,7 +5228,7 @@ const ACTIONS = {
   'collection-preset': (el) => { const i = $('#collection-name'); i.value = el.dataset.v; i.focus(); },
   'collection-create': async (el) => {
     const name = ($('#collection-name')?.value || '').trim().slice(0, 60);
-    if (!name) return toast('Give the collection a name.', { force: true });
+    if (!name) return toast(t('Give the collection a name.'), { force: true });
     const c = { id: `c${Date.now().toString(36)}`, name, private: $('#collection-private')?.checked !== false, ids: newCollectionFor ? [newCollectionFor] : [], at: Date.now() };
     if (syncedCollections()) {
       el.disabled = true;
@@ -5292,7 +5292,7 @@ const ACTIONS = {
     const c = state.collections.find((x) => x.id === el.dataset.v);
     const name = ($('#collection-edit-name')?.value || '').trim();
     if (!c) return;
-    if (!name) return toast('Give the collection a name.', { force: true });
+    if (!name) return toast(t('Give the collection a name.'), { force: true });
     c.name = name.slice(0, 60);
     c.description = ($('#collection-edit-description')?.value || '').trim().slice(0, 500);
     saveState(state);

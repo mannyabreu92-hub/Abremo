@@ -2012,3 +2012,12 @@ a.post-count:hover { color: var(--text); }
   .nav-tools { gap: 2px; }
   .nav-signin { padding: 0 4px 0 6px; }
 }
+
+/* Admin → New features: show each switch's full description (it was cut off with "…" on phones). */
+#admin-features .rank-text b, #admin-features .rank-text small { white-space: normal; overflow: visible; text-overflow: clip; display: block; }
+#admin-features .grant-row { align-items: flex-start; gap: 12px; }
+#admin-features .grant-row .btn { flex-shrink: 0; }
+@media (max-width: 560px) {
+  #admin-features .grant-row { flex-wrap: wrap; }
+  #admin-features .grant-row .btn { margin-left: auto; }
+}
