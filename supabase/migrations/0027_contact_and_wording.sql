@@ -44,6 +44,7 @@ begin
     src := pg_get_functiondef('public.digest_email(jsonb, uuid)'::regprocedure);
     src := replace(replace(replace(src, '. A work you saved.', '. A work you treasured.'),
       '>Works you saved</h2>', '>Works you treasured</h2>'), 'WORKS YOU SAVED', 'WORKS YOU TREASURED');
+    src := replace(src, 'email_section(''Works you saved''', 'email_section(''Works you treasured'''); -- the 0038 design
     execute src;
   end if;
 end $$;

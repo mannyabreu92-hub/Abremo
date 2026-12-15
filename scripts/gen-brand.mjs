@@ -9,6 +9,7 @@
 //   brand/abremi-lockup.svg / .png   mark + "Abremi" in Fraunces, ivory (header lockup)
 //   brand/app-icon-1024.png          full-bleed app icon
 //   brand/share.png                  1200×630 share image
+//   brand/email-header.png           the top of every email (2x)
 //   brand/splash.png / splash.svg    splash screen: the mark centred on ink, nothing else
 //   icons/icon-512.png, icon-192.png, apple-touch-icon.png (180), icon-maskable-512.png,
 //   icons/favicon-32.png, favicon-16.png, icons/splash-mark.png (the in-app start screen)
@@ -90,6 +91,13 @@ await shot('brand/share.png', 1200, 630, page0(`<div class="s"><div class="m">${
   `.s{width:1200px;height:630px;background:radial-gradient(ellipse 520px 380px at 50% 46%,#140c07 0%,${INK} 70%);display:flex;flex-direction:column;align-items:center;justify-content:center}
    .m{width:430px;height:430px;margin-top:-10px}
    p{margin:14px -.26em 0 0;font-family:'Fraunces',serif;font-weight:400;font-variation-settings:'opsz' 144;font-size:46px;letter-spacing:.26em;color:${IVORY}}`));
+
+// Email header (shown at 200×120): the painted mark over ABREMI, on ink. Mail apps can't show SVG or load
+// Fraunces reliably, so the lockup travels as an image.
+await shot('brand/email-header.png', 400, 240, page0(`<div class="e"><div class="m">${paintedIn(0.82)}</div><p>ABREMI</p></div>`,
+  `.e{width:400px;height:240px;background:radial-gradient(ellipse 150px 110px at 50% 40%,#170e08 0%,${INK} 75%);display:flex;flex-direction:column;align-items:center;justify-content:center}
+   .m{width:150px;height:150px;margin-top:-6px}
+   p{margin:8px -.3em 0 0;font-family:'Fraunces',serif;font-weight:400;font-variation-settings:'opsz' 144;font-size:30px;letter-spacing:.3em;color:${IVORY}}`));
 
 // Header lockup: measure the word in the browser, then write the SVG to fit it.
 const lp = await browser.newPage();

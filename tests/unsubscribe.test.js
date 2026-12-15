@@ -62,3 +62,14 @@ test('instant email alerts (0037) have their own link: asks first, then pauses o
   assert.equal(db.calls[1].url, 'https://db.example.co/rest/v1/rpc/digest_unsubscribe', 'anything else is the weekly email');
   assert.match(other.html, /won’t get the weekly email/);
 });
+
+test('the unsubscribe page wears the brand: ink, the mark and ABREMI, a bone button', async () => {
+  const { unsubscribePageHTML } = await import('../api/unsubscribe.js');
+  for (const kind of ['weekly', 'instant']) {
+    const html = unsubscribePageHTML({ state: 'ask', token: TOKEN, kind });
+    assert.match(html, /background:#060505/);
+    assert.match(html, /<img src="\/brand\/email-header\.png" alt="ABREMI"/);
+    assert.match(html, /<button type="submit">Unsubscribe<\/button>/);
+    assert.doesNotMatch(html, /#d6ad68|border-radius:999px/);
+  }
+});

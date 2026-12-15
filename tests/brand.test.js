@@ -60,3 +60,15 @@ test('the installed app opens on the mark, and the start screen never blocks a t
   assert.match(css, /@media \(display-mode: standalone\) \{\s*\.boot-splash \{[^}]*pointer-events: none/);
   assert.equal(JSON.parse(file('manifest.webmanifest')).background_color, '#060505');
 });
+
+test('the sign-in and confirm-signup emails wear the brand and keep the code and button', () => {
+  for (const f of ['supabase/email/magic-link.html', 'supabase/email/confirm-signup.html']) {
+    const html = file(f).toString();
+    assert.match(html, /background:#060505/, `${f}: ink`);
+    assert.match(html, /<img src="https:\/\/abremi\.app\/brand\/email-header\.png"[^>]*alt="ABREMI"/, `${f}: mark and ABREMI`);
+    assert.equal((html.match(/\{\{ \.Token \}\}/g) || []).length, 1, `${f}: the code`);
+    assert.match(html, /href="https:\/\/abremi\.app\/#signin\?t=\{\{ \.TokenHash \}\}"/, `${f}: the button`);
+    assert.doesNotMatch(html, /#d6ad68|border-radius:999px|icon-192/, `${f}: nothing of the old design`);
+  }
+  assert.equal(pngSize('brand/email-header.png'), '400x240', 'the email header at 2x');
+});
