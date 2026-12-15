@@ -1195,7 +1195,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
       'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
       'feature_flags', // 0029: which switches are on (read-only)
-      'public_taste_map']; // 0030: a Taste Map its owner chose to share
+      'public_taste_map', // 0030: a Taste Map its owner chose to share
+      'rising_this_week', 'audience_ranking']; // 0031: contextual rankings (totals only)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2150,6 +2151,71 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.match(src(), /Set a price/);
     as(E, `select id from update_artwork('${id}', 'Just Shown', 'oil', 'Abstract', '', 2026, null, '', '', 'not_for_sale')`);
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
+  });
+
+  // ——— 0031: contextual rankings ———
+  await t.test('contextual rankings: people counts only, real member works only, nothing shown for a tiny audience', () => {
+    const U = [0, 1, 2, 3, 4, 5].map((i) => `00000000-0000-0000-0000-00000000031${i}`);
+    psql(`insert into auth.users (id, email) values ${U.map((id, i) => `('${id}', 'ctx${i}@example.com')`).join(', ')}`);
+    // Sample works nobody has reacted to yet, so earlier tests' admirations don't form an audience.
+    const S = psql(`select string_agg(id, ',' order by id) from (select id from artworks a where owner_id is null
+      and not exists (select 1 from reactions r where r.artwork_id = a.id) order by id limit 3) x`).split(',');
+    const [M, Old] = psql(`select string_agg(id, ',' order by id) from (select id from artworks where owner_id = '${E}' order by id limit 2) x`).split(',');
+    assert.ok(S.length === 3 && M && Old, 'needs three untouched sample works and two member works');
+    psql(`delete from reactions where artwork_id in ('${M}', '${Old}')`);
+    psql(`update artworks set hidden = false, release_at = null, created_at = now() - interval '2 days' where id = '${M}';
+          update artworks set hidden = false, release_at = null, created_at = now() - interval '60 days' where id = '${Old}'`);
+    const ids = `array['${S.join("','")}']`;
+    const react = (users) => psql(users.map((u) => `insert into reactions (user_id, artwork_id, kind) values
+      ${S.map((s) => `('${u}', '${s}', 'like')`).join(', ')}, ('${u}', '${M}', '${U.indexOf(u) < 2 ? 'super' : 'like'}'), ('${u}', '${Old}', 'like')
+      on conflict do nothing;`).join('\n'));
+    const before = psql(`select (select count(*) from battle_votes) || '|' || (select coalesce(sum(base_elo), 0) from artworks)`);
+
+    // Four people who like these works: too few to show anything.
+    react(U.slice(0, 4));
+    const small = JSON.parse(as('anon', `select audience_ranking(${ids})`));
+    assert.equal(small.enough, false);
+    assert.equal(small.audience, 4);
+    assert.deepEqual(small.works, []);
+
+    // Six: the audience's favourites among real member works, counted in people.
+    react(U.slice(4));
+    const big = JSON.parse(as('anon', `select audience_ranking(${ids})`));
+    assert.equal(big.enough, true);
+    assert.equal(big.audience, 6);
+    const m = big.works.find((w) => w.id === M);
+    assert.deepEqual([m.people, m.admirations, m.treasures], [6, 4, 2]);
+    assert.ok(big.works.every((w) => !S.includes(w.id)), 'sample works are never ranked');
+    const text = JSON.stringify(big);
+    assert.ok(U.every((u) => !text.includes(u)) && !/@/.test(text), 'totals only: never who');
+
+    // Hidden works drop out.
+    psql(`update artworks set hidden = true where id = '${M}'`);
+    assert.ok(!JSON.parse(as('anon', `select audience_ranking(${ids})`)).works.some((w) => w.id === M));
+    psql(`update artworks set hidden = false where id = '${M}'`);
+
+    // New and gaining attention: works from the last 30 days only, real member works only.
+    const rising = JSON.parse(as(A, 'select rising_this_week()'));
+    const r = rising.works.find((w) => w.id === M);
+    assert.equal(r.people, 6);
+    assert.ok(rising.contributors >= 6);
+    assert.ok(!rising.works.some((w) => w.id === Old), 'older than 30 days');
+    assert.ok(rising.works.every((w) => !S.includes(w.id)), 'sample works are never ranked');
+    assert.ok(U.every((u) => !JSON.stringify(rising).includes(u)));
+
+    fails('anon', `select audience_ranking(array[]::text[])`, /Choose a medium or movement/);
+    fails('anon', `select audience_ranking(array(select 'x' || g from generate_series(1, 1001) g))`, /Choose a medium or movement/);
+    // Reading these never changes battles or ratings.
+    assert.equal(psql(`select (select count(*) from battle_votes) || '|' || (select coalesce(sum(base_elo), 0) from artworks)`), before);
+    psql(`delete from reactions where user_id in ('${U.join("','")}')`);
+  });
+
+  await t.test('0031 can be undone, and setup.sql re-applies it', () => {
+    const fns = `select count(*) from pg_proc where proname in ('rising_this_week', 'audience_ranking', 'context_rankable')`;
+    psql(file('supabase/migrations/down/0031_down.sql'));
+    assert.equal(psql(fns), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(fns), '3');
   });
 
   // ——— 0030: discovery loop and Taste Map ———

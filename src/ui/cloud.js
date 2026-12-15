@@ -211,6 +211,9 @@ export async function createSupabaseCloud(url, key) {
     async setTasteSharing(on) { return check(await sb.rpc('set_taste_sharing', { p_on: on })); },
     async myTasteShare() { return check(await sb.rpc('my_taste_share')); },
     async publicTasteMap(shareId) { return check(await sb.rpc('public_taste_map', { p_share: shareId })); },
+    // 0031: contextual rankings (totals only; never who)
+    async risingThisWeek() { return check(await sb.rpc('rising_this_week')); },
+    async audienceRanking(ids) { return check(await sb.rpc('audience_ranking', { p_ids: ids })); },
     async adminFeatureFlags() { return check(await sb.rpc('admin_feature_flags')); },
     async setFeatureFlag(key, on) { check(await sb.rpc('admin_set_feature_flag', { p_key: key, p_on: on })); },
 
