@@ -40,6 +40,7 @@ import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
 import { contextPage } from './views/context.js';
 import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
+import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTML } from './views/interest.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
@@ -913,6 +914,7 @@ function artworkSheet(id) {
         ${canBuy(w) ? PremiumButton(w.editionSize ? `${t('Buy a print')} · ${money(w.price)}` : `${t('Buy')} · ${money(w.price)}`, { act: 'checkout-buy', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && forSale(w) ? PremiumButton('Make an offer', { act: 'offer-open', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && !forSale(w) ? PremiumButton(loop.watches.has(id) ? 'On your waitlist' : 'Notify me if available', { act: 'watch-toggle', variant: 'secondary', icon: 'bell', attrs: `data-id="${id}" aria-pressed="${loop.watches.has(id)}"` }) : ''}
+        ${interestOffered(w) ? PremiumButton(loop.buying.has(id) ? 'The artist knows you’re interested' : 'Tell the artist you’re interested', { act: 'buy-interest-toggle', variant: loop.buying.has(id) ? 'secondary' : 'primary', icon: 'mail', attrs: `data-id="${id}" aria-pressed="${loop.buying.has(id)}"` }) : ''}
         ${PremiumButton('Add to collection', { act: 'add-to-collection', variant: 'secondary', icon: 'folderPlus', attrs: `data-id="${id}"` })}
         ${state.user.role === 'critic' && !myReview ? PremiumButton('Review', { act: 'review', variant: 'secondary', icon: 'pen', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member ? `<span class="auction-slot" data-auction-slot="${id}">${auctionSlotHTML(w)}</span>` : ''}
@@ -921,6 +923,7 @@ function artworkSheet(id) {
         ${IconButton('share', 'Share this artwork', { act: 'share-artwork', attrs: `data-id="${id}"` })}
         ${w.member && w.image ? IconButton('download', 'Share card for Instagram', { act: 'share-card', attrs: `data-id="${id}"` }) : ''}
       </div>
+      ${interestOffered(w) && !loop.buying.has(id) ? interestNoteHTML() : ''}
       ${canBuy(w) ? `<p class="fine buy-terms">${t('Final sale, unless it arrives damaged or not as described (report within 14 days).')} <a href="/terms">${t('Buying and refunds')}</a></p>` : ''}
       ${myReview ? `<blockquote class="quote"><span class="stars-static">${'★'.repeat(myReview.rating)}${'☆'.repeat(5 - myReview.rating)}</span>${esc(myReview.text)}</blockquote>` : ''}
       <div class="stat-row">
@@ -942,6 +945,8 @@ function artworkSheet(id) {
 
 /** Member works can be marked sold or not for sale by their artist; sample works are never for sale. */
 const forSale = (w) => !w.sample && (!w.availability || w.availability === 'available' || w.availability === 'on_request');
+/** Purchase interest (0033): member works that aren't for sale, not your own, switch on. */
+const interestOffered = (w) => COMMUNITY && featureOn('purchase_interest') && w.member && !w.sample && !isMine(w) && !forSale(w) && w.availability !== 'sold';
 
 /** Every artwork has a shareable page: #art/<id>. */
 function renderArtworkPage(root) {
@@ -1896,7 +1901,8 @@ function renderInquiry(root) {
   const d = threads.get(id)?.data;
   if (d === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3, variant: 'list' })}</div>`; return; }
   if (!d) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'mail', title: 'Conversation not found', action: '<a class="btn btn-secondary" href="#inbox"><span>Inbox</span></a>' })}</div>`; return; }
-  root.innerHTML = threadPage(d, { thumb: (aid) => (world.artworkById[aid] ? ArtImage(world.artworkById[aid]) : ''), title: (aid) => world.artworkById[aid]?.title || 'A work' });
+  root.innerHTML = threadPage(d, { thumb: (aid) => (world.artworkById[aid] ? ArtImage(world.artworkById[aid]) : ''), title: (aid) => world.artworkById[aid]?.title || 'A work',
+    extra: featureOn('purchase_interest') && d.kind === 'purchase' && d.status === 'open' ? nextStepHTML(d.side) : '' });
 }
 
 const dropDetails = new Map();
@@ -2213,13 +2219,14 @@ function renderIndex(root) {
 }
 
 // ——— Phase 8: the discovery-to-ownership loop ———
-const loop = { watches: new Set(), interests: null, swipes: 0, loaded: false };
+const loop = { watches: new Set(), interests: null, swipes: 0, loaded: false, buying: new Set() };
 const INTEREST_PROMPT_KEY = 'abremi:interests-prompted';
 
 async function loadLoop() {
   if (!cloud?.myWatches || !me) return;
   const [watches, mine] = await Promise.all([cloud.myWatches().catch(() => []), cloud.myInterests().catch(() => null)]);
   Object.assign(loop, { watches: new Set(watches || []), interests: mine?.interests || {}, loaded: true });
+  if (cloud.myInterest) loop.buying = new Set(await cloud.myInterest().catch(() => [])); // 0033; empty until the migration runs
 }
 
 /** A price you can act on: in community mode, only members' works that are available (sample prices aren't real). */
@@ -2440,7 +2447,8 @@ async function guideAsk() {
 }
 
 // ——— Artist Studio analytics (#studio) ———
-const studio = { days: 30, data: undefined, reports: null, at: 0, loading: false };
+/** @type {{ days: number, data: any, reports: any, at: number, loading: boolean, interest?: any[], interestAt: number, interestLoading: boolean, writeTo: { artworkId: string, userId: string } | null }} */
+const studio = { days: 30, data: undefined, reports: null, at: 0, loading: false, interest: undefined, interestAt: 0, interestLoading: false, writeTo: null };
 function renderStudio(root) {
   if (!COMMUNITY) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'grid', title: 'Studio analytics run with accounts', body: 'They count real views, visits, admirations, treasures and follows from members, so they need the shared database.' })}</div>`; return; }
   if (!me) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'lock', title: 'Sign in to see your Studio', action: PremiumButton('Sign in', { act: 'sign-in' }) })}</div>`; return; }
@@ -2464,6 +2472,15 @@ function renderStudio(root) {
   if (!v) return;
   root.innerHTML = v.studioPage(studio.data, studio.reports, { days: studio.days, maxDays: studio.data?.max_days || 90, thumb: (id) => (world.artworkById[id] ? `<span class="rank-thumb">${ArtImage(world.artworkById[id])}</span>` : '') });
   if (badgeView) root.querySelector('.shell')?.insertAdjacentHTML('beforeend', badgeView.badgeEmbedHTML(idx.badge, { artistId: myArtistId(), origin: location.origin }));
+  if (featureOn('purchase_interest') && cloud?.artistInterest) {
+    if (!studio.interestLoading && (studio.interest === undefined || Date.now() - studio.interestAt > 60_000)) {
+      studio.interestLoading = true;
+      cloud.artistInterest().then((x) => { studio.interest = x || []; }).catch(() => { studio.interest = studio.interest ?? []; })
+        .finally(() => { studio.interestLoading = false; studio.interestAt = Date.now(); if (currentView() === 'studio' && !sheetRenderer) renderView(); });
+    }
+    root.querySelector('.shell')?.insertAdjacentHTML('beforeend', interestStudioHTML(studio.interest ?? null,
+      { thumb: (aid) => (world.artworkById[aid] ? `<span class="rank-thumb">${ArtImage(world.artworkById[aid])}</span>` : '') }));
+  }
 }
 
 /** #competition/<id>: the brief, entries, voting or results, and the rules. */
@@ -3930,7 +3947,7 @@ function signedOut() {
   Object.assign(careers, { usage: null, exhibitions: null });
   Object.assign(member, { mine: undefined, gallery: undefined, busy: '', planSearch: { query: '', results: null } });
   Object.assign(guide, { threads: { visitor: [], artist: [], collector: [] }, usage: null, prefs: null, error: null, loaded: false, view: 'chat' });
-  Object.assign(loop, { watches: new Set(), interests: null, swipes: 0, loaded: false });
+  Object.assign(loop, { watches: new Set(), interests: null, swipes: 0, loaded: false, buying: new Set() });
   Object.assign(sales, { payout: null, orders: null, busy: '' });
   idx.badge = undefined;
   careers.coach.result = null;
@@ -4649,6 +4666,37 @@ const ACTIONS = {
       toast(on ? 'You’ll be told if it becomes available.' : 'Removed from your waitlist.', { force: true });
       refresh();
     } catch (e) { toast(e?.message || 'Could not change it.', { force: true }); }
+  },
+  'buy-interest-toggle': async (el) => {
+    if (!me) return openSignIn();
+    const id = el.dataset.id;
+    const on = !loop.buying.has(id);
+    try {
+      await cloud.setArtworkInterest(id, on);
+      if (on) { loop.buying.add(id); loop.watches.add(id); } else loop.buying.delete(id);
+      toast(on ? t('The artist can now see you’re interested. You’ll be told if it becomes available.') : t('Done. The artist no longer sees your interest.'), { force: true });
+      refresh();
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'interest-write-open': (el) => {
+    const w = world.artworkById[el.dataset.id];
+    studio.writeTo = { artworkId: el.dataset.id, userId: el.dataset.user };
+    openSheet(() => writeInterestedSheet({ title: w?.title || (studio.interest || []).find((x) => x.artwork === el.dataset.id)?.title || '', name: el.dataset.name }));
+  },
+  'interest-write-send': async () => {
+    const f = studio.writeTo;
+    const message = ($('#interest-write-message')?.value || '').trim();
+    const err = $('#interest-write-error');
+    if (!f) return;
+    if (message.length < 10) { err.textContent = t('Write a little more (at least 10 characters)'); err.hidden = false; return; }
+    try {
+      const qid = await cloud.writeToInterested(f.artworkId, f.userId, message);
+      studio.interest = undefined; studio.writeTo = null;
+      closeSheet();
+      toast(t('Sent. The conversation is in your inbox.'), { force: true });
+      loadInbox();
+      location.hash = `inquiry/${qid}`;
+    } catch (e) { err.textContent = e?.message || t('That didn’t work. Try again.'); err.hidden = false; }
   },
   'interests-open': () => (me ? openSheet(interestsSheet) : openSignIn()),
   'interest-toggle': (el) => { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', String(on)); el.classList.toggle('is-on', on); },

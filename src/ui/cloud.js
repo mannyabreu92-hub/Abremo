@@ -214,6 +214,11 @@ export async function createSupabaseCloud(url, key) {
     // 0032: an artist's stated wish for how images of their work may be reused (credit / ask / none)
     async imageUse(artistId) { return (check(await sb.from('artist_image_use').select('policy').eq('artist_id', artistId).maybeSingle()))?.policy || null; },
     async setImageUse(policy) { return check(await sb.rpc('set_image_use', { p_policy: policy })); },
+    // 0033: purchase interest (an explicit choice to let the artist see your name; also joins the waitlist)
+    async setArtworkInterest(id, on) { return check(await sb.rpc('set_artwork_interest', { p_artwork: id, p_on: on })); },
+    async myInterest() { if (!user) return []; const { data, error } = await sb.from('artwork_interest').select('artwork_id'); if (error) throw error; return (data || []).map((r) => r.artwork_id); },
+    async artistInterest() { return check(await sb.rpc('artist_interest')) || []; },
+    async writeToInterested(artworkId, userId, message) { return check(await sb.rpc('write_to_interested', { p_artwork: artworkId, p_user: userId, p_message: message })); },
     // 0031: contextual rankings (totals only; never who)
     async risingThisWeek() { return check(await sb.rpc('rising_this_week')); },
     async audienceRanking(ids) { return check(await sb.rpc('audience_ranking', { p_ids: ids })); },

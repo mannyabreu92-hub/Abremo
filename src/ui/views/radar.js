@@ -62,7 +62,7 @@ export function inboxPage(list, { tab = 'received', thumb = (_id) => '', title =
 }
 
 /** One conversation. ctx: { thumb(id), title(id) } */
-export function threadPage(q, { thumb = (_id) => '', title = (id) => id } = {}) {
+export function threadPage(q, { thumb = (_id) => '', title = (id) => id, extra = '' } = {}) {
   const open = q.status === 'open';
   return `<div class="shell thread">
     <a class="link-arrow back-link" href="#inbox">${Icon('back', { size: 14 })} Inbox</a>
@@ -73,6 +73,7 @@ export function threadPage(q, { thumb = (_id) => '', title = (id) => id } = {}) 
         ${q.offer ? `<p class="offer-line">Offer: <b>${esc(q.offer.currency)} ${esc(Number(q.offer.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</b> · nothing is charged; agree the details here</p>` : ''}
         ${open ? '' : `<p class="tag">${q.status === 'declined' ? 'Declined by the artist' : 'Closed'}</p>`}</div>
     </header>
+    ${extra}
     <ol class="messages">${q.messages.map((m) => `<li class="message${m.mine ? ' is-mine' : ''}"><p>${esc(m.body)}</p><small>${esc(when(m.at))}</small></li>`).join('')}</ol>
     ${open && !q.blocked ? `<form class="reply" id="reply-form" novalidate data-id="${esc(q.id)}">
       <label class="field"><span class="sr-only">Reply</span><textarea id="reply-body" rows="3" maxlength="2000" placeholder="Write a reply"></textarea></label>

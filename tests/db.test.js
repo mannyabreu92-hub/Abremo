@@ -2153,6 +2153,63 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
   });
 
+  // ——— 0033: purchase interest ———
+  await t.test('purchase interest: only on works not for sale, the artist sees names (never emails) and can write first', () => {
+    const W = psql(`select id from artworks where owner_id = '${E}' order by id limit 1`);
+    psql(`update artworks set hidden = false, release_at = null, availability = 'not_for_sale' where id = '${W}';
+          delete from artwork_interest; delete from artwork_watches where artwork_id = '${W}';
+          delete from member_blocks; delete from inquiries where artwork_id = '${W}'`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'purchase_interest'`), 'f', 'ships switched off');
+    fails('anon', `select set_artwork_interest('${W}', true)`, /permission denied/);
+    fails(E, `select set_artwork_interest('${W}', true)`, /your own work/);
+    const sample = psql(`select id from artworks where owner_id is null limit 1`);
+    fails(A, `select set_artwork_interest('${sample}', true)`, /not found/);
+    assert.equal(as(A, `select set_artwork_interest('${W}', true)`), 't');
+    assert.equal(as(A, `select set_artwork_interest('${W}', true)`), 't', 'saying it twice is fine');
+    assert.equal(psql(`select count(*) from artwork_watches where user_id = '${A}' and artwork_id = '${W}'`), '1', 'also on the waitlist');
+    as(C, `select watch_artwork('${W}', true)`); // waitlist only: counted, never named
+    // Members read only their own interest; nobody writes the table directly.
+    assert.equal(as(A, `select count(*) from artwork_interest`), '1');
+    assert.equal(as(B, `select count(*) from artwork_interest`), '0');
+    fails(A, `insert into artwork_interest (artwork_id, user_id) values ('${W}', '${B}')`, /permission denied/);
+    fails(E, `delete from artwork_interest`, /permission denied/);
+    // The artist sees the waitlist number and the interested member's display name, not an email.
+    const list = JSON.parse(as(E, `select artist_interest()`));
+    const row = list.find((x) => x.artwork === W);
+    assert.equal(row.waitlist, 2);
+    assert.deepEqual(row.interested.map((m) => m.user_id), [A]);
+    assert.doesNotMatch(JSON.stringify(list), /@/);
+    assert.deepEqual(JSON.parse(as(B, `select artist_interest()`)), [], 'only the artist sees it');
+    // The artist writes first, only to someone interested.
+    fails(E, `select write_to_interested('${W}', '${C}', 'Hello, thanks for your interest!')`, /hasn’t said/);
+    fails(B, `select write_to_interested('${W}', '${A}', 'Hello, thanks for your interest!')`, /Not your artwork/);
+    fails(E, `select write_to_interested('${W}', '${A}', 'Hi')`, /at least 10/);
+    const q = as(E, `select write_to_interested('${W}', '${A}', 'Hello, thanks for your interest!')`);
+    assert.equal(as(E, `select write_to_interested('${W}', '${A}', 'Another hello message')`), q, 'reuses the open conversation');
+    assert.equal(psql(`select kind || '|' || sender_id || '|' || sender_unread from inquiries where id = '${q}'`), `purchase|${A}|true`);
+    assert.equal(psql(`select count(*) from notifications where user_id = '${A}' and link = 'inquiry/${q}'`), '1');
+    assert.equal(JSON.parse(as(A, `select inquiry_thread('${q}')`)).messages.length, 1, 'the member can read it');
+    assert.equal(JSON.parse(as(E, `select artist_interest()`)).find((x) => x.artwork === W).interested[0].contacted, true);
+    // Blocking hides the member from the artist and stops new interest.
+    as(A, `select set_block('${q}', true)`);
+    assert.deepEqual(JSON.parse(as(E, `select artist_interest()`)).find((x) => x.artwork === W).interested, []);
+    as(A, `select set_artwork_interest('${W}', false)`);
+    fails(A, `select set_artwork_interest('${W}', true)`, /can’t contact/);
+    as(A, `select set_block('${q}', false)`);
+    // A work that is for sale takes a normal inquiry instead.
+    psql(`update artworks set availability = 'available', price = 500 where id = '${W}'`);
+    fails(B, `select set_artwork_interest('${W}', true)`, /write to the artist instead/);
+    psql(`update artworks set availability = 'not_for_sale' where id = '${W}'`);
+  });
+
+  await t.test('0033 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0033_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artwork_interest'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'purchase_interest'`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artwork_interest'`), '1');
+  });
+
   // ——— 0032: artist image-use choice ———
   await t.test('image use: everyone can read it, only the artist sets their own, and only the three choices', () => {
     const mine = psql(`select id from artists where owner_id = '${E}'`);
@@ -2303,7 +2360,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'signup_profile', 'taste_map']);
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'purchase_interest', 'signup_profile', 'taste_map']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2326,7 +2383,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '6');
+    assert.equal(psql('select count(*) from feature_flags'), '7');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
