@@ -2153,6 +2153,32 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select coalesce(price::text, 'none') from artworks where id = '${id}'`), 'none');
   });
 
+  // ——— 0032: artist image-use choice ———
+  await t.test('image use: everyone can read it, only the artist sets their own, and only the three choices', () => {
+    const mine = psql(`select id from artists where owner_id = '${E}'`);
+    assert.ok(mine, 'E is a member artist');
+    fails('anon', `select set_image_use('credit')`, /permission denied/);
+    fails(B, `select set_image_use('credit')`, /Only artists/);
+    fails(E, `select set_image_use('anything')`, /Choose one of the options/);
+    assert.equal(as(E, `select set_image_use('credit')`), 'credit');
+    assert.equal(as(E, `select set_image_use('none')`), 'none');
+    assert.equal(as('anon', `select policy from artist_image_use where artist_id = '${mine}'`), 'none');
+    assert.equal(as(A, `select count(*) from artist_image_use`), '1');
+    // Nobody writes the table directly, not even the artist.
+    fails(E, `insert into artist_image_use (artist_id, policy) values ('${mine}', 'ask')`, /permission denied/);
+    fails(B, `update artist_image_use set policy = 'credit'`, /permission denied/);
+    fails('anon', `delete from artist_image_use`, /permission denied/);
+    assert.equal(as(E, `select coalesce(set_image_use(null), 'cleared')`), 'cleared');
+    assert.equal(psql(`select count(*) from artist_image_use`), '0');
+  });
+
+  await t.test('0032 can be undone, and setup.sql re-applies it', () => {
+    psql(file('supabase/migrations/down/0032_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artist_image_use'`), '0');
+    psql(file('supabase/setup.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artist_image_use'`), '1');
+  });
+
   // ——— 0031: contextual rankings ———
   await t.test('contextual rankings: people counts only, real member works only, nothing shown for a tiny audience', () => {
     const U = [0, 1, 2, 3, 4, 5].map((i) => `00000000-0000-0000-0000-00000000031${i}`);

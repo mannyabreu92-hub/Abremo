@@ -211,6 +211,9 @@ export async function createSupabaseCloud(url, key) {
     async setTasteSharing(on) { return check(await sb.rpc('set_taste_sharing', { p_on: on })); },
     async myTasteShare() { return check(await sb.rpc('my_taste_share')); },
     async publicTasteMap(shareId) { return check(await sb.rpc('public_taste_map', { p_share: shareId })); },
+    // 0032: an artist's stated wish for how images of their work may be reused (credit / ask / none)
+    async imageUse(artistId) { return (check(await sb.from('artist_image_use').select('policy').eq('artist_id', artistId).maybeSingle()))?.policy || null; },
+    async setImageUse(policy) { return check(await sb.rpc('set_image_use', { p_policy: policy })); },
     // 0031: contextual rankings (totals only; never who)
     async risingThisWeek() { return check(await sb.rpc('rising_this_week')); },
     async audienceRanking(ids) { return check(await sb.rpc('audience_ranking', { p_ids: ids })); },
