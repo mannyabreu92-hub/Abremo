@@ -285,11 +285,11 @@ function glass(c, scene, id, T) {
   }
   const lead = panes.join('').replace(/fill="[^"]*"/g, '');
   const gx = c.side < 0 ? 0.25 : 0.75;
-  const defs = `<radialGradient id="${id}r" cx="${gx}" cy=".2" r=".9"><stop offset="0" stop-color="#fff8e6" stop-opacity=".45"/><stop offset=".6" stop-color="#fff8e6" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>`
+  const defs = `<linearGradient id="${id}r" x1="${gx}" y1="0" x2="${1 - gx}" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>`
     + `<filter id="${id}x" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".02 .12" numOctaves="3" seed="${seed}"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="1 1"/></feComponentTransfer></filter>`;
   const body = `<rect x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="#1a1715"/>${panes.join('')}`
     + `<rect width="${W}" height="${H}" filter="url(#${id}x)" opacity=".28" style="mix-blend-mode:overlay"/>`
-    + `<rect width="${W}" height="${H}" fill="url(#${id}r)" style="mix-blend-mode:screen"/>`
+    + `<rect width="${W}" height="${H}" fill="url(#${id}r)" style="mix-blend-mode:soft-light"/>`
     + `<g fill="none" stroke="#1d1a17" stroke-width="2.6" stroke-linejoin="round">${lead}</g>`
     + `<g fill="none" stroke="#6b645a" stroke-width=".6" stroke-linejoin="round" opacity=".5" transform="translate(-.5 -.5)">${lead}</g>`;
   return { defs, body };

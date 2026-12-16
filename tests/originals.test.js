@@ -121,6 +121,7 @@ test('Originals are made in many media, not all in oil: prints, drawings, waterc
       const svg = paintedSVG(w);
       assert.match(svg, re, `${w.id} is a ${m}`);
       assert.doesNotMatch(svg, /undefined|NaN|Infinity/, `${w.id} ${m}`);
+      assert.doesNotMatch(svg, /mix-blend-mode:screen/, `${w.id} ${m} has no glows`);
       assert.ok(svg.length < 140_000, `${w.id} ${m} is ${svg.length} bytes`);
     }
   }

@@ -51,7 +51,8 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.doesNotMatch(spec, /\$\d/, 'no invented price');
   assert.doesNotMatch(spec, /Oil on canvas|Cast bronze/);
   const src = await page.locator('.artwork-page .detail-art img').getAttribute('src');
-  assert.match(decodeURIComponent(src), /feSpecularLighting/, 'painted by the Originals painter, with a lit paint surface');
+  // Made by the Originals studio, in one of its media: lit oil paint, or prints, drawings, glass, mosaic…
+  assert.match(decodeURIComponent(src), /feSpecularLighting|stroke="#1d1a17" stroke-width="2.6"|feDiffuseLighting|feDropShadow|data:image\/bmp;base64|<pattern [^>]*><circle |operator="erode"|operator="out"|filter="url\(#[^)]+t\)"/, 'made by the Originals studio');
   assert.doesNotMatch(decodeURIComponent(src), /mix-blend-mode:screen/, 'no glows');
   step('switch on: credited to Abremi Originals, honest medium, mood, format, price on request, painted');
 

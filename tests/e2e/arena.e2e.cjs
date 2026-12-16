@@ -116,9 +116,12 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   assert.match(await ben.locator('.competition-page').textContent(), /Vote totals are hidden until voting closes/);
   d = await mod.evaluate(() => window.__mockdb.load());
   assert.deepEqual(d.compVotes.map((v) => v.entry_id), [gilEntry], 'one vote, changed');
-  await ana.goto(BASE + '#home');
+  // Reload the competition page fresh. Wait for the address to change before reloading: a reload
+  // sent while a hash change is still settling can reload the page we came from.
   await ana.goto(BASE + `#competition/${comp.id}`);
+  await ana.waitForFunction((h) => location.hash === h, `#competition/${comp.id}`);
   await ana.reload();
+  await ana.waitForFunction((h) => location.hash === h, `#competition/${comp.id}`);
   await ana.waitForSelector('.competition-page .entry-tile');
   assert.equal(await ana.locator(`[data-act=vote-entry][data-v="${anaEntry}"]`).count(), 0, 'no vote button on your own entry');
   step('members vote once (eligibility shown and enforced), can change their vote, never for their own entry; totals hidden');

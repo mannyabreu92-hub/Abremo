@@ -18,6 +18,9 @@ window.__abremiCloud = async () => {
   const load = () => ({ uploads: [], artists: {}, ...JSON.parse(localStorage.getItem(KEY) || '{"profiles":{},"reactions":[],"follows":[],"reviews":[],"ratings":{},"votes":[]}') });
   const toDataURL = (blob) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(blob); });
   const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
+  // For reads that may tidy the store: write only if something changed. Tabs share this store and
+  // see each other's writes a moment late, so an unneeded write of an older copy can undo another tab's.
+  const saveIfChanged = (db, was) => { const now = JSON.stringify(db); if (now !== was) localStorage.setItem(KEY, now); };
   const SESSION = 'mockcloud-session';
   let user = JSON.parse(sessionStorage.getItem(SESSION) || localStorage.getItem(SESSION) || 'null');
   let listener = () => {};
@@ -217,14 +220,14 @@ window.__abremiCloud = async () => {
     kind: 'mock',
     async auctions({ status = 'live', artistId = null } = {}) {
       await wait();
-      const db = load(); closeDueAuctions(db); save(db);
+      const db = load(); const was = JSON.stringify(db); closeDueAuctions(db); saveIfChanged(db, was);
       return (db.auctions || []).filter((a) => a.status === (status === 'ended' ? 'ended' : 'live') && !blockedWith(db, a.owner))
         .map((a) => auctionView(db, a)).filter((a) => !artistId || a.artist_id === artistId)
         .sort((x, y) => (status === 'ended' ? Date.parse(y.ends_at) - Date.parse(x.ends_at) : Date.parse(x.ends_at) - Date.parse(y.ends_at)));
     },
     async auction(id) {
       await wait();
-      const db = load(); closeDueAuctions(db); save(db);
+      const db = load(); const was = JSON.stringify(db); closeDueAuctions(db); saveIfChanged(db, was);
       const a = (db.auctions || []).find((x) => x.id === id);
       if (!a || (a.status === 'cancelled' && a.owner !== user?.id) || blockedWith(db, a.owner)) return null;
       return auctionView(db, a);
@@ -1560,7 +1563,7 @@ window.__abremiCloud = async () => {
     async myTier() {
       if (!user) return null;
       const db = load();
-      if (tiersOn(db)) { syncListings(db, user.id); save(db); }
+      if (tiersOn(db)) { const was = JSON.stringify(db); syncListings(db, user.id); saveIfChanged(db, was); }
       const p = planOf(db, user.id);
       return { on: tiersOn(db), plan: p.code, max_listed_works: p.max_listed_works, max_collections: p.max_collections, early_access_hours: p.early_access_hours,
         analytics: p.includes_analytics, drops: p.includes_drops, auctions: p.includes_auctions, listed: listedCount(db, user.id),
