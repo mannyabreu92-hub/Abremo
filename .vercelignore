@@ -2,3 +2,4 @@
 ios/
 native/
 capacitor.config.json
+codemagic.yaml

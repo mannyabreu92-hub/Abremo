@@ -55,3 +55,20 @@ test('the iPhone project never ships with the website', () => {
   const ignore = text('.vercelignore');
   for (const p of ['ios/', 'native/', 'capacitor.config.json']) assert.ok(ignore.split('\n').includes(p), p);
 });
+
+test('cloud build (Codemagic): manual only, signs app.abremi, no secrets in the repository', () => {
+  const yml = text('codemagic.yaml');
+  assert.match(yml, /bundle_identifier: app\.abremi\n/);
+  assert.match(yml, /distribution_type: app_store/);
+  assert.match(yml, /app_store_connect: Abremi ASC/, 'keys come from the Codemagic integration');
+  assert.match(yml, /submit_to_testflight: true/);
+  assert.doesNotMatch(yml, /^\s*triggering:/m, 'never starts by itself');
+  assert.doesNotMatch(yml, /BEGIN [A-Z ]*PRIVATE KEY|issuer_id:|key_id:|password/i);
+  assert.match(yml, /--scheme "App"/);
+  // The shared scheme the cloud build uses points at the App target.
+  const scheme = text('ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme');
+  const target = text('ios/App/App.xcodeproj/project.pbxproj').match(/(\w{24}) \/\* App \*\/ = \{\s*isa = PBXNativeTarget;/)?.[1];
+  assert.ok(target);
+  assert.match(scheme, new RegExp(`BlueprintIdentifier = "${target}"`));
+  assert.ok(text('.vercelignore').split('\n').includes('codemagic.yaml'));
+});

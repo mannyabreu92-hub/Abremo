@@ -11,12 +11,55 @@ What's different inside the app (`src/ui/native.js`, user agent `AbremiApp/1`):
 - With no connection it shows a small "You're offline / Try again" page (in five languages).
 - Links to other sites (payments, email) open in Safari.
 
-Project files: `capacitor.config.json`, `ios/` (the Xcode project), `native/www/` (the offline page).
+Project files: `capacitor.config.json`, `ios/` (the Xcode project), `native/www/` (the offline page),
+`codemagic.yaml` (the cloud build).
 None of them are deployed to the website (`.vercelignore`).
 
-## Run it on your iPhone (free, about 45 minutes the first time)
+## Build in the cloud with Codemagic (no Mac needed)
 
-You need: the Mac (macOS Sequoia 15.6 or newer), your iPhone, and a cable.
+The newest Xcode needs a newer Mac than the 2019 MacBook Pro, and an iPhone on iOS 27 needs the newest
+Xcode. So the app is built by Codemagic on a cloud Mac and installed on the iPhone through TestFlight.
+The build file is `codemagic.yaml`; it only runs when you press **Start new build**.
+
+**A. Apple (once, after the Apple Developer Program is approved)**
+1. **Register the app's ID.** Go to https://developer.apple.com/account/resources/identifiers/list and
+   click **+**. Choose **App IDs**, then **App**. Description: `Abremi`. Bundle ID: **Explicit**,
+   `app.abremi`. Click **Continue**, then **Register**.
+2. **Create the app in App Store Connect.** Go to https://appstoreconnect.apple.com/apps and click **+** ›
+   **New App**. Platform: iOS. Name: `Abremi` (if it's taken, try `Abremi Art`). Language: English (U.S.).
+   Bundle ID: `app.abremi`. SKU: `abremi-ios`. Access: Full. Click **Create**.
+3. **Make a key for Codemagic.** Go to https://appstoreconnect.apple.com/access/integrations/api and
+   open **Team Keys** (click **Request Access** first if asked). Click **+**. Name: `Codemagic`.
+   Access: **App Manager**. Click **Generate**.
+   - Write down the **Issuer ID** (above the table) and the **Key ID**.
+   - Click **Download** to get the `.p8` file. Apple lets you download it only once. Never paste it
+     anywhere except Codemagic.
+
+**B. Codemagic (once)**
+1. Go to https://codemagic.io/teams and open your team's **Team integrations**. Choose
+   **Developer Portal** › **Connect**.
+   - Name the key exactly `Abremi ASC`.
+   - Enter the Issuer ID and Key ID, upload the `.p8` file, and save.
+2. In the same team settings, open **Code signing identities**.
+   - On **iOS certificates**, choose **Generate certificate**: type **Apple Distribution**, key
+     `Abremi ASC`. Save it.
+   - On **iOS provisioning profiles**, choose **Fetch profiles**, key `Abremi ASC`, and pick the
+     **App Store** profile for `app.abremi`. If none is listed, create one at
+     https://developer.apple.com/account/resources/profiles/add (App Store Connect, app `app.abremi`,
+     the new certificate), then fetch again.
+
+**C. Each build**
+1. In Codemagic, open **Abremo**. Choose the branch (`main` once the iPhone pull request is merged),
+   then click **Check for configuration files**.
+2. Click **Start new build** and choose **iPhone app → TestFlight**. A build takes about 15–20 minutes.
+3. On the iPhone, install **TestFlight** from the App Store. In App Store Connect, open **Abremi** ›
+   **TestFlight** › **Internal Testing**, make a group, and add yourself. The build appears in
+   TestFlight on your phone; tap **Install**.
+
+## Run it from a Mac with Xcode (optional)
+
+You need a Mac that runs the current Xcode (see https://developer.apple.com/support/xcode/), your iPhone,
+and a cable. An older Xcode can't install apps on an iPhone running a newer iOS.
 
 1. **Install Xcode.** Open the App Store on the Mac, search "Xcode", click Get. It's large (about 15 GB),
    so it can take an hour. Open it once and let it finish "installing components".
@@ -57,8 +100,9 @@ A free Apple ID's test install expires after 7 days; press ▶ again to renew it
      (https://abremi.app/#contact, https://abremi.app/#privacy);
    - the privacy "nutrition label" (email address, user content, identifiers; no tracking);
    - age rating questionnaire (members can post: user-generated content with reporting and blocking).
-4. In Xcode: choose **Any iOS Device** as the destination, then **Product › Archive**. When it finishes,
-   click **Distribute App › App Store Connect › Upload**.
+4. Build and upload with Codemagic (above). Or, on a Mac with the current Xcode, choose
+   **Any iOS Device** as the destination, then **Product › Archive** › **Distribute App** ›
+   **App Store Connect** › **Upload**.
 5. In App Store Connect, pick the uploaded build, fill in the listing and press **Submit for Review**.
 
 ## Updating the native shell
