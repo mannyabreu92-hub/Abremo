@@ -103,6 +103,31 @@ const step = (name) => console.log(`✓ ${name}`);
   await page.setViewportSize({ width: 1280, height: 900 });
   step('home: a painting from A Life in Pictures hangs on a lit wall, clear of the headline');
 
+  // Loading: the home page never flashes a different picture before the painting.
+  const watchHero = () => {
+    window.__heroStates = [];
+    new MutationObserver(() => {
+      const el = document.querySelector('.landing-art');
+      if (!el) return;
+      const s = (el.classList.contains('is-hung') ? 'hung' : el.classList.contains('is-pending') ? 'pending' : 'other');
+      if (window.__heroStates.at(-1) !== s) window.__heroStates.push(s);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  };
+  const visit = async (forget) => {
+    const p = await ctx.newPage();
+    await p.addInitScript(watchHero);
+    if (forget) await p.addInitScript(() => localStorage.removeItem('abremi:features'));
+    await p.goto(BASE + '#home');
+    await p.waitForSelector('.landing-art.is-hung');
+    await p.waitForTimeout(500);
+    const states = await p.evaluate(() => window.__heroStates);
+    await p.close();
+    return states;
+  };
+  assert.deepEqual(await visit(true), ['pending', 'hung'], 'first visit waits on the empty wall');
+  assert.deepEqual(await visit(false), ['hung'], 'a return visit hangs the painting straight away');
+  step('home loads without flashing another picture first');
+
   // A Life in Pictures: its own row on Discover, and a wall text on each work.
   await page.goto(BASE + '#discover');
   await page.waitForSelector('.discover-row[data-row="life"]');
