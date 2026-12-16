@@ -47,7 +47,7 @@ import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/report
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
-import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, ROOT_VIEWS } from '../core/nav.js';
+import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroOriginal, ROOT_VIEWS } from '../core/nav.js';
 import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML } from './views/account.js';
 import {
   esc, fmt, money, flag, countryName, initials, Icon, ArtImage, Avatar, PremiumButton, IconButton, AbremiSymbol,
@@ -763,7 +763,10 @@ function renderHome(root) {
   const top = world.topArtworks();
   const mp = todaysMasterpiece();
   if (mp && state.masterpieceSeen !== mp.day) { state.masterpieceSeen = mp.day; saveState(state); }
-  const heroArt = mp?.artwork || top[0].item;
+  // With Originals on, a painting from A Life in Pictures hangs at the top, lit like a gallery wall
+  // (one a day); otherwise Today's Masterpiece leads, as before.
+  const hung = originalsOn() ? heroOriginal(catalog(), Math.floor(Date.now() / 864e5)) : null;
+  const heroArt = hung || mp?.artwork || top[0].item;
   const nothingRanked = COMMUNITY && top[0]?.rank == null;
   const feedSource = homeFeed.mode === 'following'
     ? catalog().filter((w) => state.follows[w.artistId]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || world.influence[b.id] - world.influence[a.id])
@@ -783,8 +786,9 @@ function renderHome(root) {
 
   root.innerHTML = `<div class="home">
     <section class="hero landing">
-      <div class="landing-art spotlight">
+      <div class="landing-art spotlight${hung ? ' is-hung' : ''}">
         <button class="landing-frame" data-act="artwork" data-id="${heroArt.id}" aria-label="${esc(t('View {title}', { title: heroArt.title }))}">${ArtImage(heroArt, { eager: true })}</button>
+        ${hung ? `<p class="landing-label"><i>${esc(hung.title)}</i> · ${t('Abremi Originals')}</p>` : ''}
       </div>
       <div class="landing-copy shell">
         <p class="eyebrow">${t('A new generation of art discovery')}</p>
@@ -1149,7 +1153,8 @@ function newBattle() {
 }
 
 function battleArenaHTML(compact = false) {
-  if (!battlePair) newBattle();
+  // A pair picked before Originals switched on points at retired sample artists: pick again.
+  if (!battlePair || battlePair.some((w) => !artistOf(w))) newBattle();
   const cards = battlePair.map((w, i) => {
     let result = null;
     if (battleOutcome) {

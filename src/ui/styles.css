@@ -2107,3 +2107,21 @@ a.post-count:hover { color: var(--text); }
 }
 /* A long title stays inside its card (ending in "…") instead of running into the next one. */
 .art-caption-main .art-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ——— Home: a painting hung on a gallery wall at night (A Life in Pictures, with Originals on) ——— */
+.landing-art.is-hung .landing-frame { border: 1px solid rgba(var(--lamp), .45); filter: saturate(1.18) contrast(1.12);
+  box-shadow: 0 0 0 9px #15110d, 0 0 0 10px rgba(var(--lamp), .28), 0 40px 80px rgba(0, 0, 0, .65); }
+.landing-label { margin-top: 26px; text-align: center; font-size: 12.5px; letter-spacing: .04em; color: var(--muted); }
+.landing-label i { font-family: var(--serif); font-size: 15px; letter-spacing: 0; color: var(--text-2); }
+@media (max-width: 760px) {
+  /* The wall: dark, with a warm lamp above the canvas and its light falling down the wall. */
+  .landing-art.is-hung { background: radial-gradient(ellipse 75% 55% at 50% -8%, rgba(var(--lamp), .2), transparent 72%), linear-gradient(180deg, #0f0c0a 0%, var(--bg) 100%); }
+  .landing-art.is-hung::before { display: block; content: ''; inset: 0 auto auto 50%; width: 78%; height: 100%; transform: translateX(-50%); z-index: 0;
+    background: linear-gradient(180deg, rgba(var(--lamp), .13), transparent 78%); clip-path: polygon(36% 0, 64% 0, 100% 100%, 0 100%); filter: blur(12px); }
+  .landing-art.is-hung::after { display: none; }
+  /* The canvas hangs in the light, clear of the headline below it. */
+  .landing-art.is-hung .landing-frame { inset: auto; left: 50%; top: 30px; transform: translateX(-50%); z-index: 1;
+    height: calc(100% - 232px); width: auto; aspect-ratio: 3 / 4; }
+  .landing-art.is-hung .landing-label { position: absolute; left: 0; right: 0; top: calc(100% - 190px); margin: 0; line-height: 1.3; padding: 0 var(--gutter);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 1; }
+}

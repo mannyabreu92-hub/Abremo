@@ -87,6 +87,22 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.doesNotMatch(terms, /they are not real people/);
   step('the Terms describe Abremi Originals instead of the sample catalog');
 
+  // The home page: a painting from the series hangs on a lit wall, clear of the headline, on a phone too.
+  await page.goto(BASE + '#home');
+  await page.waitForSelector('.landing-art.is-hung .landing-label');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const hung = await page.evaluate(() => {
+    const f = document.querySelector('.landing-frame').getBoundingClientRect(), l = document.querySelector('.landing-label').getBoundingClientRect();
+    const e = document.querySelector('.landing-copy .eyebrow').getBoundingClientRect();
+    return { frame: f.bottom, labelTop: l.top, labelBottom: l.bottom, eyebrow: e.top, photo: !!document.querySelector('.landing-frame .is-photo') };
+  });
+  assert.ok(hung.frame <= hung.labelTop && hung.labelBottom <= hung.eyebrow, JSON.stringify(hung));
+  assert.equal(hung.photo, false);
+  assert.match(await page.locator('.landing-label').textContent(), /Abremi Originals/);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  step('home: a painting from A Life in Pictures hangs on a lit wall, clear of the headline');
+
   // A Life in Pictures: its own row on Discover, and a wall text on each work.
   await page.goto(BASE + '#discover');
   await page.waitForSelector('.discover-row[data-row="life"]');
