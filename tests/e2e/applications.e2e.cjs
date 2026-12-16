@@ -24,6 +24,9 @@ const STATEMENT = 'I have written about contemporary painting for eight years, f
   };
   const db = (p) => p.evaluate(() => window.__mockdb.load());
   const refresh = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  // Tabs share the mock's store but see each other's writes a moment late: before a tab acts on
+  // another tab's change, wait until it can see it.
+  const sees = (p, test) => p.waitForFunction(`(${test})(window.__mockdb.load())`);
 
   // ——— The applicant ———
   const ana = await ctx.newPage();
@@ -87,6 +90,7 @@ const STATEMENT = 'I have written about contemporary painting for eight years, f
   step('the moderator sees the application (with safe links) and approves it');
 
   // ——— Back to the applicant: the decision arrives and her votes weigh ×5 ———
+  await sees(ana, (d) => d.profiles['u-ana@example.com']?.role === 'critic');
   await ana.goto(BASE + '#profile');
   await refresh(ana);
   await ana.waitForFunction(() => /application was approved/.test(document.querySelector('#toast').textContent));
@@ -104,6 +108,7 @@ const STATEMENT = 'I have written about contemporary painting for eight years, f
   await boss.waitForSelector('[data-act=admin-revoke]');
   await boss.click('[data-act=admin-revoke]');
   await boss.waitForFunction(() => /Role removed/.test(document.querySelector('#toast').textContent));
+  await sees(ana, (d) => d.profiles['u-ana@example.com']?.role !== 'critic');
   await ana.reload();
   await ana.waitForFunction(() => /removed by a moderator/.test(document.querySelector('#toast').textContent));
   await ana.waitForFunction(() => /Fan/.test(document.querySelector('#nav-profile').textContent));
@@ -125,11 +130,13 @@ const STATEMENT = 'I have written about contemporary painting for eight years, f
   await ana.waitForFunction(() => !document.querySelector('.role-card[data-v=collector] .role-lock.is-pending'));
   assert.equal((await db(ana)).applications.at(-1).status, 'withdrawn');
   await applyCollector();
+  await sees(boss, (d) => d.applications.at(-1).status === 'pending');
   await boss.click('[data-act=admin-reload]');
   await boss.waitForSelector('.app-card');
   await boss.fill('.app-card textarea', 'Please add links to the shows.');
   await boss.click('.app-card [data-act=admin-decide][data-v=decline]');
   await boss.waitForFunction(() => /All caught up/.test(document.querySelector('.admin')?.textContent || ''));
+  await sees(ana, (d) => d.applications.at(-1).status !== 'pending');
   await refresh(ana);
   await ana.waitForFunction(() => /declined: Please add links/.test(document.querySelector('#toast').textContent));
   await ana.waitForSelector('.role-card[data-v=collector] .role-lock.is-declined');
