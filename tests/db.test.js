@@ -1191,7 +1191,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     // Functions a guest (anon) may run. Trigger functions are excluded: they can't be called directly.
     const anonCan = psql(`select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute')`).split(',');
-    const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
+    const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'artist_rank_history', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
       'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
@@ -1738,7 +1738,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from comments where author_id = '${C}'`);
     assert.equal(psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(community_snapshot()::text)`), before, 'no score moved');
     assert.equal(psql(`select coalesce(string_agg(p.proname, ','), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.prosrc ~* '\\m(post_likes|comments|posts)\\M' and p.proname !~ '^(create_post|delete_post|set_post_like|post_json|social_feed|social_post|add_comment|delete_comment|social_comments|report_content|admin_content_reports|resolve_content_report)$'`), '', 'nothing else reads posts, likes or comments');
+      where n.nspname = 'public' and p.prosrc ~* '\\m(post_likes|comments|posts)\\M' and p.proname !~ '^(create_post|delete_post|set_post_like|post_json|social_feed|social_post|add_comment|delete_comment|social_comments|report_content|admin_content_reports|resolve_content_report|block_author)$'`), '', 'nothing else reads posts, likes or comments');
   });
 
   await t.test('reports: three members hide a post until a moderator decides; moderators restore or keep it hidden', () => {
@@ -2110,8 +2110,9 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
   await t.test('auctions never touch the rankings', () => {
     const readers = psql(`select string_agg(proname, ',' order by proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and (prosrc ilike '%auction_bids%' or prosrc ~* '\\mauctions\\M')`).split(',');
-    // tier functions (0036) only name the feature to gate it ("Auctions come with Pro and Elite")
-    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert|digest|tier/.test(f)), []);
+    // tier functions (0036) only name the feature to gate it ("Auctions come with Pro and Elite");
+    // account_deletion_blocker (0042) only checks for a live auction before an account is deleted
+    assert.deepEqual(readers.filter((f) => !/auction|place_bid|offer_next_bidder|alert|digest|tier|account_deletion_blocker/.test(f)), []);
   });
 
   await t.test('0022 can be undone, and setup.sql re-applies it', () => {
@@ -2447,6 +2448,138 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'swipe_discovery'`), 'f');
   });
 
+  // ——— 0042: block any member; delete your own account ———
+  await t.test('0042: block anyone from their page, see and undo your blocks', () => {
+    const X = '00000000-0000-0000-0000-000000000421', Y = '00000000-0000-0000-0000-000000000422';
+    assert.equal(psql(`select enabled from feature_flags where key = 'account_safety'`), 'f', 'the app hides it until switched on');
+    psql(`insert into auth.users (id, email) values ('${X}', 'xan@example.com'), ('${Y}', 'yara@example.com'); update profiles set name = 'Xan' where id = '${X}'`);
+    fails('anon', `select block_member('${X}', true)`, /permission denied/);
+    fails(Y, `select block_member('${Y}', true)`, /block yourself/);
+    fails(Y, `select block_member('00000000-0000-0000-0000-000000000999', true)`, /not found/);
+    as(Y, `select block_member('${X}', true)`);
+    as(Y, `select block_member('${X}', true)`); // twice is fine
+    assert.equal(psql(`select is_blocked_between('${X}', '${Y}')`), 't', 'enforced everywhere blocks already are');
+    const list = JSON.parse(as(Y, 'select my_blocked_members()'));
+    assert.deepEqual(list.map((b) => [b.id, b.name]), [[X, 'Xan']]);
+    assert.deepEqual(JSON.parse(as(X, 'select my_blocked_members()')), [], 'you see only your own blocks');
+    noRowsFor(X, `select count(*) from member_blocks where user_id = '${Y}'`);
+    as(Y, `select block_member('${X}', false)`);
+    assert.equal(psql(`select is_blocked_between('${X}', '${Y}')`), 'f');
+    // Blocking a post's author: their posts disappear for you, and their id is never revealed.
+    const post = as(X, `select create_post('Xan was here')`);
+    psql(`delete from member_blocks where user_id = '${Y}'`);
+    const seen = as(Y, `select social_post('${post}')`);
+    assert.match(seen, /Xan was here/);
+    assert.ok(!seen.includes(X), 'the author’s id is not in what members see');
+    fails(Y, `select block_author('post', '00000000-0000-0000-0000-000000000999')`, /Not found/);
+    fails(Y, `select block_author('nope', '${post}')`, /Not found/);
+    as(Y, `select block_author('post', '${post}')`);
+    assert.equal(psql(`select is_blocked_between('${X}', '${Y}')`), 't');
+    assert.doesNotMatch(as(Y, `select social_feed()`), /Xan was here/, 'their posts are hidden from you');
+    psql(`delete from posts where id = '${post}'`);
+  });
+
+  await t.test('0042: delete your account — everything tied to it goes; kept records stop it with a reason', () => {
+    const X = '00000000-0000-0000-0000-000000000421', Y = '00000000-0000-0000-0000-000000000422';
+    psql(`update profiles set role = 'artist' where id = '${X}'`);
+    put(X, `${X}/a.webp`); put(X, `${X}/a-t.webp`);
+    const [work, artist] = as(X, `select id || '|' || artist_id from publish_artwork('Gone Soon', 'oil', 'Abstract', 'Oil', 2026, 100, '${X}/a.webp', '${X}/a-t.webp', 10, 10)`).split('|');
+    as(X, `insert into reactions (artwork_id, kind) values ('${w1.id}', 'like')`);
+    as(X, `insert into follows (artist_id, role) values ('${w1.artistId}', 'artist')`);
+    as(X, `select create_post('Hello from Xan')`);
+    as(X, `select block_member('${Y}', true)`);
+    as(Y, `insert into reactions (artwork_id, kind) values ('${work}', 'like')`);
+
+    fails('anon', `select delete_my_account('DELETE')`, /permission denied/);
+    fails(X, `select delete_my_account('delete')`, /Type DELETE/);
+    fails(X, 'select account_deletion_blocker(auth.uid())', /permission denied/);
+    assert.equal(JSON.parse(as(X, 'select my_account_deletion_check()')).blocker, null);
+    // Kept records stop it, each with a plain reason.
+    const blocked = (setup, undo, pattern) => {
+      psql(setup);
+      assert.match(JSON.parse(as(X, 'select my_account_deletion_check()')).blocker, pattern);
+      fails(X, `select delete_my_account('DELETE')`, pattern);
+      psql(undo);
+    };
+    blocked(`insert into orders (title, artist_id, artist_user, buyer_id, amount_cents, fee_cents) values ('T', '${artist}', '${X}', '${Y}', 1000, 100)`,
+      `delete from orders where artist_user = '${X}'`, /sales records/);
+    blocked(`insert into subscriptions (user_id, plan, status, source) values ('${X}', 'pro', 'active', 'billing')`,
+      `delete from subscriptions where user_id = '${X}'`, /Cancel your paid plan/);
+    blocked(`insert into payout_accounts (user_id, stripe_account) values ('${X}', 'acct_test')`,
+      `delete from payout_accounts where user_id = '${X}'`, /payout account/);
+    psql(`insert into subscriptions (user_id, plan, status, source, current_period_end) values ('${X}', 'pro', 'active', 'grant', now() + interval '1 day')`);
+    assert.equal(JSON.parse(as(X, 'select my_account_deletion_check()')).blocker, null, 'a granted (unbilled) plan doesn’t stop it');
+
+    as(X, `select delete_my_account('DELETE')`);
+    for (const [sql, what] of [
+      [`select count(*) from auth.users where id = '${X}'`, 'sign-in'],
+      [`select count(*) from profiles where id = '${X}'`, 'profile'],
+      [`select count(*) from artists where id = '${artist}'`, 'artist page'],
+      [`select count(*) from artworks where id = '${work}'`, 'artworks'],
+      [`select count(*) from reactions where user_id = '${X}' or artwork_id = '${work}'`, 'admirations given and received'],
+      [`select count(*) from follows where user_id = '${X}'`, 'follows'],
+      [`select count(*) from posts where author_id = '${X}'`, 'posts'],
+      [`select count(*) from member_blocks where user_id = '${X}' or blocked_id = '${X}'`, 'blocks'],
+      [`select count(*) from subscriptions where user_id = '${X}'`, 'plan'],
+    ]) assert.equal(psql(sql), '0', what);
+    assert.equal(psql(`select count(*) from audit_events where action = 'account.deleted' and target_id = '${X}' and actor_id is null and details = '{}'::jsonb`), '1', 'logged by id only');
+    assert.deepEqual(JSON.parse(as(Y, 'select my_blocked_members()')), []);
+    assert.equal(psql(`select count(*) from profiles where id = '${Y}'`), '1', 'other members untouched');
+  });
+
+  await t.test('0042 can be undone and re-applied', () => {
+    psql(file('supabase/migrations/down/0042_down.sql'));
+    assert.equal(psql(`select count(*) from pg_proc where proname in ('block_member', 'block_author', 'my_blocked_members', 'delete_my_account', 'my_account_deletion_check', 'account_deletion_blocker')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'account_safety'`), '0');
+    psql(file('supabase/migrations/0042_block_and_delete_account.sql'));
+    assert.equal(psql(`select count(*) from pg_proc where proname in ('block_member', 'block_author', 'my_blocked_members', 'delete_my_account', 'my_account_deletion_check', 'account_deletion_blocker')`), '6');
+  });
+
+  // ——— 0041: rankings upgrade (rank history + two switches) ———
+  await t.test('0041: the server records each ranked artist’s daily rank once, from the same scores, readable by anyone', () => {
+    for (const k of ['emerging_rankings', 'rank_history']) assert.equal(psql(`select enabled from feature_flags where key = '${k}'`), 'f');
+    psql(`delete from artist_rank_history`);
+    const scores = JSON.parse(psql(`select coalesce(json_agg(s), '[]') from artist_scores() s`))
+      .sort((a, b) => b.reputation - a.reputation || (a.artist_id < b.artist_id ? -1 : 1)); // src/core/rankings.js rank()
+    assert.ok(scores.length >= 2, 'some artists are ranked by now');
+    fails('anon', 'select record_artist_ranks()', /permission denied/);
+    fails(A, 'select record_artist_ranks()', /permission denied/);
+    fails(A, 'select * from artist_rank_history', /permission denied/);
+    const top = scores[0];
+    const hist = JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}')`));
+    assert.equal(hist.length, 1, 'reading records today first');
+    assert.equal(hist[0].r, 1);
+    assert.equal(hist[0].s, top.reputation);
+    assert.equal(hist[0].d, psql(`select ((now() at time zone 'utc')::date)::text`));
+    assert.equal(psql(`select count(*) from artist_rank_history`), String(scores.length), 'every ranked artist, nobody else');
+    // Ranks follow the scores, equal scores ordered by id like the app's rank(); country ranks within each country.
+    scores.forEach((x, i) => {
+      const row = JSON.parse(psql(`select row_to_json(h) from artist_rank_history h where artist_id = '${x.artist_id}'`));
+      assert.equal(row.rank, i + 1, x.artist_id);
+      assert.equal(row.country_rank, x.country ? 1 + scores.slice(0, i).filter((y) => y.country === x.country).length : null);
+    });
+    psql('select record_artist_ranks()');
+    as(A, `select artist_rank_history('${top.artist_id}')`);
+    assert.equal(psql(`select count(*) from artist_rank_history`), String(scores.length), 'once a day');
+    // Earlier days come back oldest first, within the window asked for (at most 365 days).
+    psql(`insert into artist_rank_history values ('${top.artist_id}', (now() at time zone 'utc')::date - 3, 4, 2, 10),
+                                              ('${top.artist_id}', (now() at time zone 'utc')::date - 400, 9, 5, 1)`);
+    const h2 = JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}', 30)`));
+    assert.deepEqual(h2.map((x) => x.r), [4, 1]);
+    assert.equal(JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}', 9999)`)).length, 2, 'capped at a year');
+    assert.deepEqual(JSON.parse(as('anon', `select artist_rank_history('nobody')`)), []);
+  });
+
+  await t.test('0041 can be undone (scores untouched) and re-applied', () => {
+    const before = psql(`select json_agg(s order by artist_id) from artist_scores() s`);
+    psql(file('supabase/migrations/down/0041_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artist_rank_history'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key in ('emerging_rankings', 'rank_history')`), '0');
+    assert.equal(psql(`select json_agg(s order by artist_id) from artist_scores() s`), before);
+    psql(file('supabase/migrations/0041_rankings_upgrade.sql'));
+    assert.ok(Number(psql(`select count(*) from artist_rank_history`)) > 0, 'recording starts on install');
+  });
+
   // ——— 0040: monthly + automatic competitions ———
   await t.test('0040: with the switch on, the server keeps one Weekly and one Monthly Arena open, once each', () => {
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
@@ -2714,7 +2847,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'paid_tiers', 'purchase_interest', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'paid_tiers', 'purchase_interest', 'rank_history', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2737,7 +2870,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '12');
+    assert.equal(psql('select count(*) from feature_flags'), '15');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

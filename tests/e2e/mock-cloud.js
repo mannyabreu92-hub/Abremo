@@ -677,6 +677,10 @@ window.__abremiCloud = async () => {
       const defs = await this.achievementDefinitions();
       return Object.values(mine).map((m) => ({ ...defs.find((d) => d.code === m.code), ...m }));
     },
+    async rankHistory(artistId) {
+      await wait();
+      return ((load().rankHistory || {})[artistId] || []).slice();
+    },
     async artistAchievements(artistId) {
       await wait();
       const db = load();
@@ -1056,6 +1060,61 @@ window.__abremiCloud = async () => {
       if (!q || ![q.artist_user, q.sender].includes(user?.id)) return;
       const key = q.artist_user === user.id ? 'artist_unread' : 'sender_unread';
       if (q[key]) { q[key] = false; save(db); }
+    },
+    // ——— 0042: block any member; delete your own account (same rules as the migration) ———
+    async blockMember(other, on) {
+      needUser(); await wait();
+      if (other === user.id) throw new Error('You can’t block yourself');
+      const db = load();
+      if (!db.profiles[other]) throw new Error('Member not found');
+      db.blocks = (db.blocks || []).filter((b) => !(b.user === user.id && b.blocked === other));
+      if (on) {
+        db.blocks.push({ user: user.id, blocked: other, at: new Date().toISOString() });
+        for (const x of db.inquiries || []) if (x.status === 'open' && [x.artist_user, x.sender].includes(other) && [x.artist_user, x.sender].includes(user.id)) x.status = 'closed';
+      }
+      save(db);
+    },
+    async blockAuthor(kind, id) {
+      const db = load();
+      const who = (kind === 'post' ? db.posts : kind === 'comment' ? db.comments : [])?.find((x) => x.id === id)?.author;
+      if (!who) throw new Error('Not found');
+      return this.blockMember(who, true);
+    },
+    async blockedMembers() {
+      if (!user) return [];
+      await wait();
+      const db = load();
+      return (db.blocks || []).filter((b) => b.user === user.id).reverse()
+        .map((b) => ({ id: b.blocked, name: profileOf(db, b.blocked).name, artist_id: db.artists[`m_${b.blocked}`] ? `m_${b.blocked}` : null, blocked_at: b.at || null }));
+    },
+    async accountDeletionCheck() {
+      needUser(); await wait();
+      const db = load(), u = user.id;
+      const blocker = (db.orders || []).some((o) => o.buyer === u || o.artist_user === u) ? 'Your account has sales records we must keep. Contact us and we’ll close your account for you.'
+        : (db.auctions || []).some((a) => a.status === 'live' && (a.owner === u || (db.bids || []).some((b) => b.auction === a.id && b.bidder === u))) ? 'You have a live auction or a bid on one. You can delete your account once it ends.'
+          : db.subs?.[u]?.source === 'billing' && ['active', 'trialing', 'past_due'].includes(db.subs[u].status) ? 'Cancel your paid plan first (Membership), so you’re not charged again.'
+            : db.payouts?.[u] ? 'Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.' : null;
+      return { blocker };
+    },
+    async deleteMyAccount() {
+      const { blocker } = await this.accountDeletionCheck();
+      if (blocker) throw Object.assign(new Error(blocker), { blocker: true });
+      const db = load(), u = user.id, artist = `m_${u}`;
+      const works = new Set(db.uploads.filter((w) => w.owner === u).map((w) => w.id));
+      db.uploads = db.uploads.filter((w) => w.owner !== u);
+      db.reactions = db.reactions.filter((r) => r.user_id !== u && !works.has(r.artwork_id));
+      db.follows = db.follows.filter((f) => f.user_id !== u && f.artist_id !== artist);
+      db.posts = (db.posts || []).filter((x) => x.author !== u);
+      db.comments = (db.comments || []).filter((x) => x.author !== u);
+      db.blocks = (db.blocks || []).filter((b) => b.user !== u && b.blocked !== u);
+      db.notifications = (db.notifications || []).filter((n) => n.user_id !== u);
+      db.inquiries = (db.inquiries || []).filter((q) => ![q.artist_user, q.sender].includes(u));
+      if (db.subs) delete db.subs[u];
+      delete db.artists[artist];
+      delete db.profiles[u];
+      (db.audit ||= []).unshift({ action: 'account.deleted', actor_email: null, created_at: new Date().toISOString(), details: {} });
+      save(db);
+      await this.signOut();
     },
     async setBlock(id, on) {
       needUser(); await wait();
