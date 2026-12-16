@@ -232,7 +232,7 @@ export function ArtBattleCard(art, { artist, index, elo, result }) {
   return `<article class="battle-card${result ? ` is-${result.state}` : ''}">
     <button class="battle-frame" data-act="vote" data-i="${index}" aria-label="${esc(t('Vote for {title}', { title: art.title }))}" ${result ? 'disabled' : ''}>
       ${ArtImage(art, { full: true })}
-      ${result ? `<span class="battle-outcome"><b>${result.delta}</b><small>${t('{share}% of voters', { share: result.share })}</small></span>` : ''}
+      ${result ? `<span class="battle-outcome"><b>${result.delta}</b><small>${esc(result.note)}</small></span>` : ''}
     </button>
     <div class="battle-caption">
       <div><h3 class="art-title">${esc(art.title)}</h3><button class="art-artist" data-act="artist" data-id="${artist.id}">${esc(artist.name)}</button></div>

@@ -2188,3 +2188,17 @@ a.post-count:hover { color: var(--text); }
 .swipe-hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
 .swipe-done { padding-top: 48px; }
 @media (prefers-reduced-motion: reduce) { .swipe-card.is-leaving, .swipe-btn { transition: none; } }
+
+/* ——— Battle result: what your last vote changed ——— */
+.battle-result { max-width: 640px; margin: 20px auto 0; text-align: center; }
+.battle-result-intro { font-size: 14px; color: var(--text-2); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; margin: 0; }
+.battle-result-card { padding: 14px 18px; border: 1px solid var(--line); border-radius: 2px; background: var(--abremi-surface); display: grid; gap: 10px; justify-items: center; animation: view-in 300ms var(--ease) both; }
+.battle-result-status { margin: 0; font-weight: 600; }
+.battle-result-card.is-failed .battle-result-status, .battle-result-card.is-guest .battle-result-status { color: var(--gold); }
+.battle-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: 100%; }
+.battle-moves li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: baseline; font-size: 14px; text-align: left; }
+.battle-move-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.battle-move-rating { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.battle-moves .move { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.battle-result-odds { margin: 0; font-size: 13.5px; color: var(--text-2); }
+.how-fair { margin-top: 8px; font-size: 13px; }

@@ -23,7 +23,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
-import { howRankedSheet } from './views/explainers.js';
+import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
@@ -1175,12 +1175,32 @@ function battleArenaHTML(compact = false) {
       result = {
         state: won ? 'won' : 'lost',
         delta: won ? `+${battleOutcome.res.gain}` : `−${battleOutcome.res.loss}`,
-        share: won ? battleOutcome.crowd : 100 - battleOutcome.crowd,
+        // The ratings' prediction before the vote, labelled as such (it is not a count of voters).
+        note: t('Predicted {pct}%', { pct: won ? battleOutcome.crowd : 100 - battleOutcome.crowd }),
       };
     }
     return ArtBattleCard(w, { artist: artistOf(w), index: i, elo: world.eloOf(w), result });
   });
   return BattleArena(cards, { compact });
+}
+
+/** What your last battle vote did: the ratings before and after, and the odds the ratings gave beforehand. */
+let lastBattle = null;
+let battleSettled = null;
+function battleResultHTML(o) {
+  const how = `<button class="link-arrow" data-act="how-fair">${t('How fair voting works')} ${Icon('arrow', { size: 14 })}</button>`;
+  const w = o && world.artworkById[o.w], l = o && world.artworkById[o.l];
+  if (!w || !l) return `<p class="battle-result-intro">${t('Pick the work you prefer. After each vote you’ll see exactly what it changed.')} ${how}</p>`;
+  const status = { counted: t('Your vote counted.'), pending: t('Counting your vote…'), demo: t('Demo: votes stay on this device.'),
+    guest: t('Sign in to make your votes count. This one wasn’t recorded.'), failed: t('Your vote was not counted. Try again.') }[o.status];
+  const moved = o.status === 'counted' || o.status === 'demo';
+  const row = (art, from, to, d, up) => `<li><span class="battle-move-title">${esc(art.title)}</span><span class="battle-move-rating">${Math.round(from)} → ${Math.round(to)}</span><span class="move ${up ? 'move-up' : 'move-down'}">${up ? '+' : '−'}${d}</span></li>`;
+  return `<div class="battle-result-card is-${o.status}">
+    <p class="battle-result-status">${status}</p>
+    ${moved ? `<ul class="battle-moves">${row(w, o.wr, o.wr + o.gain, o.gain, true)}${row(l, o.lr, o.lr - o.loss, o.loss, false)}</ul>` : ''}
+    <p class="battle-result-odds">${t('Before your vote, the ratings gave “{title}” a {pct}% chance to win.', { title: w.title, pct: o.chance })}${o.chance < 50 ? ` ${t('An upset: the lower-rated work won, so it gained more.')}` : ''}</p>
+    ${how}
+  </div>`;
 }
 
 // ——— Artist Arena: Battles, Competitions and History ———
@@ -1202,7 +1222,8 @@ function renderBattle(root) {
     if (COMMUNITY && !arena.list) loadArena(true);
     root.innerHTML = `<div class="shell battle arena-view">
       <header class="battle-head"><h1 class="display-md">${Icon('trophy', { size: 26 })} ${t('Artist Arena')}</h1>
-        <p class="lede">${arena.tab === 'history' ? t('Past competitions and their winners.') : t('Daily, weekly and themed competitions. One entry per artist, one vote per member.')}</p></header>
+        <p class="lede">${arena.tab === 'history' ? t('Past competitions and their winners.') : t('Daily, weekly and themed competitions. One entry per artist, one vote per member.')}</p>
+        <button class="link-arrow how-fair" data-act="how-fair">${Icon('info', { size: 14 })} ${t('How fair voting works')}</button></header>
       ${arenaTabs(arena.tab)}
       ${arena.tab === 'history' ? historyHTML(arena.list, { cover: coverThumb }) : competitionsHTML(arena.list, { cover: coverThumb, signedIn: Boolean(me), demo: !COMMUNITY })}
     </div>`;
@@ -1214,6 +1235,7 @@ function renderBattle(root) {
     <header class="battle-head">
       <h1 class="display-md">${Icon('trophy', { size: 26 })} ${t('Art Battle')}</h1>
       <p class="lede">${t('Vote for your favourite masterpiece.')}</p>
+      <button class="link-arrow how-fair" data-act="how-fair">${Icon('info', { size: 14 })} ${t('How fair voting works')}</button>
       ${arenaTabs('battles')}
       <dl class="inline-stats">
         <div><dt>${t('Your votes')}</dt><dd>${state.battles.voted}</dd></div>
@@ -1222,6 +1244,7 @@ function renderBattle(root) {
       </dl>
     </header>
     ${battleArenaHTML()}
+    <div class="battle-result" aria-live="polite">${battleResultHTML(lastBattle)}</div>
     <p class="fine center">${t('Winners gain rating; losers drop only {pct}% as much. Keys: ← and →.', { pct: LOSS_FACTOR * 100 })}</p>
     ${history.length ? `<section class="section section-tight battle-history">
       ${SectionHeader({ eyebrow: 'Your votes', title: 'Recent battles' })}
@@ -2807,6 +2830,7 @@ function vote(i) {
         state.community.elo[winner.id] = r.winner_rating;
         state.community.elo[loser.id] = r.loser_rating;
         commit();
+        battleSettled?.(r, true);
         if (!myStreak?.today) loadStreak();
       })
       .catch((e) => {
@@ -2815,14 +2839,30 @@ function vote(i) {
         state.battles.voted--;
         state.battles.history = state.battles.history.filter((h) => !(h.w === winner.id && h.l === loser.id));
         commit();
+        battleSettled?.(null, false);
         toast(e?.message || 'Your vote was not counted. Try again.');
       })
       .finally(() => { pendingWrites--; });
   } else if (COMMUNITY) nudgeSignIn('votes');
   battleOutcome = { winner: i, res, crowd };
+  // What this vote did, shown under the pair until the next vote. Signed-in votes show the server's
+  // official numbers once it answers; a guest's vote isn't recorded, and says so.
+  lastBattle = { w: winner.id, l: loser.id, status: !COMMUNITY ? 'demo' : me ? 'pending' : 'guest',
+    wr: Math.round(wr), lr: Math.round(lr), gain: res.gain, loss: res.loss, chance: crowd };
+  const mine = lastBattle;
+  if (COMMUNITY && me) battleSettled = (r, ok) => {
+    if (lastBattle !== mine) return;
+    if (ok) Object.assign(mine, { status: 'counted', gain: r.gain ?? mine.gain, loss: r.loss ?? mine.loss, chance: r.crowd ?? mine.chance,
+      wr: r.winner_rating - (r.gain ?? mine.gain), lr: r.loser_rating + (r.loss ?? mine.loss) });
+    else mine.status = 'failed';
+    const box = $('.battle-result');
+    if (box) box.innerHTML = battleResultHTML(mine);
+  };
+  const box = $('.battle-result');
+  if (box) box.innerHTML = battleResultHTML(lastBattle);
   const arena = $('.arena');
   if (arena) arena.outerHTML = battleArenaHTML(arena.classList.contains('arena-compact'));
-  if (res.upset) toast('An upset. The underdog won.');
+  if (res.upset && !$('.battle-result')) toast('An upset. The underdog won.');
   const pair = battlePair;
   setTimeout(() => {
     if (battlePair !== pair) return;
@@ -4663,6 +4703,7 @@ const ACTIONS = {
   back: () => goBack(),
   'artist-tab': (el) => { artistTab = el.dataset.v; renderView(); },
   'how-ranked': () => openSheet(() => howRankedSheet({ originals: originalsOn() })),
+  'how-fair': () => openSheet(() => fairVotingSheet()),
   'coach-tool': (el) => { Object.assign(careers.coach, { tool: el.dataset.v, error: '' }); renderView(); },
   'coach-run': async () => {
     const c = careers.coach;
@@ -5702,7 +5743,7 @@ const ACTIONS = {
     const community = state.community;
     state = resetState();
     if (COMMUNITY) state.community = community || emptyCommunity();
-    battlePair = null; battleOutcome = null; lastScan = null;
+    battlePair = null; battleOutcome = null; lastBattle = null; lastScan = null;
     if (me) return resync().then(renderView);
     commit();
     renderView();

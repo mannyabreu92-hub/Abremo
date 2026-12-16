@@ -93,6 +93,23 @@ const mock = readFileSync(path.join(__dirname, 'mock-cloud.js'), 'utf8');
   assert.equal(d.votes[0].role, 'artist');
   step('battle vote recorded by the server');
 
+  // After the vote: the server's official numbers, honestly labelled (no invented "% of voters").
+  await page.waitForFunction(() => /Your vote counted\./.test(document.querySelector('.battle-result')?.textContent || ''));
+  const v0 = d.votes[0];
+  const panel = await page.locator('.battle-result').textContent();
+  assert.ok(panel.includes(`→ ${d.ratings[v0.w]}`) && panel.includes(`→ ${d.ratings[v0.l]}`), 'shows both works’ new official ratings');
+  assert.match(panel, /Before your vote, the ratings gave “.+” a \d+% chance to win\./);
+  assert.doesNotMatch(await page.locator('main').textContent(), /of voters/, 'never presents a prediction as voters');
+  await page.click('.battle-result [data-act=how-fair]');
+  await page.waitForSelector('#sheet.open .fair-voting');
+  const fair = await page.locator('#sheet.open .fair-voting').textContent();
+  assert.match(fair, /Fan 20 · Artist 28 · Critic 36 · Collector 52/, 'published vote steps match the server');
+  assert.match(fair, /loses 75% as much/);
+  await page.click('#sheet.open .fair-voting [data-act=how-ranked]');
+  await page.waitForSelector('#sheet.open .how-ranked:not(.fair-voting)');
+  await page.keyboard.press('Escape');
+  step('after a vote: the official rating change, the pre-vote odds, and how fair voting works');
+
   await page.evaluate(() => localStorage.removeItem('abremi:v1'));
   await page.goto(BASE + '#collections');
   await page.reload();
