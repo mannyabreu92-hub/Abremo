@@ -122,7 +122,7 @@ After approval you can turn the switch off. Turn it on again before each new rev
 4. Build and upload with Codemagic (above). Or, on a Mac with the current Xcode, choose
    **Any iOS Device** as the destination, then **Product › Archive** › **Distribute App** ›
    **App Store Connect** › **Upload**.
-5. In App Store Connect, pick the uploaded build, fill in the listing and press **Submit for Review**.
+5. In App Store Connect, pick the uploaded build, fill in the listing (all the text and answers are in `docs/app-store-listing.md`) and press **Submit for Review**.
 
 ## Updating the native shell
 

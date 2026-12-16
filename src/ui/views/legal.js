@@ -4,7 +4,7 @@
 
 import { esc, Icon, t } from '../components.js';
 
-export const LEGAL_UPDATED = '13 December 2026';
+export const LEGAL_UPDATED = '16 December 2026';
 
 /** title and paragraphs arrive translated (each is a t('…') call, so tests/i18n-keys.js finds them). */
 const section = (title, paras) => `<section class="legal-section"><h2 class="display-sm">${title}</h2>${paras.map((p) => `<p>${p}</p>`).join('')}</section>`;
@@ -15,8 +15,11 @@ const page = (eyebrow, title, intro, body) => `<div class="shell legal-page">
   <p class="legal-foot"><a class="link-arrow" href="/contact">${t('Questions? Contact us')} ${Icon('arrow', { size: 14 })}</a></p>
 </div>`;
 
-/** salesOn: the database's sales_enabled flag (app_flags), so the page says what checkout does right now. */
-export function privacyPage({ salesOn = false } = {}) {
+/**
+ * salesOn: the database's sales_enabled flag (app_flags), so the page says what checkout does right now.
+ * safety: the account_safety switch (0042), which puts Block and Delete account in the app.
+ */
+export function privacyPage({ salesOn = false, safety = false } = {}) {
   return page(t('Privacy'), t('Privacy policy'), t('What Abremi stores about you, why, and for how long.'), [
     section(t('Signing in'), [
       t('You sign in with your email address. We send you a one-time sign-in link (a magic link) or code; there are no passwords.'),
@@ -48,13 +51,15 @@ export function privacyPage({ salesOn = false } = {}) {
       t('Supabase stores the database and images and sends sign-in emails; Vercel hosts the site; Resend sends the weekly email if you turn it on. We do not sell your data and we do not show advertising.'),
     ]),
     section(t('Your choices'), [
-      t('You can change your alerts, hide yourself from the member leaderboards, and delete your works and posts at any time. To get a copy of your data or have your account deleted, contact us and we will do it.'),
+      t('You can change your alerts, hide yourself from the member leaderboards, and delete your works and posts at any time.'),
+      safety ? t('You can delete your account yourself from the Me page: your profile and everything tied to it are deleted. To get a copy of your data, contact us.')
+        : t('To get a copy of your data or have your account deleted, contact us and we will do it.'),
     ]),
   ].join(''));
 }
 
-/** salesOn as in privacyPage. The buying rules are shown either way, so people can read them before sales open. */
-export function termsPage({ salesOn = false, originals = false } = {}) {
+/** salesOn and safety as in privacyPage. The buying rules are shown either way, so people can read them before sales open. */
+export function termsPage({ salesOn = false, originals = false, safety = false } = {}) {
   return page(t('Terms'), t('Terms of use'), t('The rules for using Abremi, in plain words.'), [
     section(t('The rankings'), [
       t('Rankings are organic: they come only from real members’ admirations and treasures, Art Battle votes and critic reviews.'),
@@ -84,6 +89,14 @@ export function termsPage({ salesOn = false, originals = false } = {}) {
       t('You are responsible for what you upload and post. Only publish artwork you made or have the right to show, and keep posts, comments and messages lawful and respectful: no harassment, no impersonation, no spam.'),
       t('You keep ownership of your work. While it is published, you allow Abremi to show it on Abremi and on its share pages. Moderators may hide content that breaks these rules, and members can report it.'),
     ]),
+    section(t('Zero tolerance for objectionable content and abuse'), [
+      t('By signing in, you agree to these terms. Abremi has zero tolerance for objectionable content and abusive members: hateful, sexually explicit, violent, harassing or illegal content is not allowed.'),
+      t('Use Report on any artwork, post, comment or message. Moderators review reports within 24 hours, remove content that breaks these rules, and remove the members who post it.'),
+      ...(safety ? [t('You can block any member from their page or from their posts and comments. You stop seeing each other’s posts and comments, and they can no longer message you.')] : []),
+    ]),
+    ...(safety ? [section(t('Deleting your account'), [
+      t('You can delete your account at any time from the Me page. Your profile, works, posts and everything tied to your account are deleted. If you have an order, a live auction or bid, or a plan that is still billing, the app tells you what to finish first.'),
+    ])] : []),
     section(t('Suggestions from AI'), [
       t('Ask Abremi and the Career Coach can be wrong. Check every fact before you rely on it or publish it.'),
     ]),

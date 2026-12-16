@@ -66,6 +66,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired, passwordSi
         ${PremiumButton(auth.busy ? 'Signing in…' : 'Sign in', { act: 'password-sign-in', attrs: auth.busy ? 'disabled' : '' })}
         ${PremiumButton('Use an emailed code instead', { act: 'auth-back', variant: 'ghost' })}
       </div>
+      <p class="fine auth-terms">${t('By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.', { terms: `<a href="/terms">${t('Terms of use')}</a>` })}</p>
     </form>`;
   }
   if (auth.stage === 'link') {
@@ -105,6 +106,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired, passwordSi
       <p class="fine">${t('Abremi is invite-only during the beta. Already a member? Leave this empty.')}</p>` : ''}
     ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
     <div class="detail-actions">${PremiumButton(auth.busy ? 'Sending…' : 'Email me a sign-in link', { act: 'send-link', size: 'lg', attrs: auth.busy ? 'disabled' : '' })}</div>
+    <p class="fine auth-terms">${t('By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.', { terms: `<a href="/terms">${t('Terms of use')}</a>` })}</p>
     ${local ? `<p class="fine">${local === 1 ? t('The work you admired or treasured on this device will be added to your account.') : t('The {n} works you admired or treasured on this device will be added to your account.', { n: local })}</p>` : ''}
     ${passwordSignIn ? `<p class="fine"><button class="link-quiet" data-act="auth-password">${t('Sign in with a password')}</button></p>` : ''}
   </div>`;
