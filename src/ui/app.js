@@ -3,7 +3,8 @@ import { ALL_COUNTRY_CODES } from '../core/countries.js';
 import { buildSeedWorld, CATEGORIES, STYLES, COUNTRIES, PALETTES, CURRENT_YEAR, categoryById, countryByCode } from '../core/seed.js';
 import { ROLES, ROLE_WEIGHTS, SAVE_MULTIPLIER, influenceBreakdown, emptyRoleCounts } from '../core/scoring.js';
 import { battleResult, expectedScore, pickBattlePair, kFactor, LOSS_FACTOR, START_RATING } from '../core/elo.js';
-import { updateTaste, topStyles, EXPLOIT_RATIO } from '../core/feed.js';
+import { updateTaste, topStyles, EXPLOIT_RATIO, nextArtwork } from '../core/feed.js';
+import { swipeAction, swipeLean, swipeReaction, artOfTheDay } from '../core/swipe.js';
 import { checkoutBreakdown } from '../core/marketplace.js';
 import { BADGES, BADGE_RULES, userBadges } from '../core/badges.js';
 import { rankMap, movement, rollSnapshot, hourKey } from '../core/rankings.js';
@@ -40,6 +41,7 @@ import { welcomeCardHTML, tourSheet, joinPage, checklistHTML, WELCOME_KEY } from
 import { artistChecklist, inviteFromLink, needsProfileSetup, PLACEHOLDER_NAME, suggestedCountry, validateProfileSetup } from '../core/onboarding.js';
 import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
+import { swipePage, swipeCardHTML, swipeReason } from './views/swipe.js';
 import { contextPage } from './views/context.js';
 import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
 import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTML } from './views/interest.js';
@@ -262,6 +264,7 @@ const VIEWS = {
   foundations: renderFoundations, master: renderMaster, museum: renderMuseum, featured: renderFeatured,
   taste: renderTaste, tastemap: renderSharedTaste, // behind the switches discovery_loop / taste_map (0030)
   context: renderContext, // behind the switch context_rankings (0031)
+  swipe: renderSwipe, // behind the switch swipe_discovery (0039)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -280,7 +283,7 @@ function route() {
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
-const NAV_SECTION = { artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
+const NAV_SECTION = { swipe: 'discover', artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
   auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts' };
 
@@ -289,7 +292,7 @@ const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', 
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', context: 'Rankings in context' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -804,7 +807,7 @@ function renderHome(root) {
         <h1 class="display-hero">${t('Discover Art.')}<br><span class="gold-serif">${t('Shape Culture.')}</span></h1>
         <p class="lede">${t('Swipe. Collect. Support.')}<br>${t('The global art discovery platform.')}</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" href="#discover"><span>${t('Start Exploring')}</span>${Icon('arrow', { size: 18 })}</a>
+          <a class="btn btn-primary btn-lg" href="${swipeOn() ? '#swipe' : '#discover'}"><span>${t('Start Exploring')}</span>${Icon('arrow', { size: 18 })}</a>
           <a class="text-link" href="#shop">${t('Shop original art')}</a>
         </div>
         ${proof ? `<p class="landing-proof">${esc(proof)}</p>` : ''}
@@ -936,6 +939,7 @@ function renderDiscover(root) {
       <h1 class="display-md">${t('Art in every style')}</h1>
       <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and treasure it right here.')}</p>
       <a class="link-arrow" href="#movements">${t('Art movements')} ${Icon('arrow', { size: 14 })}</a>
+      ${swipeOn() ? `<a class="btn btn-primary discover-swipe" href="#swipe">${Icon('compass', { size: 18 })}<span>${t('Swipe through art')}</span></a>` : ''}
     </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
     ${body || EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
@@ -1573,6 +1577,130 @@ function renderContact(root) {
   root.innerHTML = contactPage({ email: contact.email, loading: COMMUNITY && !contact.loaded, community: COMMUNITY });
 }
 function renderNotFound(root) { root.innerHTML = notFoundPage(); }
+
+// ——— Swipe discovery (switch swipe_discovery, migration 0039) ———
+// One work at a time, full screen: right admires, left passes, up treasures, tap opens it. The first
+// card each visit is the Art of the Day. What follows comes from the personal feed (core/feed.js).
+// A swipe is exactly the same admiration, treasure or pass as the buttons elsewhere: rankings,
+// battles and the Index work as before, and paid plans play no part in what is shown.
+const swipe = { cover: true, coverId: null, current: null, reason: '', next: null, seen: new Set(), history: [], leaving: false };
+const swipeOn = () => featureOn('swipe_discovery');
+function swipePool() { return catalog().filter((w) => !isMine(w)); }
+function swipePick() {
+  const seen = new Set([...swipe.seen, ...Object.keys(state.interactions)]);
+  if (swipe.current) seen.add(swipe.current.id);
+  return nextArtwork(swipePool(), state.taste, Math.random, { seen, popularity: (w) => Math.max(0, world.influence[w.id] || 0) });
+}
+function swipeFill() {
+  if (!swipe.current) {
+    const p = swipePick();
+    swipe.current = p?.artwork || null;
+    swipe.reason = p?.reason || '';
+  }
+  if (swipe.current && (!swipe.next || swipe.next.artwork.id === swipe.current.id)) swipe.next = swipePick();
+}
+function swipeCoverArt() {
+  const top = world.topArtworks()[0]?.item || null;
+  const hung = originalsOn() ? heroOriginal(catalog(), Math.floor(Date.now() / 864e5)) : null;
+  return artOfTheDay({ hung, masterpiece: todaysMasterpiece()?.artwork || null, top });
+}
+function renderSwipe(root) {
+  if (!swipeOn()) return renderNotFound(root);
+  const coverArt = swipe.cover ? swipeCoverArt() : null;
+  if (swipe.cover && !coverArt) swipe.cover = false;
+  if (!swipe.cover) swipeFill();
+  const w = swipe.cover ? coverArt : swipe.current;
+  if (!w) { root.innerHTML = swipePage({ done: true }); return; }
+  const a = artistOf(w);
+  const date = formatDate(new Date(), { month: 'long', day: 'numeric' });
+  const top = swipeCardHTML(w, {
+    top: true, cover: swipe.cover, artist: a, following: Boolean(a && state.follows[a.id]),
+    eyebrow: swipe.cover ? `${t('Art of the Day')} · ${date}` : swipeReason(swipe.reason, w.style),
+    story: swipe.cover && w.story ? t(w.story) : '',
+    medium: [w.original ? t(w.medium) : w.medium, w.year].filter(Boolean).join(' · '),
+  });
+  const under = swipe.cover ? (swipeFill(), swipe.current) : swipe.next?.artwork;
+  root.innerHTML = swipePage({ top, under: under ? swipeCardHTML(under) : '', reaction: reactionOf(w.id),
+    canUndo: swipe.history.length > 0, count: swipe.seen.size });
+  bindSwipeDrag($('.swipe-card.is-top', root));
+}
+/** Act on the card on top: store the reaction, send it off screen, bring up the next one. */
+function swipeCommit(kind) {
+  if (swipe.leaving || !swipeOn()) return;
+  const w = swipe.cover ? swipeCoverArt() : swipe.current;
+  if (!w) return;
+  const prev = reactionOf(w.id) || null;
+  const next = swipeReaction(kind, prev);
+  if (next) setReaction(w, next);
+  swipe.history.push({ id: w.id, prev, cover: swipe.cover });
+  if (swipe.history.length > 30) swipe.history.shift();
+  swipe.seen.add(w.id);
+  const el = $('.swipe-card.is-top');
+  const advance = () => {
+    swipe.leaving = false;
+    if (swipe.cover) swipe.cover = false;
+    else { swipe.current = swipe.next?.artwork || null; swipe.reason = swipe.next?.reason || ''; swipe.next = null; }
+    if (currentView() === 'swipe') renderView();
+  };
+  if (!el || reducedMotion.matches) return advance();
+  swipe.leaving = true;
+  el.style.transition = '';
+  el.style.transform = '';
+  el.classList.add('is-leaving', `is-${kind}`);
+  setTimeout(advance, 260);
+}
+/** Put the last card back on top, with the reaction it had before. */
+function swipeUndo() {
+  const h = swipe.history.pop();
+  if (!h || swipe.leaving) return;
+  const w = world.artworkById[h.id];
+  if (!w) return;
+  if ((reactionOf(w.id) || null) !== h.prev) setReaction(w, h.prev);
+  swipe.seen.delete(w.id);
+  if (h.cover) swipe.cover = true;
+  else { swipe.next = swipe.current ? { artwork: swipe.current, reason: swipe.reason } : null; swipe.current = w; swipe.reason = ''; }
+  renderView();
+}
+function bindSwipeDrag(card) {
+  if (!card) return;
+  let start = null, last = null;
+  const move = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!start.moved && Math.hypot(dx, dy) < 8) return;
+    // Capture only once it is a drag, so a plain tap still reaches the picture (and opens the work).
+    if (!start.moved) card.setPointerCapture?.(e.pointerId);
+    start.moved = true;
+    last = { x: e.clientX, y: e.clientY, t: e.timeStamp, px: last?.x ?? start.x, py: last?.y ?? start.y, pt: last?.t ?? start.t };
+    card.style.transform = `translate(${dx}px, ${Math.min(dy, 40)}px) rotate(${dx / 18}deg)`;
+    card.dataset.lean = swipeLean(dx, dy) || '';
+  };
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, dt = Math.max(1, (last?.t ?? e.timeStamp) - (last?.pt ?? start.t));
+    const vx = last ? (last.x - last.px) / dt : 0, vy = last ? (last.y - last.py) / dt : 0;
+    const moved = start.moved;
+    start = null; last = null;
+    card.classList.remove('is-dragging');
+    if (!moved) return;
+    // A drag is not a tap: keep the click that follows from opening the work.
+    card.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+    const kind = swipeAction(dx, dy, { vx, vy });
+    if (kind) return swipeCommit(kind);
+    card.dataset.lean = '';
+    card.style.transition = 'transform .25s ease';
+    card.style.transform = '';
+  };
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.swipe-by button, .swipe-begin')) return;
+    start = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
+    card.style.transition = 'none';
+    card.classList.add('is-dragging');
+  });
+  card.addEventListener('pointermove', move);
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', (e) => { if (start?.id === e.pointerId) { start = null; card.style.transform = ''; card.dataset.lean = ''; card.classList.remove('is-dragging'); } });
+}
 
 // ——— Discovery loop and Taste Map (switches discovery_loop and taste_map, migration 0030) ———
 // Picks are personal and never touch rankings, battles or the Index. Guests pick on this device; their
@@ -2482,7 +2610,7 @@ function renderGuide() {
   const launcher = $('#guide-launcher');
   if (!panel || !launcher) return;
   if (!launcher.dataset.ready) { launcher.innerHTML = `${Icon('spark', { size: 18 })}<span>${esc(GUIDE_COPY.launcher)}</span>`; launcher.dataset.ready = '1'; }
-  launcher.hidden = !COMMUNITY || guide.open;
+  launcher.hidden = !COMMUNITY || guide.open || currentView() === 'swipe'; // the swipe page keeps the screen for the art
   if (!guide.open) { panel.hidden = true; return; }
   const input = $('#guide-input');
   const hadFocus = input && document.activeElement === input;
@@ -4527,6 +4655,9 @@ const ACTIONS = {
   'artist-message': (el) => (COMMUNITY ? openInquiry({ artistId: el.dataset.id, kind: 'collaboration' }) : null),
 
   react: (el) => react(world.artworkById[el.dataset.id], el.dataset.v),
+  swipe: (el) => swipeCommit(el.dataset.v),
+  'swipe-begin': () => { swipe.cover = false; renderView(); },
+  'swipe-undo': () => swipeUndo(),
   artwork: (el) => { closePopovers(); trackArtwork('artwork_view', el.dataset.id); openSheet(() => artworkSheet(el.dataset.id), { wide: true }); },
   artist: (el) => { closePopovers(); openArtist(el.dataset.id); },
   back: () => goBack(),
@@ -5717,6 +5848,11 @@ document.addEventListener('keydown', (e) => {
   if (view === 'battle') {
     if (e.key === 'ArrowLeft') vote(0);
     if (e.key === 'ArrowRight') vote(1);
+  }
+  if (view === 'swipe') {
+    const kind = { ArrowLeft: 'pass', ArrowRight: 'like', ArrowUp: 'super' }[e.key];
+    if (kind) { e.preventDefault(); swipeCommit(kind); }
+    if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); swipeUndo(); }
   }
 });
 

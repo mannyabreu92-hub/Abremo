@@ -2134,3 +2134,57 @@ a.post-count:hover { color: var(--text); }
   .landing-art.is-pending { background: radial-gradient(ellipse 75% 55% at 50% -8%, rgba(var(--lamp), .2), transparent 72%), linear-gradient(180deg, #0f0c0a 0%, var(--bg) 100%); }
   .landing-art.is-pending::after { display: none; }
 }
+
+/* ——— Swipe discovery (switch swipe_discovery) ———
+   One work fills the stage; the label sits over the bottom of the picture like a wall text in
+   low light. Right admires, left passes, up treasures. No glows: the stamps are hairline brass. */
+.discover-swipe { margin-top: 18px; align-self: flex-start; }
+.swipe { --swipe-h: calc(100dvh - var(--nav-h) - 48px - 170px); display: flex; flex-direction: column; align-items: center; padding: 14px var(--gutter) 0; }
+@media (max-width: 960px) { .swipe { --swipe-h: calc(100dvh - var(--nav-h) - 48px - var(--tab-h) - 150px - env(safe-area-inset-bottom)); } }
+.swipe-stage { position: relative; width: min(100%, 460px, calc(var(--swipe-h) * 0.72)); height: max(420px, var(--swipe-h)); }
+.swipe-card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
+.swipe-card.is-under { transform: scale(.955) translateY(10px); opacity: .55; filter: saturate(.7); }
+.swipe-card.is-top { cursor: grab; box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .8); will-change: transform; }
+.swipe-card.is-dragging { cursor: grabbing; }
+.swipe-art { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; background: #0b0a09; cursor: inherit; }
+.swipe-art img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.swipe-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 72px 20px 20px; display: grid; gap: 8px;
+  background: linear-gradient(to top, rgba(6, 5, 5, .94) 0%, rgba(6, 5, 5, .78) 45%, rgba(6, 5, 5, 0) 100%); }
+.swipe-eyebrow { color: var(--gold); margin: 0; }
+.swipe-badge { justify-self: start; margin: 0; padding: 4px 10px; border: 1px solid var(--gold-line); color: var(--gold-hi);
+  font: 500 11px/1.2 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.swipe-title { margin: 0; font: 400 clamp(24px, 6.4vw, 32px)/1.08 var(--serif); letter-spacing: .02em; text-transform: uppercase; color: var(--text); text-wrap: balance; }
+.swipe-story, .swipe-medium { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.swipe-story { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.swipe-by { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.swipe-artist { display: inline-flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.swipe-artist span { display: grid; min-width: 0; }
+.swipe-artist b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swipe-artist small { color: var(--muted); font-size: 12px; }
+.swipe-follow { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: rgba(6, 5, 5, .4); color: var(--text); font: 500 13px var(--sans); cursor: pointer; }
+.swipe-follow.is-on { border-color: var(--gold-line); color: var(--gold-hi); }
+.swipe-begin { justify-self: start; margin-top: 8px; }
+.swipe-stamp { position: absolute; top: 22px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid currentColor; border-radius: var(--r-md);
+  background: rgba(6, 5, 5, .55); font: 600 12px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.swipe-stamp.is-like { left: 18px; color: var(--gold-hi); transform: rotate(-8deg); }
+.swipe-stamp.is-pass { right: 18px; color: var(--text-2); transform: rotate(8deg); }
+.swipe-stamp.is-super { left: 50%; top: 40%; color: var(--gold-hi); transform: translateX(-50%); }
+.swipe-card[data-lean="like"] .is-like, .swipe-card[data-lean="pass"] .is-pass, .swipe-card[data-lean="super"] .is-super,
+.swipe-card.is-leaving.is-like .is-like, .swipe-card.is-leaving.is-pass .is-pass, .swipe-card.is-leaving.is-super .is-super { opacity: 1; }
+.swipe-card.is-leaving { transition: transform .26s cubic-bezier(.4, 0, .6, 1), opacity .26s; opacity: 0; pointer-events: none; }
+.swipe-card.is-leaving.is-like { transform: translateX(120%) rotate(14deg); }
+.swipe-card.is-leaving.is-pass { transform: translateX(-120%) rotate(-14deg); }
+.swipe-card.is-leaving.is-super { transform: translateY(-110%); }
+.swipe-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; position: relative; width: min(100%, 460px); }
+.swipe-btn { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer;
+  transition: border-color .15s, color .15s, transform .15s; }
+.swipe-btn:hover:not(:disabled) { border-color: var(--gold-line); color: var(--gold-hi); }
+.swipe-btn:active:not(:disabled) { transform: scale(.94); }
+.swipe-btn.is-small { width: 44px; height: 44px; color: var(--text-2); }
+.swipe-btn.is-super { width: 50px; height: 50px; }
+.swipe-btn.is-on { border-color: var(--gold-line); color: var(--gold-hi); }
+.swipe-btn:disabled { opacity: .35; cursor: default; }
+.swipe-count { position: absolute; right: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.swipe-hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.swipe-done { padding-top: 48px; }
+@media (prefers-reduced-motion: reduce) { .swipe-card.is-leaving, .swipe-btn { transition: none; } }

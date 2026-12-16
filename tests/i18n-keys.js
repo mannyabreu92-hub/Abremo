@@ -39,9 +39,11 @@ export const APP_FUNCTIONS = ['nudgeSignIn', 'masterpieceHTML', 'renderHome', 'f
   // Movement pages.
   'movementSlotHTML', 'renderMovements', 'renderMovement',
   // Footer and page titles.
-  'footerHTML', 'pageTitle', 'renderIndex', 'renderOpportunities', 'studioHTML', 'renderStudio'];
+  'footerHTML', 'pageTitle', 'renderIndex', 'renderOpportunities', 'studioHTML', 'renderStudio',
+  // Swipe discovery (0039).
+  'renderSwipe', 'swipeCommit'];
 /** View files that are translated in full. */
-export const VIEW_FILES = ['src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js', 'src/ui/views/foundations.js', 'src/ui/views/featured.js', 'src/ui/views/setup.js', 'src/ui/views/taste.js', 'src/ui/views/context.js', 'src/ui/views/trust.js', 'src/ui/views/interest.js', 'src/ui/views/reports.js', 'src/ui/views/tiers.js'];
+export const VIEW_FILES = ['src/ui/views/swipe.js', 'src/ui/views/auctions.js', 'src/ui/views/orders.js', 'src/ui/views/certificate.js', 'src/ui/views/launch.js', 'src/ui/views/arena.js', 'src/ui/views/explainers.js', 'src/ui/views/movements.js', 'src/ui/views/legal.js', 'src/ui/views/foundations.js', 'src/ui/views/featured.js', 'src/ui/views/setup.js', 'src/ui/views/taste.js', 'src/ui/views/context.js', 'src/ui/views/trust.js', 'src/ui/views/interest.js', 'src/ui/views/reports.js', 'src/ui/views/tiers.js'];
 
 function functionSource(src, name) {
   const start = src.search(new RegExp(String.raw`\n(async )?function ${name}\(`));
