@@ -89,9 +89,16 @@ function myArtistId() {
 /** Signed-in members and demo users move the rankings; guests in community mode do not. */
 const counts = () => !COMMUNITY || Boolean(me);
 // Abremi Originals (switch studio_originals): the same works, credited to Abremi's own studio.
-let worldSeed = seed;
+// The switch is only known once the server answers, so the last answer is remembered on this device
+// (it is a public site switch, not a member benefit) and used to draw the first page without a flash.
+const FEATURES_KEY = 'abremi:features';
+let featuresKnown = false;
+const rememberedFeatures = (() => {
+  try { const raw = localStorage.getItem(FEATURES_KEY); return raw ? { studio_originals: !!JSON.parse(raw).studio_originals } : null; } catch { return null; }
+})();
+const originalsOn = () => (featuresKnown ? featureOn('studio_originals') : COMMUNITY && !!rememberedFeatures?.studio_originals);
 let originalsSeed = null;
-const originalsOn = () => featureOn('studio_originals');
+let worldSeed = catalogSeed();
 function catalogSeed() { return originalsOn() ? (originalsSeed ||= originalsCatalog(seed)) : seed; }
 /** Rebuild the catalog when the Originals switch changes. True if it did. */
 function syncCatalog() {
@@ -766,6 +773,8 @@ function renderHome(root) {
   // With Originals on, a painting from A Life in Pictures hangs at the top, lit like a gallery wall
   // (one a day); otherwise Today's Masterpiece leads, as before.
   const hung = originalsOn() ? heroOriginal(catalog(), Math.floor(Date.now() / 864e5)) : null;
+  // First visit, before the server says which picture leads: show the lit wall with nothing on it yet.
+  const heroPending = COMMUNITY && !featuresKnown && !rememberedFeatures;
   const heroArt = hung || mp?.artwork || top[0].item;
   const nothingRanked = COMMUNITY && top[0]?.rank == null;
   const feedSource = homeFeed.mode === 'following'
@@ -786,7 +795,7 @@ function renderHome(root) {
 
   root.innerHTML = `<div class="home">
     <section class="hero landing">
-      <div class="landing-art spotlight${hung ? ' is-hung' : ''}">
+      <div class="landing-art spotlight${hung ? ' is-hung' : ''}${heroPending ? ' is-pending' : ''}">
         <button class="landing-frame" data-act="artwork" data-id="${heroArt.id}" aria-label="${esc(t('View {title}', { title: heroArt.title }))}">${ArtImage(heroArt, { eager: true })}</button>
         ${hung ? `<p class="landing-label"><i>${esc(hung.title)}</i> · ${t('Abremi Originals')}</p>` : ''}
       </div>
@@ -2090,6 +2099,8 @@ async function loadMembership() {
     cloud.featureFlags ? cloud.featureFlags().catch(() => member.features) : {},
   ]);
   Object.assign(member, { flags, mine, gallery, badges: badges || {}, features: features || {} });
+  featuresKnown = true;
+  try { localStorage.setItem(FEATURES_KEY, JSON.stringify({ studio_originals: !!member.features.studio_originals })); } catch { /* private mode */ }
   if (member.features.paid_tiers && cloud.myTier) {
     const [tier, rates] = await Promise.all([me ? cloud.myTier().catch(() => member.tier) : null, cloud.commissionRates().catch(() => member.rates)]);
     Object.assign(member, { tier, rates });
