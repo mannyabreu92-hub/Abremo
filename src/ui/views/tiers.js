@@ -6,6 +6,7 @@
 // listed separately as "coming next", never as included.
 
 import { esc, Icon, PremiumButton, SectionHeader } from '../components.js';
+import { isNativeApp } from '../native.js';
 import { planByCode } from '../../core/plans.js';
 import { t, formatDate } from '../i18n.js';
 
@@ -81,17 +82,19 @@ export const TIER_COMING = {
 
 /**
  * The pricing page (the paid_tiers switch is on).
- * @param {{ community: boolean, signedIn: boolean, mine: any, tier: any, rates: any, payments: boolean, busy?: string }} o
+ * native: inside the iPhone app, plans are described but not priced, sold or managed (Apple's in-app purchase rules).
+ * @param {{ community: boolean, signedIn: boolean, mine: any, tier: any, rates: any, payments: boolean, busy?: string, native?: boolean }} o
  */
-export function tiersPage({ community, signedIn, mine, tier, rates, payments, busy = '' }) {
+export function tiersPage({ community, signedIn, mine, tier, rates, payments, busy = '', native = false }) {
   const current = tier?.plan || mine?.plan?.code || 'free';
   const status = signedIn && mine && current !== 'free'
     ? `<p class="plan-status">${Icon('check', { size: 16 })} <span>${t('You’re on {plan}', { plan: `<b>${esc(t(TIER_NAMES[current] || mine.plan.name))}</b>` })}${mine.ends_at ? ` ${esc(t('until {date}', { date: formatDate(mine.ends_at) }))}` : ''}${mine.source === 'grant' ? esc(t(', granted by Abremi')) : ''}.</span>
-       ${mine.manage ? PremiumButton(busy === 'manage' ? 'Opening…' : 'Manage or cancel', { act: 'plan-manage', variant: 'ghost', attrs: busy ? 'disabled' : '' }) : ''}</p>`
+       ${mine.manage && !native ? PremiumButton(busy === 'manage' ? 'Opening…' : 'Manage or cancel', { act: 'plan-manage', variant: 'ghost', attrs: busy ? 'disabled' : '' }) : ''}</p>`
     : '';
   const action = (code) => {
     if (code === current) return `<span class="tag tag-gold">${t('Your plan')}</span>`;
     if (code === 'free') return '';
+    if (native) return '';
     if (!community || !payments) return `<span class="tag">${t('Coming soon')}</span>`;
     if (!signedIn) return PremiumButton('Sign in to choose', { act: 'sign-in', variant: 'secondary' });
     return PremiumButton(busy === code ? 'Opening checkout…' : t('Choose {plan}', { plan: t(TIER_NAMES[code]) }), { act: 'plan-checkout', variant: code === 'pro' ? 'primary' : 'secondary', attrs: `data-v="${code}"${busy ? ' disabled' : ''}` });
@@ -101,7 +104,7 @@ export function tiersPage({ community, signedIn, mine, tier, rates, payments, bu
     const coming = TIER_COMING[code];
     return `<div class="plan tier-card${code === current ? ' is-on' : ''}" data-tier="${code}">
       <p class="plan-name">${esc(t(TIER_NAMES[code]))}</p>
-      <p class="plan-price"><b>${dollars(p.price_cents_monthly || 0)}</b>${code === 'free' ? '' : ` <small>${t('/ month')}</small>`}</p>
+      ${native ? '' : `<p class="plan-price"><b>${dollars(p.price_cents_monthly || 0)}</b>${code === 'free' ? '' : ` <small>${t('/ month')}</small>`}</p>`}
       <ul>${tierIncludes(code, { rates }).map(([x, vars]) => `<li>${Icon('check', { size: 16 })}${esc(t(x, vars))}</li>`).join('')}</ul>
       ${coming.length ? `<p class="tier-coming-label">${t('Coming next (not included yet)')}</p><ul class="tier-coming">${coming.map((x) => `<li>${Icon('clock', { size: 16 })}${esc(t(x))}</li>`).join('')}</ul>` : ''}
       ${action(code)}</div>`;
@@ -109,13 +112,14 @@ export function tiersPage({ community, signedIn, mine, tier, rates, payments, bu
   return `<div class="shell plans-page tiers-page">
     <header class="page-head"><p class="eyebrow">${t('Membership')}</p><h1 class="display-lg">${t('Plans')}</h1>
       <p class="muted">${t('Discovery is free, forever: browsing, Art Battles, rankings, admiring, treasuring, following and buying never need a plan. Pro and Elite add tools for selling and collecting seriously.')}</p></header>
-    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.')}</p>` : ''}
+    ${native && community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Plans can’t be bought or changed in the iPhone app.')}</p>`
+      : community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. These are the planned prices: nothing can be bought until billing is switched on, and nothing is ever charged unless you choose it.')}</p>` : ''}
     ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
     ${status}
     <div class="plan-grid tier-grid">${TIERS.map(card).join('')}</div>
     <section class="section section-tight">${SectionHeader({ eyebrow: 'Plain terms', title: 'What to know' })}
       <ul class="plain-list">
-        <li>${Icon('check', { size: 16 })} ${esc(t('Prices are in US dollars, billed monthly. Cancel anytime: you keep your plan until the end of the month you paid for, then move to Free.'))}</li>
+        ${native ? '' : `<li>${Icon('check', { size: 16 })} ${esc(t('Prices are in US dollars, billed monthly. Cancel anytime: you keep your plan until the end of the month you paid for, then move to Free.'))}</li>`}
         <li>${Icon('check', { size: 16 })} ${esc(t('Moving to Free never deletes anything. Works over the free limit are unlisted and kept, and listed again when you upgrade. Your collections stay.'))}</li>
         <li>${Icon('check', { size: 16 })} ${esc(t('Early access is to look: admiring, votes and buying open for everyone at the release time.'))}</li>
         <li>${Icon('check', { size: 16 })} ${esc(t('Buying artwork through Abremi isn’t switched on yet. Commission applies only to sales made once it is.'))}</li>
@@ -150,7 +154,7 @@ export function planWallHTML({ tier = 'pro', feature, inline = false }) {
   const body = `<p class="eyebrow">${Icon('lock', { size: 14 })} ${esc(t('Included with {tier}', { tier: name }))}</p>
     <h2 class="display-md"${inline ? '' : ' id="modal-title"'}>${esc(t(f.title))}</h2>
     ${f.body ? `<p>${esc(t(f.body, featureVars(feature)))}</p>` : ''}
-    <p class="plan-price"><b>${esc(t(TIER_NAMES[tier] || 'Pro'))}</b> · ${dollars(p.price_cents_monthly || 0)} <small>${t('/ month')}</small></p>
+    ${isNativeApp() ? '' : `<p class="plan-price"><b>${esc(t(TIER_NAMES[tier] || 'Pro'))}</b> · ${dollars(p.price_cents_monthly || 0)} <small>${t('/ month')}</small></p>`}
     <p class="fine">${t('Discovery stays free: browsing, admiring, treasuring, following and buying never need a plan.')}</p>
     <div class="detail-actions"><a class="btn btn-primary" href="#plans" data-act="close-sheet-go" data-href="#plans"><span>${t('See plans')}</span></a>${inline ? '' : PremiumButton('Not now', { act: 'close-sheet', variant: 'ghost' })}</div>`;
   return inline ? `<section class="plan-wall plan-wall-inline" data-wall="${esc(feature)}" data-tier="${esc(tier)}">${body}</section>`

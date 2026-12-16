@@ -1,0 +1,39 @@
+# Builds the Abremi iPhone app on a cloud Mac (Codemagic) and uploads it to TestFlight.
+# Started by hand only (Codemagic › Abremo › Start new build), so it never uses build minutes by itself.
+# Setup steps: docs/ios.md ("Build in the cloud with Codemagic").
+# Apple keys live in Codemagic's team settings (integration "Abremi ASC"), never in this repository.
+workflows:
+  ios-testflight:
+    name: iPhone app → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Abremi ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.abremi
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Copy the offline page and settings into the iPhone project
+        script: npx cap sync ios
+      - name: Use the signing files
+        script: xcode-project use-profiles
+      - name: Number this build
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/" ios/App/App.xcodeproj/project.pbxproj
+      - name: Build the app
+        script: |
+          xcode-project build-ipa \
+            --project "ios/App/App.xcodeproj" \
+            --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

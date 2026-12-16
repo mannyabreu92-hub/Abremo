@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Abremi</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #110F0D; color: #EDE6DA; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  img { width: 96px; height: 96px; margin-bottom: 24px; }
+  h1 { font: 500 24px/1.2 Georgia, serif; margin: 0 0 8px; }
+  p { margin: 0 0 28px; color: #B8AE9F; max-width: 30ch; }
+  button { font: inherit; font-weight: 600; color: #110F0D; background: #C6A15B; border: 0; border-radius: 999px; padding: 12px 28px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="mark.png" alt="">
+  <h1 id="title">You’re offline</h1>
+  <p id="body">Abremi needs an internet connection. Check your connection and try again.</p>
+  <button id="retry" type="button">Try again</button>
+</main>
+<script>
+  // Shown by the iPhone app when abremi.app can't be reached. Text follows the phone's language.
+  var T = {
+    es: ['Sin conexión', 'Abremi necesita conexión a internet. Revisa tu conexión e inténtalo de nuevo.', 'Reintentar'],
+    fr: ['Hors ligne', 'Abremi a besoin d’une connexion internet. Vérifiez votre connexion et réessayez.', 'Réessayer'],
+    pt: ['Sem conexão', 'O Abremi precisa de internet. Verifique sua conexão e tente de novo.', 'Tentar de novo'],
+    zh: ['你已离线', 'Abremi 需要网络连接。请检查网络后重试。', '重试']
+  };
+  var lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  var t = T[lang];
+  if (t) {
+    document.documentElement.lang = lang;
+    document.getElementById('title').textContent = t[0];
+    document.getElementById('body').textContent = t[1];
+    document.getElementById('retry').textContent = t[2];
+  }
+  document.getElementById('retry').addEventListener('click', function () { location.href = 'https://abremi.app/'; });
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 // Installable app: service worker (offline + updates), install prompts, offline indicator.
 
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
+// The iPhone app counts as installed: it never offers to install itself.
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true || /\bAbremiApp\/\d/.test(navigator.userAgent);
 
 /** This page's build, stamped into index.html by scripts/gen-sw.js (same value as the service worker's VERSION). */
 export const pageBuild = () => document.querySelector('meta[name="abremi-build"]')?.getAttribute('content') || '';
