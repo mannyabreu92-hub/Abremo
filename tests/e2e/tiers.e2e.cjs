@@ -35,6 +35,9 @@ const textOf = (page, sel) => page.locator(sel).first().textContent();
   const edit = (p, fn, arg) => p.evaluate(([src, a]) => { const d = window.__mockdb.load(); new Function('d', 'a', src)(d, a); window.__mockdb.save(d); }, [fn, arg]);
   const setTiers = (p, on) => edit(p, 'd.features = { ...(d.features || {}), paid_tiers: a };', on);
   const asAdmin = (p, method, ...args) => p.evaluate(async ([m, a]) => { const c = await window.__abremiCloud(); return c[m](...a); }, [method, args]);
+  // Tabs share the mock's localStorage, but another tab sees a write a moment later: wait until this
+  // tab sees the plan change before reading it here.
+  const sees = (p, uid, hasPlan) => p.waitForFunction(([u, h]) => Boolean(JSON.parse(localStorage.getItem('mockcloud') || '{}').subs?.[u]) === h, [uid, hasPlan]);
   const publish = async (p, title) => {
     await p.goto(BASE + '#profile');
     await p.waitForSelector('#upload');
@@ -162,12 +165,14 @@ const textOf = (page, sel) => page.locator(sel).first().textContent();
   // ——— Pro, then a downgrade: nothing deleted; re-upgrade restores ———
   const until = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   await asAdmin(mod, 'grantPlan', 'u-tia@example.com', 'pro', until, 'e2e');
+  await sees(tia, 'u-tia@example.com', true);
   await tia.goto(BASE + '#studio');
   await tia.reload();
   await tia.waitForFunction(() => document.querySelector('#view .shell') && !document.querySelector('.plan-wall'));
   await publish(tia, 'Eleventh');
   await tia.waitForFunction(() => JSON.parse(localStorage.getItem('mockcloud')).uploads.some((u) => u.title === 'Eleventh'));
   await asAdmin(mod, 'revokePlan', 'u-tia@example.com');
+  await sees(tia, 'u-tia@example.com', false);
   d = await db(tia);
   const mine = d.uploads.filter((u) => u.owner === 'u-tia@example.com');
   assert.equal(mine.length, 12, 'every work is kept');
@@ -181,6 +186,7 @@ const textOf = (page, sel) => page.locator(sel).first().textContent();
   await tia.click('#tier-usage [data-act=tier-relist]');
   await tia.waitForSelector('#sheet .plan-wall[data-wall=listings]');
   await asAdmin(mod, 'grantPlan', 'u-tia@example.com', 'pro', until, 'back');
+  await sees(tia, 'u-tia@example.com', true);
   d = await db(tia);
   assert.equal(d.uploads.filter((u) => u.owner === 'u-tia@example.com' && u.plan_unlisted).length, 0);
   assert.equal(d.uploads.filter((u) => u.owner === 'u-tia@example.com' && !u.hidden).length, 11, 'all listed again (the moderated one stays hidden)');
@@ -197,6 +203,7 @@ const textOf = (page, sel) => page.locator(sel).first().textContent();
   assert.ok(!(await db(kai)).alertSettings?.['u-kai@example.com']?.instant_email, 'Free cannot turn it on');
   await kai.keyboard.press('Escape');
   await asAdmin(mod, 'grantPlan', 'u-kai@example.com', 'pro', until, 'e2e');
+  await sees(kai, 'u-kai@example.com', true);
   await kai.reload();
   await kai.waitForSelector('#alerts-card input[data-alert=instant_email]:not([disabled])');
   await kai.click('#alerts-card input[data-alert=instant_email]');

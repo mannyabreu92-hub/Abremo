@@ -55,6 +55,9 @@ const step = (name) => console.log(`✓ ${name}`);
   await cy.goto(BASE + '#artist/m_u-ana@example.com');
   await cy.locator('[data-act=follow][data-id="m_u-ana@example.com"]').first().click();
   await cy.waitForFunction(() => window.__mockdb.load().follows.some((f) => f.user_id === 'u-cy@example.com' && f.artist_id === 'm_u-ana@example.com'));
+  // Tabs share the mock's localStorage, but another tab sees a write a moment later: the artist's
+  // tab must see the follow before it writes, or it would save its older copy over it.
+  await ana.waitForFunction(() => window.__mockdb.load().follows.some((f) => f.user_id === 'u-cy@example.com'));
   step('a collector follows an artist');
 
   // ——— New work: one alert, then grouped ———
