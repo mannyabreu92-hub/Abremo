@@ -8,6 +8,7 @@ window.__abremiCloud = async () => {
   const { memberBoards } = await import('/src/core/leaderboards.js');
   const { battleStreak, seasonWindow } = await import('/src/core/streak.js');
   const { PLANS } = await import('/src/core/plans.js');
+  const { scheduledCompetitions } = await import('/src/core/competition-schedule.js');
   let clock = Date.now();
   const tick = () => ++clock;
   const seed = buildSeedWorld();
@@ -106,6 +107,15 @@ window.__abremiCloud = async () => {
   const award = (db, uid, code, evidence) => { ((db.achievements ||= {})[uid] ||= {})[code] ||= { code, awarded_at: new Date().toISOString(), evidence }; };
   const closeDue = (db) => {
     let changed = false;
+    // 0040: with auto_competitions on, the server keeps a Weekly and a Monthly Arena open.
+    if (db.features?.auto_competitions) {
+      for (const p of scheduledCompetitions()) {
+        if ((db.competitions || []).some((c) => c.auto_key === p.key)) continue;
+        const { key, ...rest } = p;
+        (db.competitions ||= []).push({ id: crypto.randomUUID(), ...rest, brief: '', rules: '', category: null, country: null, auto_key: key });
+        changed = true;
+      }
+    }
     for (const c of db.competitions || []) {
       if (c.closed_at || c.cancelled_at || phaseOf(c) !== 'closed') continue;
       const entries = (db.entries || []).filter((e) => e.competition_id === c.id)

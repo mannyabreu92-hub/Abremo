@@ -9,6 +9,7 @@ import { CATEGORIES, COUNTRIES, categoryById, countryByCode } from '../../core/s
 export const KINDS = {
   daily: { label: 'Daily Arena', blurb: 'A new competition every day, open to every artist.' },
   weekly: { label: 'Weekly Arena', blurb: 'A week-long competition, open to every artist.' },
+  monthly: { label: 'Monthly Arena', blurb: 'A month-long competition, open to every artist.' },
   category: { label: 'Medium', blurb: 'For one medium only.' },
   country: { label: 'Country', blurb: 'For artists from one country.' },
   emerging: { label: 'Emerging Artists', blurb: 'For artists who joined Abremi in the last 12 months.' },
@@ -23,7 +24,17 @@ export function templateSchedule(kind, from = Date.now()) {
   const start = Math.ceil(from / HOUR) * HOUR;
   if (kind === 'daily') return [start, start + 12 * HOUR, start + DAY];
   if (kind === 'challenge') return [start, start + 7 * DAY, start + 10 * DAY];
+  if (kind === 'monthly') return [start, start + 21 * DAY, start + 30 * DAY];
   return [start, start + 4 * DAY, start + 7 * DAY];
+}
+
+/** The title, translated when it is a standard arena name (as the automatic ones are), with its period. */
+export function competitionTitle(c) {
+  const label = KINDS[c.kind]?.label;
+  if (!label || c.title !== label || !['weekly', 'monthly'].includes(c.kind)) return c.title;
+  /** @type {Intl.DateTimeFormatOptions} */
+  const opts = c.kind === 'monthly' ? { month: 'long', year: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', timeZone: 'UTC' };
+  return `${t(label)} · ${new Date(c.entries_open_at).toLocaleDateString(locale(), opts)}`;
 }
 
 export function competitionScope(c) {
@@ -66,7 +77,7 @@ export function competitionCard(c, { cover = (_id) => '' } = {}) {
     <span class="competition-cover">${c.winner ? cover(c.winner) : Icon('trophy', { size: 28 })}</span>
     <span class="competition-text">
       <span class="eyebrow">${esc(competitionScope(c))} · ${esc(t(PHASE_LABEL[c.phase] || c.phase))}</span>
-      <b>${esc(c.title)}</b>
+      <b>${esc(competitionTitle(c))}</b>
       <small>${esc(phaseLine(c))} · ${tn(c.entries, '{n} entry', '{n} entries')}${c.my_entry ? ` · ${t('you entered')}` : ''}</small>
     </span>${Icon('arrow', { size: 16 })}</a>`;
 }
@@ -132,7 +143,7 @@ export function competitionPage(d, ctx) {
     <button class="link-arrow back-link" data-act="arena-tab" data-v="${d.phase === 'closed' ? 'history' : 'competitions'}">${Icon('back', { size: 14 })} ${t('Arena')}</button>
     <header class="page-head">
       <p class="eyebrow">${esc(competitionScope(d))} · ${esc(t(PHASE_LABEL[d.phase] || d.phase))}</p>
-      <h1 class="display-lg">${esc(d.title)}</h1>
+      <h1 class="display-lg">${esc(competitionTitle(d))}</h1>
       ${d.brief ? `<p class="lede">${esc(d.brief)}</p>` : ''}
       <p class="countdown">${Icon('clock', { size: 16 })} ${esc(phaseLine(d, ctx.now))}</p>
       <div class="detail-actions">${action}</div>
@@ -151,7 +162,7 @@ export function competitionPage(d, ctx) {
 
 /** Pick one of your works to enter. works: [{ id, title, html }] already filtered for eligibility. */
 export function enterSheet(d, works) {
-  return `<div class="auth"><p class="eyebrow">${t('Enter')}</p><h2 class="display-sm" id="modal-title">${esc(d.title)}</h2>
+  return `<div class="auth"><p class="eyebrow">${t('Enter')}</p><h2 class="display-sm" id="modal-title">${esc(competitionTitle(d))}</h2>
     <p class="muted">${t('One entry per artist. You can withdraw it until voting opens.')}</p>
     ${works.length ? `<ul class="pick-list">${works.map((w) => `<li><button class="pick" data-act="enter-with" data-v="${esc(d.id)}" data-id="${esc(w.id)}"><span>${w.html}${esc(w.title)}</span>${Icon('plus', { size: 18 })}</button></li>`).join('')}</ul>`
       : `<p class="muted">${t('None of your published works fit this competition.')}</p>`}</div>`;
@@ -161,7 +172,7 @@ export function enterSheet(d, works) {
 export function createCompetitionForm(kind = 'weekly') {
   const [open, voting, close] = templateSchedule(kind);
   const local = (t) => { const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-  const titles = { daily: `Daily Arena · ${new Date(open).toLocaleDateString([], { month: 'short', day: 'numeric' })}`, weekly: 'Weekly Arena', category: 'Best Photography of the Week', country: 'Best of France', emerging: 'Emerging Artists', challenge: 'Creative Challenge: The Hour After Rain' };
+  const titles = { daily: `Daily Arena · ${new Date(open).toLocaleDateString([], { month: 'short', day: 'numeric' })}`, weekly: 'Weekly Arena', monthly: 'Monthly Arena', category: 'Best Photography of the Week', country: 'Best of France', emerging: 'Emerging Artists', challenge: 'Creative Challenge: The Hour After Rain' };
   return `<form class="panel create-competition" id="create-competition" novalidate>
     <div class="field-row">
       <label class="field"><span>Template</span><select id="comp-kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>

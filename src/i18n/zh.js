@@ -1618,4 +1618,6 @@ export default {
   "Voting for your own work. Two works by the same artist never face each other.": "给自己的作品投票。同一位艺术家的两件作品永远不会对决。",
   "Your vote counted.": "你的投票已计入。",
   "Your vote was not counted. Try again.": "你的投票未被计入，请重试。",
+  "Monthly Arena": "每月竞技场",
+  "A month-long competition, open to every artist.": "为期一个月的比赛，向所有艺术家开放。",
 };

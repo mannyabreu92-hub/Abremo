@@ -1618,4 +1618,6 @@ export default {
   "Voting for your own work. Two works by the same artist never face each other.": "Votar por tu propia obra. Dos obras del mismo artista nunca se enfrentan.",
   "Your vote counted.": "Tu voto contó.",
   "Your vote was not counted. Try again.": "Tu voto no se contó. Inténtalo de nuevo.",
+  "Monthly Arena": "Arena mensual",
+  "A month-long competition, open to every artist.": "Una competencia de un mes, abierta a todos los artistas.",
 };
