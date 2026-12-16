@@ -328,6 +328,10 @@ export async function createSupabaseCloud(url, key) {
     async artistAchievements(artistId) {
       return check(await sb.rpc('artist_achievements', { p_artist_id: artistId }));
     },
+    /** 0041: an artist's daily worldwide rank, oldest first: [{ d, r, c, s }]. */
+    async rankHistory(artistId, days = 90) {
+      return check(await sb.rpc('artist_rank_history', { p_artist: artistId, p_days: days })) || [];
+    },
     async integrityQueue() {
       return check(await sb.rpc('admin_integrity_queue'));
     },

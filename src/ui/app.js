@@ -24,6 +24,7 @@ import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../c
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
+import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
@@ -3049,6 +3050,7 @@ function renderCharts(root) {
     const rows = list.slice(0, open ? 100 : 5);
     return `<section class="board" data-board="${key}">
       <header class="board-head"><h2>${title}</h2>${list.length > 5 ? `<button class="link-arrow" data-act="chart-expand" data-v="${key}">${open ? t('Show top 5') : t('See all')} ${Icon('arrow', { size: 14 })}</button>` : ''}</header>
+      ${opts.note ? `<p class="board-note">${esc(opts.note)}</p>` : ''}
       ${rows.length ? `<ol class="rank-list">${rows.map((r) => rankRow(r, kind, opts.previous || undefined, opts)).join('')}</ol>` : EmptyState({ title: 'Nothing ranked here yet', body: COMMUNITY ? 'Rankings come only from real members’ admirations, treasures, follows and battle votes.' : '' })}
     </section>`;
   };
@@ -3060,6 +3062,7 @@ function renderCharts(root) {
     body = `${COMMUNITY && state.community?.scores ? section('trending', t('Trending This Week'), world.topTrending(), 'art', { trending: true }) : ''}
       ${section('artworks', COMMUNITY ? t('Top Artworks · All Time') : t('Top Artworks Worldwide'), world.topArtworks(), 'art', { previous })}
       ${section('artists', t('Top Artists Worldwide'), world.topArtists(), 'artist', { previous })}
+      ${featureOn('emerging_rankings') ? section('emerging', t('Emerging Artists'), world.topArtists({ joinedSince: Date.now() - 365 * 86400e3 }), 'artist', { note: t('Artists who joined Abremi in the last 12 months, ranked by the same score as Top Artists.') }) : ''}
       ${COMMUNITY && state.community?.scores ? section('collected', t('Collectors’ Picks'), world.topCollected(), 'art', { collector: true }) : ''}
       ${section('battles', t('Art Battle Champions'), world.topElo(), 'art', { elo: true })}
       <section class="board">
@@ -3193,7 +3196,7 @@ function renderArtistPage(root) {
           <div><dt>${t('Followers')}</dt><dd>${fmt(followerTotal)}</dd></div>
           <div><dt>${t('Works')}</dt><dd>${works.length}</dd></div>
           <div><dt>${t('Influence')}</dt><dd>${fmt(world.artistScores[id])}</dd></div>
-          <div><dt>${t('Worldwide')}</dt><dd>${world.globalArtistRanks[id] ? t('No. {n}', { n: world.globalArtistRanks[id] }) : t('Not ranked')}</dd></div>
+          <div><dt>${t('Worldwide')}</dt><dd>${showRankHistory(a) ? `<button class="stat-link" data-act="artist-tab" data-v="about" aria-label="${esc(t('Rank history'))}">` : ''}${world.globalArtistRanks[id] ? t('No. {n}', { n: world.globalArtistRanks[id] }) : t('Not ranked')}${showRankHistory(a) ? '</button>' : ''}</dd></div>
         </dl>
       </header>
       <div class="tabs" role="tablist">
@@ -3204,6 +3207,7 @@ function renderArtistPage(root) {
         : `${a.statement ? `<section class="artist-statement"><h2 class="eyebrow">${t('Artist statement')}</h2><p>${esc(a.statement)}</p></section>` : ''}
           ${a.website || a.instagram ? `<p class="artist-links">${a.website ? `<a href="${esc(a.website)}" target="_blank" rel="noopener noreferrer nofollow">${Icon('globe', { size: 14 })} ${esc(a.website.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a>` : ''}
             ${a.instagram ? `<a href="https://instagram.com/${encodeURIComponent(a.instagram)}" target="_blank" rel="noopener noreferrer nofollow">@${esc(a.instagram)}</a>` : ''}</p>` : ''}
+          ${showRankHistory(a) ? artistRankHistoryHTML(id) : ''}
           <dl class="spec about-spec">
             <div><dt>${t('Movements')}</dt><dd>${a.styles.length ? a.styles.map((x) => esc(t(x))).join(', ') : '—'}</dd></div>
             <div><dt>${t('Medium')}</dt><dd>${esc(categoryById[a.category] ? t(categoryById[a.category].label) : '—')}</dd></div>
@@ -3217,6 +3221,50 @@ function renderArtistPage(root) {
     </div>
   </div>`; });
 }
+
+// Rank history (switch rank_history, 0041): daily worldwide ranks recorded by the server.
+const showRankHistory = (a) => featureOn('rank_history') && Boolean(cloud?.rankHistory) && a.member && !a.sample;
+const rankHistoryCache = new Map();
+function artistRankHistoryHTML(id) {
+  const entry = rankHistoryCache.get(id);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 10 * 60_000)) {
+    rankHistoryCache.set(id, { loading: true, rows: entry?.rows ?? null });
+    cloud.rankHistory(id)
+      .then((rows) => rankHistoryCache.set(id, { rows: rows || [], at: Date.now() }))
+      .catch(() => rankHistoryCache.set(id, { rows: [], at: Date.now() }))
+      .finally(() => { if (route().name === 'artist' && route().param === id && !sheetRenderer) renderView(); });
+  }
+  return rankHistoryHTML(rankHistoryCache.get(id).rows);
+}
+// Crosshair + tooltip on the rank chart: snaps to the nearest recorded day. Every value is also in its table.
+function rankChartHover(e) {
+  const box = e.target.closest?.('.rank-chart');
+  if (!box) return;
+  const svg = box.querySelector('svg'), tip = box.querySelector('.rank-tip');
+  const cross = svg.querySelector('.rank-cross'), dot = svg.querySelector('.rank-hover');
+  if (e.type === 'pointerleave' || e.type === 'pointerout' && !box.contains(e.relatedTarget)) {
+    cross.setAttribute('hidden', ''); dot.setAttribute('hidden', ''); tip.hidden = true; return;
+  }
+  let pts;
+  try { pts = JSON.parse(box.dataset.points || '[]'); } catch { return; }
+  if (!pts.length) return;
+  const r = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const x = ((e.clientX - r.left) / r.width) * vb.width;
+  const p = pts.reduce((b, q) => (Math.abs(q.x - x) < Math.abs(b.x - x) ? q : b), pts[0]);
+  cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.removeAttribute('hidden');
+  dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.removeAttribute('hidden');
+  tip.replaceChildren();
+  const strong = document.createElement('b'); strong.textContent = t('No. {n}', { n: p.r });
+  const line = document.createElement('small'); line.textContent = p.c ? `${p.d} · ${t('No. {n} in their country', { n: p.c })}` : p.d;
+  tip.append(strong, line);
+  tip.hidden = false;
+  const left = (p.x / vb.width) * r.width;
+  tip.style.left = `${Math.min(Math.max(left, 70), r.width - 70)}px`;
+  tip.style.top = `${(p.y / vb.height) * r.height}px`;
+}
+document.addEventListener('pointermove', rankChartHover);
+document.addEventListener('pointerout', rankChartHover);
 
 // An artist's achievements, earned on the server (community mode), fetched when their page opens.
 const artistAchievementCache = new Map();

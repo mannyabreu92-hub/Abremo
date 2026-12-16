@@ -80,9 +80,10 @@ export function createWorld(seed, state) {
   /** @param {{ country?: string | null, category?: string | null }} [opts] */
   const filterArtworks = ({ country, category } = {}) =>
     artworks.filter((w) => (!country || artistById[w.artistId]?.country === country) && (!category || w.category === category));
-  /** @param {{ country?: string | null, category?: string | null }} [opts] */
-  const filterArtists = ({ country, category } = {}) =>
-    artists.filter((a) => (!country || a.country === country) && (!category || (worksByArtist[a.id] || []).some((w) => w.category === category)));
+  /** @param {{ country?: string | null, category?: string | null, joinedSince?: number | null }} [opts] joinedSince: member artists who joined at or after this time (Emerging) */
+  const filterArtists = ({ country, category, joinedSince } = {}) =>
+    artists.filter((a) => (!country || a.country === country) && (!category || (worksByArtist[a.id] || []).some((w) => w.category === category))
+      && (joinedSince == null || (a.member && !a.sample && (a.joinedAt || 0) >= joinedSince)));
 
   // state.rankedOnly (community mode): only what real activity has scored gets a rank number, so a
   // work nobody has liked is never "No. 412". Unscored items stay in the list (rank: null, last),

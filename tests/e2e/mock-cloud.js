@@ -677,6 +677,10 @@ window.__abremiCloud = async () => {
       const defs = await this.achievementDefinitions();
       return Object.values(mine).map((m) => ({ ...defs.find((d) => d.code === m.code), ...m }));
     },
+    async rankHistory(artistId) {
+      await wait();
+      return ((load().rankHistory || {})[artistId] || []).slice();
+    },
     async artistAchievements(artistId) {
       await wait();
       const db = load();

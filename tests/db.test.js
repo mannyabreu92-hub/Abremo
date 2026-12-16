@@ -1191,7 +1191,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     // Functions a guest (anon) may run. Trigger functions are excluded: they can't be called directly.
     const anonCan = psql(`select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef and p.prorettype <> 'trigger'::regtype and has_function_privilege('anon', p.oid, 'execute')`).split(',');
-    const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'chart_baseline', 'check_invite', 'community_snapshot',
+    const PUBLIC_FUNCTIONS = ['app_flags', 'arena', 'artist_achievements', 'artist_passport', 'artist_rank_history', 'chart_baseline', 'check_invite', 'community_snapshot',
       'competition_detail', 'drop_detail', 'drops_overview', 'gallery_page', 'log_client_error', 'member_leaderboards', 'opportunities_list',
       'plan_badges', 'public_collection', 'record_events', 'index_week', 'artist_index_badge', 'artists_accepting_payments', 'founding_artists_list', 'verified_artists', 'verify_certificate', 'artists_active_since',
       'social_feed', 'social_post', 'social_comments', 'auctions_list', 'auction', 'digest_unsubscribe', 'movements_list', 'movement_page', 'movement_tags', 'public_contact',
@@ -2447,6 +2447,51 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'swipe_discovery'`), 'f');
   });
 
+  // ——— 0041: rankings upgrade (rank history + two switches) ———
+  await t.test('0041: the server records each ranked artist’s daily rank once, from the same scores, readable by anyone', () => {
+    for (const k of ['emerging_rankings', 'rank_history']) assert.equal(psql(`select enabled from feature_flags where key = '${k}'`), 'f');
+    psql(`delete from artist_rank_history`);
+    const scores = JSON.parse(psql(`select coalesce(json_agg(s), '[]') from artist_scores() s`))
+      .sort((a, b) => b.reputation - a.reputation || (a.artist_id < b.artist_id ? -1 : 1)); // src/core/rankings.js rank()
+    assert.ok(scores.length >= 2, 'some artists are ranked by now');
+    fails('anon', 'select record_artist_ranks()', /permission denied/);
+    fails(A, 'select record_artist_ranks()', /permission denied/);
+    fails(A, 'select * from artist_rank_history', /permission denied/);
+    const top = scores[0];
+    const hist = JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}')`));
+    assert.equal(hist.length, 1, 'reading records today first');
+    assert.equal(hist[0].r, 1);
+    assert.equal(hist[0].s, top.reputation);
+    assert.equal(hist[0].d, psql(`select ((now() at time zone 'utc')::date)::text`));
+    assert.equal(psql(`select count(*) from artist_rank_history`), String(scores.length), 'every ranked artist, nobody else');
+    // Ranks follow the scores, equal scores ordered by id like the app's rank(); country ranks within each country.
+    scores.forEach((x, i) => {
+      const row = JSON.parse(psql(`select row_to_json(h) from artist_rank_history h where artist_id = '${x.artist_id}'`));
+      assert.equal(row.rank, i + 1, x.artist_id);
+      assert.equal(row.country_rank, x.country ? 1 + scores.slice(0, i).filter((y) => y.country === x.country).length : null);
+    });
+    psql('select record_artist_ranks()');
+    as(A, `select artist_rank_history('${top.artist_id}')`);
+    assert.equal(psql(`select count(*) from artist_rank_history`), String(scores.length), 'once a day');
+    // Earlier days come back oldest first, within the window asked for (at most 365 days).
+    psql(`insert into artist_rank_history values ('${top.artist_id}', (now() at time zone 'utc')::date - 3, 4, 2, 10),
+                                              ('${top.artist_id}', (now() at time zone 'utc')::date - 400, 9, 5, 1)`);
+    const h2 = JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}', 30)`));
+    assert.deepEqual(h2.map((x) => x.r), [4, 1]);
+    assert.equal(JSON.parse(as('anon', `select artist_rank_history('${top.artist_id}', 9999)`)).length, 2, 'capped at a year');
+    assert.deepEqual(JSON.parse(as('anon', `select artist_rank_history('nobody')`)), []);
+  });
+
+  await t.test('0041 can be undone (scores untouched) and re-applied', () => {
+    const before = psql(`select json_agg(s order by artist_id) from artist_scores() s`);
+    psql(file('supabase/migrations/down/0041_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'artist_rank_history'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key in ('emerging_rankings', 'rank_history')`), '0');
+    assert.equal(psql(`select json_agg(s order by artist_id) from artist_scores() s`), before);
+    psql(file('supabase/migrations/0041_rankings_upgrade.sql'));
+    assert.ok(Number(psql(`select count(*) from artist_rank_history`)) > 0, 'recording starts on install');
+  });
+
   // ——— 0040: monthly + automatic competitions ———
   await t.test('0040: with the switch on, the server keeps one Weekly and one Monthly Arena open, once each', () => {
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
@@ -2714,7 +2759,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'paid_tiers', 'purchase_interest', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'paid_tiers', 'purchase_interest', 'rank_history', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2737,7 +2782,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '12');
+    assert.equal(psql('select count(*) from feature_flags'), '14');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
