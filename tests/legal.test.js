@@ -38,3 +38,37 @@ test('the refund rules are translated', async () => {
   }
   useDictionary('en', {});
 });
+
+test('the Terms state zero tolerance for objectionable content and abuse (App Store 1.2)', () => {
+  const off = termsPage();
+  assert.match(off, /Zero tolerance for objectionable content and abuse/);
+  assert.match(off, /By signing in, you agree to these terms/);
+  assert.match(off, /Moderators review reports within 24 hours/);
+  assert.doesNotMatch(off, /You can block any member|Deleting your account/, 'blocking and deleting are described only once the switch shows them');
+  const on = termsPage({ safety: true });
+  assert.match(on, /You can block any member/);
+  assert.match(on, /Deleting your account/);
+  assert.match(privacyPage(), /have your account deleted, contact us/);
+  assert.match(privacyPage({ safety: true }), /delete your account yourself from the Me page/);
+});
+
+test('the zero-tolerance rules are translated', async () => {
+  for (const lang of ['es', 'fr', 'pt', 'zh']) {
+    const { default: dict } = await import(`../src/i18n/${lang}.js`);
+    useDictionary(lang, dict);
+    const html = termsPage({ safety: true }) + privacyPage({ safety: true });
+    assert.doesNotMatch(html, /Zero tolerance|zero tolerance|You can block|Deleting your account|from the Me page/, `${lang} is fully translated`);
+  }
+  useDictionary('en', {});
+});
+
+test('signing in shows the agreement to the Terms, with a link, on the email and password forms', async () => {
+  const { signInHTML } = await import('../src/ui/views/account.js');
+  const auth = { stage: 'email', email: '', busy: false, error: '' };
+  for (const html of [
+    signInHTML({ auth, standalone: false, local: 0, inviteRequired: false }),
+    signInHTML({ auth: { ...auth, stage: 'password' }, standalone: false, local: 0, inviteRequired: false, passwordSignIn: true }),
+  ]) {
+    assert.match(html, /By continuing, you agree to the <a href="\/terms">Terms of use<\/a>, including zero tolerance for objectionable content and abusive members\./);
+  }
+});

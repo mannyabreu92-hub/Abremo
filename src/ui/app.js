@@ -1603,8 +1603,8 @@ function renderMovement(root) {
 
 // ——— Privacy, Terms, Contact (real addresses) and "Page not found" ———
 const salesOpen = () => COMMUNITY && Boolean(member.flags?.sales_enabled);
-function renderPrivacy(root) { root.innerHTML = privacyPage({ salesOn: salesOpen() }); }
-function renderTerms(root) { root.innerHTML = termsPage({ salesOn: salesOpen(), originals: originalsOn() }); }
+function renderPrivacy(root) { root.innerHTML = privacyPage({ salesOn: salesOpen(), safety: featureOn('account_safety') }); }
+function renderTerms(root) { root.innerHTML = termsPage({ salesOn: salesOpen(), originals: originalsOn(), safety: featureOn('account_safety') }); }
 const contact = { email: null, loaded: false, loading: false };
 async function loadContact() {
   if (contact.loading || !cloud) return; // the page renders again once the backend is connected

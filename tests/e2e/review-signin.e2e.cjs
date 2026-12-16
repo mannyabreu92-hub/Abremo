@@ -34,6 +34,13 @@ const EMAIL = 'review@abremi.app';
   assert.equal(await page.locator('[data-act=auth-password]').count(), 0);
   step('switch off: no password option');
 
+  // ——— Agreeing to the Terms (App Store 1.2) ———
+  assert.match(await page.locator('#sheet-body .auth-terms').textContent(), /By continuing, you agree to the Terms of use, including zero tolerance for objectionable content and abusive members/);
+  await page.click('#sheet-body .auth-terms a[href="/terms"]');
+  await page.waitForFunction(() => /Zero tolerance for objectionable content and abuse/.test(document.querySelector('.legal-page')?.textContent || ''));
+  assert.equal(await page.locator('#sheet-body .auth-terms').isVisible().catch(() => false), false, 'the sign-in sheet closes');
+  step('sign-in shows the Terms agreement and its link opens the Terms');
+
   // ——— On ———
   await setDb('d.features = { ...(d.features || {}), review_sign_in: true };');
   await openSignIn();
@@ -63,6 +70,7 @@ const EMAIL = 'review@abremi.app';
   await page.evaluate(() => localStorage.setItem('abremi:lang', 'es'));
   await openSignIn();
   assert.match(await page.locator('[data-act=auth-password]').textContent(), /Iniciar sesión con contraseña/);
+  assert.match(await page.locator('#sheet-body .auth-terms').textContent(), /Al continuar, aceptas los Términos de uso, incluida la tolerancia cero/);
   step('translated (Spanish)');
 
   assert.deepEqual(errors, []);
