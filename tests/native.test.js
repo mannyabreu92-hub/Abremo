@@ -61,7 +61,7 @@ test('cloud build (Codemagic): manual only, signs app.abremi, no secrets in the 
   assert.match(yml, /bundle_identifier: app\.abremi\n/);
   assert.match(yml, /distribution_type: app_store/);
   assert.match(yml, /app_store_connect: Abremi ASC/, 'keys come from the Codemagic integration');
-  assert.match(yml, /submit_to_testflight: true/);
+  assert.match(yml, /submit_to_testflight: false/);
   assert.doesNotMatch(yml, /^\s*triggering:/m, 'never starts by itself');
   assert.doesNotMatch(yml, /BEGIN [A-Z ]*PRIVATE KEY|issuer_id:|key_id:|password/i);
   assert.match(yml, /--scheme "App"/);
