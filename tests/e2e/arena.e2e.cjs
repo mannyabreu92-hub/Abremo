@@ -149,6 +149,25 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await gil.waitForFunction(() => /Competition Winner/.test(document.querySelector('.artist-header .signal-row')?.textContent || ''));
   step('the winner is notified, and Competition Winner shows on their artist page');
 
+  // 0040: with Automatic competitions on, the server keeps a Weekly and a Monthly Arena open.
+  await ben.evaluate(() => { const d = window.__mockdb.load(); d.features = { ...(d.features || {}), auto_competitions: true }; window.__mockdb.save(d); });
+  await ben.goto(BASE + '#battle');
+  await ben.reload();
+  await ben.click('[data-act=arena-tab][data-v=competitions]');
+  await ben.waitForFunction(() => /Weekly Arena · /.test(document.querySelector('main')?.textContent || '') && /Monthly Arena · /.test(document.querySelector('main')?.textContent || ''));
+  const monthName = new Date().toLocaleDateString('en', { month: 'long', timeZone: 'UTC' });
+  const nextMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toLocaleDateString('en', { month: 'long', timeZone: 'UTC' });
+  assert.match(await ben.locator('main').textContent(), new RegExp(`Monthly Arena · (${monthName}|${nextMonth}) \\d{4}`));
+  await ben.reload();
+  await ben.click('[data-act=arena-tab][data-v=competitions]');
+  await ben.waitForSelector('.competition-card');
+  const autos = await ben.evaluate(() => window.__mockdb.load().competitions.filter((c) => c.auto_key).map((c) => c.kind).sort());
+  assert.deepEqual(autos, ['monthly', 'weekly'], 'one of each, never duplicated');
+  await ben.click('.competition-card:has-text("Monthly Arena")');
+  await ben.waitForSelector('.competition-page');
+  assert.match(await ben.locator('.competition-rules').textContent(), /One entry per artist/, 'the standard rules');
+  step('automatic competitions: a Weekly and a Monthly Arena appear once each, with the standard rules');
+
   assert.deepEqual(errors, []);
   console.log('All Arena e2e checks passed');
   await browser.close();

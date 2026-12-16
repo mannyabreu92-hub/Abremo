@@ -11,6 +11,7 @@ import { seedSQL, setupSQL } from '../scripts/gen-seed-sql.js';
 import { memberBoards } from '../src/core/leaderboards.js';
 import { battleStreak, seasonWindow } from '../src/core/streak.js';
 import { sampleCatalog, snapshotToCommunity } from '../src/core/community.js';
+import { scheduledCompetitions } from '../src/core/competition-schedule.js';
 import { artworkInfluence } from '../src/core/scoring.js';
 import { PLANS } from '../src/core/plans.js';
 
@@ -2446,6 +2447,57 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'swipe_discovery'`), 'f');
   });
 
+  // ——— 0040: monthly + automatic competitions ———
+  await t.test('0040: with the switch on, the server keeps one Weekly and one Monthly Arena open, once each', () => {
+    const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
+    const autos = () => psql(`select count(*) from competitions where auto_key is not null`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'auto_competitions'`), 'f');
+    as('anon', 'select arena()');
+    assert.equal(autos(), '0', 'off by default: nothing is created');
+    fails('anon', 'select ensure_scheduled_competitions()', /permission denied/);
+    fails(A, 'select ensure_scheduled_competitions()', /permission denied/);
+    as(P1, `select admin_set_feature_flag('auto_competitions', true)`);
+    const arena = JSON.parse(as('anon', 'select arena()'));
+    assert.equal(autos(), '2');
+    // Same calendar as the app's src/core/competition-schedule.js.
+    const now = Date.parse(psql(`select to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`));
+    for (const p of scheduledCompetitions(now)) {
+      const row = JSON.parse(psql(`select row_to_json(c) from (select kind, title, rules, created_by, entries_open_at, voting_opens_at, voting_closes_at from competitions where auto_key = '${p.key}') c`));
+      assert.equal(row.kind, p.kind);
+      assert.equal(row.title, p.title);
+      assert.equal(row.rules, '', 'standard rules, shown translated by the app');
+      assert.equal(row.created_by, null);
+      for (const k of ['entries_open_at', 'voting_opens_at', 'voting_closes_at']) assert.equal(Date.parse(row[k]), Date.parse(p[k]), `${p.key} ${k}`);
+      assert.ok(arena.some((c) => c.kind === p.kind && c.title === p.title), 'listed in the Arena');
+    }
+    as('anon', 'select arena()');
+    psql('select close_due_competitions()');
+    assert.equal(autos(), '2', 'never created twice');
+    assert.equal(psql(`select count(*) from audit_events where action = 'competition.created' and details->>'automatic' = 'true'`), '2', 'each creation is in the audit log');
+    // A moderator can cancel one; it is not recreated.
+    const weekly = psql(`select id from competitions where kind = 'weekly' and auto_key is not null`);
+    as(P1, `select cancel_competition('${weekly}', 'test')`);
+    as('anon', 'select arena()');
+    assert.equal(autos(), '2');
+    // Moderators can also create a monthly one by hand.
+    as(P1, `select create_competition('monthly', 'Monthly Arena', '', '', null, null, now() + interval '1 hour', now() + interval '2 days', now() + interval '3 days')`);
+    assert.equal(psql(`select count(*) from competitions where kind = 'monthly'`), '2');
+    as(P1, `select admin_set_feature_flag('auto_competitions', false)`);
+  });
+
+  await t.test('0040 can be undone (monthly ones are kept, as Creative Challenges) and re-applied', () => {
+    const monthly = psql(`select count(*) from competitions where kind = 'monthly'`);
+    psql(file('supabase/migrations/down/0040_down.sql'));
+    assert.equal(psql(`select count(*) from feature_flags where key = 'auto_competitions'`), '0');
+    assert.equal(psql(`select count(*) from pg_proc where proname = 'ensure_scheduled_competitions'`), '0');
+    assert.equal(psql(`select count(*) from competitions where kind = 'challenge' and title = 'Monthly Arena'`), monthly, 'nothing deleted');
+    assert.throws(() => psql(`insert into competitions (kind, title, entries_open_at, voting_opens_at, voting_closes_at) values ('monthly', 'Nope', now(), now() + interval '1 day', now() + interval '2 days')`));
+    as('anon', 'select arena()');
+    psql(file('supabase/migrations/0040_auto_competitions.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'auto_competitions'`), 'f');
+    psql(`delete from competitions where title in ('Weekly Arena', 'Monthly Arena')`);
+  });
+
   // ——— 0035: Abremi Originals (a switch only) ———
   await t.test('0035 adds the studio_originals switch, off, and can be undone', () => {
     assert.equal(psql(`select enabled from feature_flags where key = 'studio_originals'`), 'f');
@@ -2662,7 +2714,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'collection_share', 'context_rankings', 'discovery_loop', 'paid_tiers', 'purchase_interest', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'paid_tiers', 'purchase_interest', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2685,7 +2737,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '11');
+    assert.equal(psql('select count(*) from feature_flags'), '12');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
