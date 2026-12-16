@@ -6,7 +6,7 @@ import { buildSeedWorld, STYLES, CATEGORIES } from '../src/core/seed.js';
 import { sampleCatalog } from '../src/core/community.js';
 import { createWorld } from '../src/core/world.js';
 import { originalsCatalog, STUDIO_ID, STUDIO_NAME, STUDIO_MEDIUM, MOODS, moodOf, isRetiredSampleArtist, LIFE_SERIES } from '../src/core/originals.js';
-import { paintedSVG, handFor, hasLifeScene } from '../src/ui/art-painted.js';
+import { paintedSVG, handFor, hasLifeScene, mediumFor } from '../src/ui/art-painted.js';
 import es from '../src/i18n/es.js';
 import fr from '../src/i18n/fr.js';
 import pt from '../src/i18n/pt.js';
@@ -62,7 +62,7 @@ test('rankings are counted exactly as before: only real members’ activity rank
 test('the painter paints every movement and medium, deterministically', () => {
   const seen = new Set();
   for (const w of originals.artworks) {
-    const key = `${w.category}|${w.style}`;
+    const key = `${w.category}|${w.style}|${mediumFor(w)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const svg = paintedSVG(w);
@@ -80,7 +80,7 @@ test('the painter paints every movement and medium, deterministically', () => {
 });
 
 test('Originals are painted, not airbrushed: strokes, one light, a canvas, no glows', () => {
-  for (const w of originals.artworks.slice(0, 60)) {
+  for (const w of originals.artworks.filter((x) => mediumFor(x) === 'paint').slice(0, 60)) {
     const svg = paintedSVG(w);
     assert.ok((svg.match(/<path /g) || []).length > 150, `${w.id} is built from brush strokes`);
     // One light per work: the surface relief and the canvas grain are lit from the same direction.
@@ -93,11 +93,43 @@ test('Originals are painted, not airbrushed: strokes, one light, a canvas, no gl
 test('no two Originals look alike, and they are painted in many different hands', () => {
   const svgs = originals.artworks.map((w) => paintedSVG(w));
   assert.equal(new Set(svgs).size, svgs.length);
-  const hands = new Set(originals.artworks.map((w) => handFor(w)));
-  assert.ok(hands.size >= 7, `${[...hands].join(', ')}`);
+  const painted = originals.artworks.filter((w) => mediumFor(w) === 'paint');
+  const hands = new Set(painted.map((w) => handFor(w)));
+  assert.ok(hands.size >= 5, `${[...hands].join(', ')}`);
   // Different sittings: grounds differ from work to work.
-  const grounds = svgs.map((s) => s.match(/<rect x="-12" y="-12" width="324" height="424" fill="(#[0-9a-f]{6})"/)[1]);
-  assert.ok(new Set(grounds).size > svgs.length * 0.6, `${new Set(grounds).size} distinct grounds`);
+  const grounds = painted.map((w) => paintedSVG(w)).map((s) => s.match(/<rect x="-12" y="-12" width="324" height="424" fill="(#[0-9a-f]{6})"/)[1]);
+  assert.ok(new Set(grounds).size > painted.length * 0.6, `${new Set(grounds).size} distinct grounds`);
+});
+
+test('Originals are made in many media, not all in oil: prints, drawings, watercolour, mosaic, glass, collage and photographs', () => {
+  const works = originals.artworks;
+  const by = {};
+  for (const w of works) (by[mediumFor(w)] ||= []).push(w);
+  const sign = {
+    screenprint: /<pattern [^>]*><circle /, // a halftone tint
+    linocut: /feComposite in="ink" in2="holes" operator="out"/, // ink broken by the paper
+    charcoal: /stroke-linecap="round" filter="url\(#[^)]+t\)"/, // strokes caught on the paper's tooth
+    watercolor: /feMorphology in="SourceAlpha" operator="erode"/, // the dried rim of a wash
+    mosaic: /feDiffuseLighting/, // tesserae catching the light
+    glass: /stroke="#1d1a17" stroke-width="2.6"/, // lead between the panes
+    collage: /feDropShadow/, // paper laid over paper
+    photo: /href="data:image\/bmp;base64,/, // continuous tone
+  };
+  for (const [m, re] of Object.entries(sign)) {
+    assert.ok((by[m] || []).length >= 20, `${m}: ${(by[m] || []).length} works`);
+    for (const w of by[m].slice(0, 8)) {
+      const svg = paintedSVG(w);
+      assert.match(svg, re, `${w.id} is a ${m}`);
+      assert.doesNotMatch(svg, /undefined|NaN|Infinity/, `${w.id} ${m}`);
+      assert.ok(svg.length < 140_000, `${w.id} ${m} is ${svg.length} bytes`);
+    }
+  }
+  assert.ok(by.paint.length / works.length < 0.4, `${by.paint.length} of ${works.length} are oil paintings`);
+  // Oil works are painted; photographs are photographs.
+  assert.ok(works.filter((w) => w.category === 'oil').every((w) => mediumFor(w) === 'paint'));
+  assert.ok(works.filter((w) => w.category === 'photography').every((w) => mediumFor(w) === 'photo'));
+  // Two flags keep their colours.
+  assert.equal(mediumFor(works.find((w) => w.scene === 'twoflags')), 'paint');
 });
 
 test('Originals are dealt their scenes in turn: neighbours in a movement never share a scene, and repeats come at another time of day', async () => {
@@ -133,7 +165,7 @@ test('A Life in Pictures: each work of the series is in the catalog once, opens 
     assert.equal(w.price, null, 'no price on an Original');
     const svg = paintedSVG(w);
     assert.match(svg, /^<svg /);
-    assert.ok(svg.length > 20000, `${entry.title} is fully painted`);
+    assert.ok(svg.length > (mediumFor(w) === 'paint' ? 20000 : 8000), `${entry.title} is fully made`);
   }
   // Every other work is untouched by the series.
   assert.ok(works.filter((w) => !w.series).every((w) => !w.scene && !w.story));
