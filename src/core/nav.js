@@ -63,3 +63,14 @@ export function heroArtwork({ ranked = [], masterpiece = null, day = 0, among = 
 
 /** Styles whose sample pictures are too sparse to lead the page (a colour field, a few marks). */
 export const WEAK_LEAD_STYLES = ['Abstract', 'Minimalism', 'Vaporwave'];
+
+/**
+ * The paintings from A Life in Pictures that hang at the top of the home page, one a day, in this
+ * order: the boldest of the series. Only Abremi's own Originals hang here; members' photos are shown
+ * as Today's Masterpiece further down. Paid plans play no part.
+ */
+export const HERO_SCENES = ['twoflags', 'colonial', 'malecon', 'firstnight', 'twoshadows', 'homecoming'];
+export function heroOriginal(works = [], day = 0) {
+  const list = HERO_SCENES.map((scene) => works.find((w) => w && w.series === 'life' && w.scene === scene)).filter(Boolean);
+  return list.length ? list[((day % list.length) + list.length) % list.length] : null;
+}

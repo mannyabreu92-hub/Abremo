@@ -11,6 +11,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173';
   await p.waitForTimeout(800);
   assert.ok(await height() < 6000, `home is ${await height()}px tall on a phone`);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing spills sideways');
+  assert.equal(await p.$$eval('.landing-art.is-hung', (a) => a.length), 0, 'without Originals, Today’s Masterpiece leads as before');
   // Rising artists swipe sideways instead of stacking.
   const rising = await p.$('.home .artist-grid');
   if (rising) assert.ok(await rising.evaluate((g) => g.scrollWidth > g.clientWidth), 'rising artists scroll sideways');

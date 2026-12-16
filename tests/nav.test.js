@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroArtwork, isHeroWorthy, ROOT_VIEWS } from '../src/core/nav.js';
+import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroArtwork, isHeroWorthy, heroOriginal, HERO_SCENES, ROOT_VIEWS } from '../src/core/nav.js';
+import { originalsCatalog } from '../src/core/originals.js';
+import { sampleCatalog } from '../src/core/community.js';
+import { buildSeedWorld } from '../src/core/seed.js';
 
 test('tab pages have no Back bar; every other page does', () => {
   for (const v of ROOT_VIEWS) assert.equal(isSubPage(v), false, v);
@@ -55,4 +58,19 @@ test('the homepage leads with a strong work: a real photo or a finished Original
   assert.equal(heroArtwork({ ranked: [field, wall, land], masterpiece: wall, day: 1 }), land, 'only samples: a style that paints well');
   assert.equal(heroArtwork({ ranked: [field, wall], masterpiece: wall }), wall, 'nothing better: unchanged');
   assert.equal(heroArtwork({ ranked: [], masterpiece: null }), null);
+});
+
+test('the home page hangs one painting from A Life in Pictures a day, never a member photo', () => {
+  const works = originalsCatalog(sampleCatalog(buildSeedWorld())).artworks;
+  const seen = new Set();
+  for (let day = 0; day < HERO_SCENES.length; day++) {
+    const w = heroOriginal(works, day);
+    assert.equal(w.series, 'life');
+    assert.ok(!w.image, 'a painted Original, not a photo');
+    seen.add(w.scene);
+  }
+  assert.equal(seen.size, HERO_SCENES.length, 'each of the six in turn');
+  assert.equal(heroOriginal(works, HERO_SCENES.length).id, heroOriginal(works, 0).id);
+  assert.equal(heroOriginal(works, -1).scene, HERO_SCENES.at(-1));
+  assert.equal(heroOriginal([{ id: 'm1', image: 'x.jpg' }], 0), null, 'without the series: none (Today’s Masterpiece leads)');
 });
