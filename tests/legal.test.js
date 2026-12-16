@@ -43,7 +43,10 @@ test('the Terms state zero tolerance for objectionable content and abuse (App St
   const off = termsPage();
   assert.match(off, /Zero tolerance for objectionable content and abuse/);
   assert.match(off, /By signing in, you agree to these terms/);
-  assert.match(off, /Moderators review reports within 24 hours/);
+  assert.match(off, /We act on reports within 24 hours/);
+  assert.match(off, /Artistic nudity is allowed in fine art/);
+  assert.match(off, /Pornographic or sexually explicit content is not/);
+  assert.match(off, /at their discretion and without notice/);
   assert.doesNotMatch(off, /You can block any member|Deleting your account/, 'blocking and deleting are described only once the switch shows them');
   const on = termsPage({ safety: true });
   assert.match(on, /You can block any member/);

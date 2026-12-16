@@ -253,8 +253,9 @@ Answer as below; Apple works out the rating.
 | Question | Answer | Why |
 |---|---|---|
 | Violence, horror, profanity, drugs, alcohol, tobacco, gambling, simulated gambling | **None** | Not in the app; the Terms forbid violent content. |
-| **Sexual content or nudity** | **Infrequent/Mild** — *your decision* | Members may post figurative art. "None" is only right if you'll remove all nude art. |
-| Mature or suggestive themes | **None** | |
+| **Sexual content or nudity** | **Infrequent/Mild** | Members may post fine-art nudes (figure studies, classical nudes, sculpture), which the Terms allow. Answering "None" would be inaccurate, and a reviewer who finds one nude painting could reject the app for a wrong rating. |
+| Graphic sexual content and nudity | **None** | The Terms forbid pornographic and sexually explicit content. |
+| Mature or suggestive themes | **Infrequent/Mild** | Fine art can include mature themes. Being honest here protects the app from a rating rejection. |
 | Medical or treatment information | **None** | |
 | **User-generated content** | **Yes** | Posts, comments, artworks. |
 | **Messaging and chat** | **Yes** | Messages between members. |
@@ -278,7 +279,7 @@ Answer as below; Apple works out the rating.
 >
 > SIGN IN: tap Me (bottom right) › Sign in with email › "Sign in with a password" (small link under the button), then use the account above. Members normally sign in with a code sent by email; the password option exists for this review account.
 >
-> SAFETY (guideline 1.2): Members agree to the Terms of use, which forbid objectionable content and abusive behavior, when they sign in. Report is on every artwork, post, comment and message; moderators review reports within 24 hours. Block is on every member's page and on their posts and comments.
+> SAFETY (guideline 1.2): Members agree to the Terms of use, which forbid objectionable content and abusive behavior, when they sign in. Report is on every artwork, post, comment and message, and we act on reports within 24 hours by removing the content and the member who posted it. Artistic nudity in fine art is allowed; pornographic or sexually explicit content is not. Block is on every member's page and on their posts and comments.
 >
 > ACCOUNT DELETION (5.1.1(v)): Me › Delete account.
 >
@@ -294,4 +295,4 @@ Answer as below; Apple works out the rating.
 2. Admin › New features: **Password sign-in (App Store review)** is **On**.
 3. Sign in once more with the review account to make sure the password still works.
 4. The Terms page shows "Zero tolerance for objectionable content and abuse".
-5. You can keep the promise of reviewing reports within 24 hours (Admin shows the report queues).
+5. Check Admin's report queues at least once a day. Apple's guideline 1.2 requires acting on reports within 24 hours, and the Terms promise it.
