@@ -88,6 +88,25 @@ and a cable. An older Xcode can't install apps on an iPhone running a newer iOS.
 
 A free Apple ID's test install expires after 7 days; press ▶ again to renew it.
 
+## The App Review sign-in account
+
+Members sign in with an emailed code, which Apple's reviewers can't receive. They get one account with a
+password instead (migration 0043 adds the switch).
+
+1. Run `supabase/migrations/0043_review_sign_in.sql` in the Supabase SQL editor.
+2. In Supabase › **Authentication** › **Users**, click **Add user** › **Create new user**.
+   - Email: `review@abremi.app`.
+   - Password: a long one you make up. Type it only here and in App Store Connect, never in a chat.
+   - Tick **Auto Confirm User**, then click **Create user**.
+3. In Abremi › **Admin** › **New features**, turn on **Password sign-in (App Store review)**. A small
+   "Sign in with a password" link appears under the email sign-in.
+4. Sign in once yourself with that email and password to check it works.
+5. In App Store Connect › Abremi › the version › **App Review Information**, tick **Sign-in required** and
+   enter the same email and password. In **Notes**, write: "Tap Me › Sign in with email › Sign in with a
+   password."
+
+After approval you can turn the switch off. Turn it on again before each new review.
+
 ## Publish to the App Store (needs the Apple Developer Program, $99/year)
 
 1. Join at https://developer.apple.com/programs/enroll/ (as yourself, or as the company once the LLC has
@@ -95,7 +114,7 @@ A free Apple ID's test install expires after 7 days; press ▶ again to renew it
 2. In https://appstoreconnect.apple.com create the app: name **Abremi**, bundle ID `app.abremi`,
    primary language English.
 3. Still to prepare before submitting (we'll do these together):
-   - a **review sign-in** that works without an email inbox (sign-in uses an emailed code);
+   - the **review sign-in** account (above);
    - screenshots (6.9-inch iPhone), description, keywords, support and privacy-policy links
      (https://abremi.app/#contact, https://abremi.app/#privacy);
    - the privacy "nutrition label" (email address, user content, identifiers; no tracking);

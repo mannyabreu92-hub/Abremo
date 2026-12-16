@@ -96,6 +96,14 @@ export async function createSupabaseCloud(url, key) {
       check({ data: null, error });
     },
 
+    /** 0043: the App Store review account signs in with a password (members use the emailed code). */
+    async signInWithPassword(email, password) {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/invalid|credentials|not confirmed/i.test(error.message || '') ? 'Email or password is incorrect.' : error.message || 'Could not sign in.');
+      user = toUser(data.session);
+      return user;
+    },
+
     async verifyCode(email, token) {
       const data = check(await sb.auth.verifyOtp({ email, token, type: 'email' }));
       user = toUser(data.session);

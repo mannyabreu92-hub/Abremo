@@ -2448,6 +2448,16 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'swipe_discovery'`), 'f');
   });
 
+  // ——— 0043: password sign-in switch for the App Store review account ———
+  await t.test('0043: the review sign-in switch is off by default, only a switch, and can be undone', () => {
+    assert.equal(psql(`select enabled from feature_flags where key = 'review_sign_in'`), 'f');
+    psql(file('supabase/migrations/down/0043_down.sql'));
+    assert.equal(psql(`select count(*) from feature_flags where key = 'review_sign_in'`), '0');
+    psql(file('supabase/migrations/0043_review_sign_in.sql'));
+    psql(file('supabase/migrations/0043_review_sign_in.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'review_sign_in'`), 'f', 'runs twice safely');
+  });
+
   // ——— 0042: block any member; delete your own account ———
   await t.test('0042: block anyone from their page, see and undo your blocks', () => {
     const X = '00000000-0000-0000-0000-000000000421', Y = '00000000-0000-0000-0000-000000000422';
@@ -2847,7 +2857,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'paid_tiers', 'purchase_interest', 'rank_history', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'paid_tiers', 'purchase_interest', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2870,7 +2880,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '15');
+    assert.equal(psql('select count(*) from feature_flags'), '16');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

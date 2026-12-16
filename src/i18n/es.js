@@ -1668,4 +1668,12 @@ export default {
   "Cancel your paid plan first (Membership), so you’re not charged again.": "Primero cancela tu plan de pago (Membresía), para que no se te vuelva a cobrar.",
   "Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.": "Tu cuenta de cobros debe cerrarse con el proveedor de pagos. Contáctanos y cerraremos tu cuenta por ti.",
   "Plans can’t be bought or changed in the iPhone app.": "Los planes no se pueden comprar ni cambiar en la app para iPhone.",
+  "Sign in with a password": "Iniciar sesión con contraseña",
+  "For accounts that were given a password. Members sign in with an emailed code.": "Para cuentas que recibieron una contraseña. Los miembros inician sesión con un código por correo.",
+  "Password": "Contraseña",
+  "Use an emailed code instead": "Usar un código por correo",
+  "Signing in…": "Iniciando sesión…",
+  "Enter your email and password.": "Introduce tu correo y tu contraseña.",
+  "Email or password is incorrect.": "El correo o la contraseña no son correctos.",
+  "Could not sign in.": "No se pudo iniciar sesión.",
 };

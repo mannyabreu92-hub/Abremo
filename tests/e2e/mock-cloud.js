@@ -323,6 +323,16 @@ window.__abremiCloud = async () => {
       window.__lastEmail = email;
       window.__lastInvite = invite;
     },
+    async signInWithPassword(email, password) {
+      await wait();
+      const db = load();
+      if (!password || db.passwords?.[email] !== password) throw new Error('Email or password is incorrect.');
+      user = { id: `u-${email}`, email };
+      localStorage.setItem(SESSION, JSON.stringify(user));
+      profileOf(db, user.id); save(db);
+      setTimeout(() => listener(user, 'SIGNED_IN'), 0);
+      return user;
+    },
     async verifyCode(email, code) {
       await wait();
       if (code !== '123456') throw new Error('Token has expired or is invalid');
