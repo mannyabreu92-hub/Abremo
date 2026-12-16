@@ -1626,7 +1626,7 @@ window.__abremiCloud = async () => {
     },
     async appFlags() {
       const db = load();
-      return { invite_required: Boolean(db.settings?.invite_required), payments_enabled: false, sales_enabled: Boolean(db.settings?.sales_enabled) };
+      return { invite_required: Boolean(db.settings?.invite_required), payments_enabled: Boolean(db.settings?.payments_enabled), sales_enabled: Boolean(db.settings?.sales_enabled) };
     },
     // ——— 0036: paid tiers ———
     async myTier() {

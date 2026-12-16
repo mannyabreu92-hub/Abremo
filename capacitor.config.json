@@ -1,0 +1,29 @@
+{
+  "appId": "app.abremi",
+  "appName": "Abremi",
+  "webDir": "native/www",
+  "server": {
+    "url": "https://abremi.app",
+    "errorPath": "offline.html",
+    "allowNavigation": ["abremi.app"]
+  },
+  "ios": {
+    "appendUserAgent": "AbremiApp/1",
+    "backgroundColor": "#110F0D",
+    "contentInset": "never",
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#110F0D",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#110F0D",
+      "overlaysWebView": true
+    }
+  }
+}

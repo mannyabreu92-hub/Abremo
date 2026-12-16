@@ -1667,4 +1667,5 @@ export default {
   "You have a live auction or a bid on one. You can delete your account once it ends.": "Vous avez une enchère en cours ou une offre sur l’une d’elles. Vous pourrez supprimer votre compte une fois terminée.",
   "Cancel your paid plan first (Membership), so you’re not charged again.": "Résiliez d’abord votre formule payante (Adhésion), pour ne plus être débité.",
   "Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.": "Votre compte de versements doit être fermé auprès du prestataire de paiement. Contactez-nous et nous fermerons votre compte pour vous.",
+  "Plans can’t be bought or changed in the iPhone app.": "Les formules ne peuvent pas être achetées ni modifiées dans l’app iPhone.",
 };

@@ -1,0 +1,4 @@
+# The iPhone app project is built on a Mac with Xcode, never deployed to the website.
+ios/
+native/
+capacitor.config.json

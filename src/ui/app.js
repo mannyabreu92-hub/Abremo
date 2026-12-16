@@ -19,6 +19,7 @@ import { validateUpload, priceOrNull, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
+import { initNative, isNativeApp } from './native.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
@@ -2305,7 +2306,7 @@ function renderPlans(root) {
     loadMembership().finally(() => { if (currentView() === 'plans' && !sheetRenderer) renderView(); });
   }
   const o = { community: COMMUNITY, signedIn: Boolean(me), mine: member.mine, payments: Boolean(member.flags?.payments_enabled), gallery: member.gallery, busy: member.busy };
-  root.innerHTML = featureOn('paid_tiers') ? tiersPage({ ...o, tier: member.tier, rates: member.rates }) : plansPage(o);
+  root.innerHTML = featureOn('paid_tiers') ? tiersPage({ ...o, tier: member.tier, rates: member.rates, native: isNativeApp() }) : plansPage({ ...o, native: isNativeApp() });
 }
 
 function renderGallery(root) {
@@ -5254,12 +5255,14 @@ const ACTIONS = {
   },
   // ——— Phase 6 ———
   'plan-checkout': async (el) => {
+    if (isNativeApp()) return; // never sold in the iPhone app (Apple's in-app purchase rules)
     member.busy = el.dataset.v; renderView();
     try { const { url } = await cloud.billing('checkout', el.dataset.v); location.assign(url); }
     catch (e) { toast(e?.message || 'Payments are unavailable right now.', { force: true }); }
     member.busy = ''; renderView();
   },
   'plan-manage': async () => {
+    if (isNativeApp()) return;
     member.busy = 'manage'; renderView();
     try { const { url } = await cloud.billing('portal'); location.assign(url); }
     catch (e) { toast(e?.message || 'Could not open your billing page.', { force: true }); }
@@ -6074,6 +6077,7 @@ setInterval(() => {
     if (left <= 0 && !sheetRenderer) { renderView(); break; }
   }
 }, 1000);
+initNative();
 pwa = initPWA({
   toast,
   report: (message) => reportError(message, 'pwa'),

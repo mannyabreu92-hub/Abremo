@@ -10,15 +10,15 @@ import { t, formatDate } from '../i18n.js';
 const day = (d) => formatDate(d);
 
 /**
- * The Plans page.
- * @param {{ community: boolean, signedIn: boolean, mine: any, payments: boolean, gallery: any, busy?: string }} o
+ * The Plans page. native: inside the iPhone app, plans are not sold or managed (Apple’s in-app purchase rules).
+ * @param {{ community: boolean, signedIn: boolean, mine: any, payments: boolean, gallery: any, busy?: string, native?: boolean }} o
  */
-export function plansPage({ community, signedIn, mine, payments, gallery, busy = '' }) {
+export function plansPage({ community, signedIn, mine, payments, gallery, busy = '', native = false }) {
   const current = mine?.plan?.code || 'free';
   const verifiedGallery = gallery?.status === 'verified';
   const status = mine && current !== 'free'
     ? `<p class="plan-status">${Icon('check', { size: 16 })} <span>${t('You’re on {plan}', { plan: `<b>${esc(mine.plan.name)}</b>` })}${mine.ends_at ? ` ${esc(t('until {date}', { date: formatDate(mine.ends_at) }))}` : ''}${mine.source === 'grant' ? esc(t(', granted by Abremi')) : ''}.</span>
-       ${mine.manage ? PremiumButton(busy === 'manage' ? 'Opening…' : 'Manage or cancel', { act: 'plan-manage', variant: 'ghost', attrs: busy ? 'disabled' : '' }) : ''}</p>
+       ${mine.manage && !native ? PremiumButton(busy === 'manage' ? 'Opening…' : 'Manage or cancel', { act: 'plan-manage', variant: 'ghost', attrs: busy ? 'disabled' : '' }) : ''}</p>
      ${mine.plan.badge ? `<p class="plan-badge-switch"><button class="switch" role="switch" data-act="plan-badge" aria-pressed="${mine.show_badge !== false}" aria-checked="${mine.show_badge !== false}"><span></span></button>
        ${esc(t('Show my {badge} badge on my artist page', { badge: mine.plan.badge }))}</p>` : ''}`
     : '';
@@ -28,6 +28,7 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
     if (p.code === 'gallery' && !verifiedGallery) {
       return community && signedIn ? PremiumButton(gallery ? 'Your gallery application' : 'Apply as a gallery', { act: 'gallery-open', variant: 'secondary' }) : `<span class="tag">${t('For verified galleries')}</span>`;
     }
+    if (native) return '';
     if (!community || !payments) return `<span class="tag">${t('Coming soon')}</span>`;
     if (!signedIn) return PremiumButton('Sign in to choose', { act: 'sign-in', variant: 'secondary' });
     return PremiumButton(busy === p.code ? 'Opening checkout…' : t('Choose {plan}', { plan: p.name }), { act: 'plan-checkout', variant: p.code === 'pro' ? 'primary' : 'secondary', attrs: `data-v="${p.code}"${busy ? ' disabled' : ''}` });
@@ -37,6 +38,7 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
       <p class="muted">${t('Every plan sees and is seen the same way. Plans add tools for your practice; they never change how work is ranked.')}</p></header>
     ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
     ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
+    ${native && community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Plans can’t be bought or changed in the iPhone app.')}</p>` : ''}
     ${status}
     <div class="plan-grid plan-grid-4">${PLANS.map((p) => `<div class="plan${p.code === current ? ' is-on' : ''}">
       <p class="plan-name">${esc(p.name)}</p>
