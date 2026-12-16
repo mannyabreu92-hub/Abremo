@@ -48,9 +48,26 @@ export function iosInstallHTML(host) {
 
 /**
  * The sign-in sheet: email (and an invite code while sign-ups need one), then the code from the email.
- * @param {{ auth: { stage: string, email: string, invite?: string, busy: boolean, error: string }, standalone: boolean, local: number, inviteRequired: boolean }} o
+ * passwordSignIn: the review_sign_in switch (0043) — a quiet link to a password form, for the App Store review account.
+ * @param {{ auth: { stage: string, email: string, invite?: string, busy: boolean, error: string }, standalone: boolean, local: number, inviteRequired: boolean, passwordSignIn?: boolean }} o
  */
-export function signInHTML({ auth, standalone, local, inviteRequired }) {
+export function signInHTML({ auth, standalone, local, inviteRequired, passwordSignIn = false }) {
+  if (auth.stage === 'password' && passwordSignIn) {
+    return `<form class="auth" id="password-form" novalidate>
+      <p class="eyebrow">${t('Sign in')}</p>
+      <h2 class="display-md" id="modal-title">${t('Sign in with a password')}</h2>
+      <p class="muted">${t('For accounts that were given a password. Members sign in with an emailed code.')}</p>
+      <label class="field"><span>${t('Email')}</span>
+        <input id="auth-pw-email" type="email" autocomplete="username" inputmode="email" value="${esc(auth.email)}"></label>
+      <label class="field"><span>${t('Password')}</span>
+        <input id="auth-password" type="password" autocomplete="current-password"></label>
+      ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
+      <div class="detail-actions">
+        ${PremiumButton(auth.busy ? 'Signing in…' : 'Sign in', { act: 'password-sign-in', attrs: auth.busy ? 'disabled' : '' })}
+        ${PremiumButton('Use an emailed code instead', { act: 'auth-back', variant: 'ghost' })}
+      </div>
+    </form>`;
+  }
   if (auth.stage === 'link') {
     return `<div class="auth">
       <p class="eyebrow">${t('Check your inbox')}</p>
@@ -89,6 +106,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired }) {
     ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
     <div class="detail-actions">${PremiumButton(auth.busy ? 'Sending…' : 'Email me a sign-in link', { act: 'send-link', size: 'lg', attrs: auth.busy ? 'disabled' : '' })}</div>
     ${local ? `<p class="fine">${local === 1 ? t('The work you admired or treasured on this device will be added to your account.') : t('The {n} works you admired or treasured on this device will be added to your account.', { n: local })}</p>` : ''}
+    ${passwordSignIn ? `<p class="fine"><button class="link-quiet" data-act="auth-password">${t('Sign in with a password')}</button></p>` : ''}
   </div>`;
 }
 

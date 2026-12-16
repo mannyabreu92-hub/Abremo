@@ -1668,4 +1668,12 @@ export default {
   "Cancel your paid plan first (Membership), so you’re not charged again.": "Résiliez d’abord votre formule payante (Adhésion), pour ne plus être débité.",
   "Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.": "Votre compte de versements doit être fermé auprès du prestataire de paiement. Contactez-nous et nous fermerons votre compte pour vous.",
   "Plans can’t be bought or changed in the iPhone app.": "Les formules ne peuvent pas être achetées ni modifiées dans l’app iPhone.",
+  "Sign in with a password": "Se connecter avec un mot de passe",
+  "For accounts that were given a password. Members sign in with an emailed code.": "Pour les comptes qui ont reçu un mot de passe. Les membres se connectent avec un code envoyé par e-mail.",
+  "Password": "Mot de passe",
+  "Use an emailed code instead": "Utiliser plutôt un code par e-mail",
+  "Signing in…": "Connexion…",
+  "Enter your email and password.": "Saisissez votre e-mail et votre mot de passe.",
+  "Email or password is incorrect.": "E-mail ou mot de passe incorrect.",
+  "Could not sign in.": "Connexion impossible.",
 };

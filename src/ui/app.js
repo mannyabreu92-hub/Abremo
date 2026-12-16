@@ -4222,7 +4222,7 @@ function openSignIn() {
 
 function signInSheet() {
   const local = Object.values(state.interactions).filter((k) => k === 'like' || k === 'super').length;
-  return signInHTML({ auth, standalone: Boolean(pwa?.status().standalone), local, inviteRequired: Boolean(member.flags?.invite_required) });
+  return signInHTML({ auth, standalone: Boolean(pwa?.status().standalone), local, inviteRequired: Boolean(member.flags?.invite_required), passwordSignIn: featureOn('review_sign_in') });
 }
 
 async function sendLink() {
@@ -4280,6 +4280,27 @@ async function verifyCode() {
     await signedIn(user);
   } catch (e) {
     Object.assign(auth, { busy: false, error: /expired|invalid/i.test(e?.message || '') ? 'That code is invalid or has expired.' : e?.message || 'Could not verify the code.' });
+    refreshSheet();
+  }
+}
+
+/** 0043: the App Store review account (switch review_sign_in). Members use the emailed code. */
+async function passwordSignIn() {
+  if (!featureOn('review_sign_in') || !cloud?.signInWithPassword) return;
+  const email = ($('#auth-pw-email')?.value || '').trim();
+  const password = $('#auth-password')?.value || '';
+  if (!/^\S+@\S+\.\S+$/.test(email) || !password) {
+    Object.assign(auth, { email, error: t('Enter your email and password.') });
+    return refreshSheet();
+  }
+  Object.assign(auth, { email, busy: true, error: '' });
+  refreshSheet();
+  try {
+    const user = await cloud.signInWithPassword(email, password);
+    await signedIn(user);
+  } catch (e) {
+    const msg = e?.message || '';
+    Object.assign(auth, { busy: false, error: /incorrect/i.test(msg) ? t('Email or password is incorrect.') : msg || t('Could not sign in.') });
     refreshSheet();
   }
 }
@@ -5908,6 +5929,8 @@ const ACTIONS = {
   'verify-code': () => verifyCode(),
   'confirm-link': () => confirmLink(),
   'auth-back': () => { Object.assign(auth, { stage: 'email', error: '' }); refreshSheet(); },
+  'auth-password': () => { Object.assign(auth, { stage: 'password', error: '', busy: false }); refreshSheet(); },
+  'password-sign-in': () => passwordSignIn(),
   'sign-out': () => signOut(),
   'close-sheet': () => closeSheet(),
   'close-sheet-go': (el) => { closeSheet(); location.hash = el.dataset.href || '#plans'; },
