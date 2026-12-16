@@ -6,11 +6,14 @@
 // Colour comes from a limited set of real pigments that mix muddily where they meet.
 // Every work has one light direction, and its objects, cast shadows and paint relief all agree
 // with it. Each work also gets its own "hand" (loose, tight, heavy, spare, knife, flat gouache,
-// ink, wash, mural), so the collection reads as many sittings rather than one process.
+// ink, wash, mural), so the collection reads as many sittings rather than one process. Works that
+// are not oil paintings are made in other media instead (art-media.js): prints, drawings,
+// watercolour, mosaic, stained glass, collage and photographs.
 // Rendering is deterministic: the same id and title paint the same picture everywhere, with no
 // network and no stored image.
 
 import { mulberry32, hashString } from '../core/random.js';
+import { renderMedium } from './art-media.js';
 
 const W = 300;
 const H = 400;
@@ -1940,6 +1943,36 @@ export function handFor(art) {
   return hand === 'flat' && (art.style === 'Abstract' || art.style === 'Futurism') ? 'knife' : hand;
 }
 
+// What a work is made in. Oil works, street murals and sculpture studies are painted with a brush
+// (the hands above); everything else is made in a medium of its own, so the collection holds prints,
+// drawings, watercolours, mosaics, stained glass, collage and photographs as well as paint.
+const MEDIA_BY_CATEGORY = {
+  oil: ['paint'],
+  street: ['paint'],
+  sculpture: ['paint', 'paint', 'charcoal'],
+  photography: ['photo'],
+  illustration: ['linocut', 'charcoal', 'watercolor'],
+  digital: ['screenprint', 'glass', 'collage', 'mosaic', 'watercolor'],
+  ai: ['watercolor', 'glass', 'photo', 'mosaic'],
+  nft: ['screenprint', 'mosaic', 'glass', 'linocut'],
+  mixed: ['collage', 'collage', 'linocut', 'paint'],
+};
+
+/** The medium a work is made in: 'paint' or one of the media in art-media.js. */
+// A few works from A Life in Pictures keep the medium their story needs (the two flags stay painted, so both keep their colours).
+const LIFE_MEDIA = { twoflags: 'paint', sundaybeach: 'watercolor' };
+
+export function mediumFor(art) {
+  if (LIFE_MEDIA[art.scene]) return LIFE_MEDIA[art.scene];
+  const r = mulberry32(hashString(`${art.id}medium`));
+  const list = MEDIA_BY_CATEGORY[art.category] || MEDIA_BY_CATEGORY.oil;
+  const m = pickOf(r, list);
+  if (m === 'paint' || list.length === 1) return m;
+  if (art.style === 'Pop Art' && r() < 0.5) return 'screenprint';
+  if (art.style === 'Cubism' && r() < 0.5) return 'collage';
+  return m;
+}
+
 /** Which scene and time of day a work with a variant is dealt (for tests and checks). */
 export function sceneKey(art) {
   const subjects = SUBJECTS[art.style] || SUBJECTS.Realism, v = art.variant;
@@ -1965,7 +1998,8 @@ export function paintedSVG(art) {
   else scene = subjects[v % subjects.length](c);
   if (art.category === 'street') scene = mural(c, scene);
   const id = `p${String(art.id).replace(/[^a-z0-9]/gi, '')}`;
-  const { defs, body } = paint(c, scene, hand, id);
+  const medium = mediumFor(art);
+  const { defs, body } = medium === 'paint' ? paint(c, scene, hand, id) : renderMedium(medium, c, scene, id, { mix, hex, lum, PIG });
   const svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(art.title)}"><defs>${defs}</defs>${body}</svg>`;
   cache.set(art.id, svg);
   return svg;
