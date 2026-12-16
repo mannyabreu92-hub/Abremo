@@ -91,7 +91,9 @@ export function termsPage({ salesOn = false, originals = false, safety = false }
     ]),
     section(t('Zero tolerance for objectionable content and abuse'), [
       t('By signing in, you agree to these terms. Abremi has zero tolerance for objectionable content and abusive members: hateful, sexually explicit, violent, harassing or illegal content is not allowed.'),
-      t('Use Report on any artwork, post, comment or message. Moderators review reports within 24 hours, remove content that breaks these rules, and remove the members who post it.'),
+      t('Artistic nudity is allowed in fine art, such as figure studies, classical nudes and sculpture. Pornographic or sexually explicit content is not. Anything that sexualizes minors is removed at once and reported to the authorities.'),
+      t('Use Report on any artwork, post, comment or message. We act on reports within 24 hours: content that breaks these rules is removed, and so are the members who post it.'),
+      t('Moderators may remove any content or suspend any account that breaks these terms, at their discretion and without notice.'),
       ...(safety ? [t('You can block any member from their page or from their posts and comments. You stop seeing each other’s posts and comments, and they can no longer message you.')] : []),
     ]),
     ...(safety ? [section(t('Deleting your account'), [
