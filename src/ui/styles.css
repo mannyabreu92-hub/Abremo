@@ -2226,3 +2226,12 @@ a.post-count:hover { color: var(--text); }
 .rank-table th { color: var(--text-2); font-weight: 500; }
 .stat-link { font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--abremi-border-gold); text-underline-offset: 4px; }
 @media (forced-colors: active) { .rank-line { stroke: CanvasText; } .rank-dot, .rank-end { fill: CanvasText; } }
+
+/* Blocking and account deletion (0042) */
+.account-links { flex-basis: 100%; display: flex; gap: 20px; flex-wrap: wrap; margin: 0; }
+.link-quiet.is-danger { color: var(--nope); }
+.safety-sheet .safety-points { margin: 4px 0 8px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-2); }
+.blocked-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
+.blocked-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.blocked-name { min-width: 0; overflow-wrap: anywhere; }
+.delete-blocker { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--gold-line); border-radius: var(--radius, 8px); }

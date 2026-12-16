@@ -94,9 +94,9 @@ export function signInHTML({ auth, standalone, local, inviteRequired }) {
 
 /**
  * The account card on Profile.
- * @param {{ community: boolean, me: { email?: string } | null, members: number, publicLeaderboards: boolean, isAdmin: boolean }} o
+ * @param {{ community: boolean, me: { email?: string } | null, members: number, publicLeaderboards: boolean, isAdmin: boolean, safety?: boolean }} o
  */
-export function accountCardHTML({ community, me, members, publicLeaderboards, isAdmin }) {
+export function accountCardHTML({ community, me, members, publicLeaderboards, isAdmin, safety = false }) {
   if (!community) {
     return `<section class="account-card"><div><p class="eyebrow">Demo mode</p><p class="muted">Everything you do is saved on this device only.</p></div></section>`;
   }
@@ -115,5 +115,7 @@ export function accountCardHTML({ community, me, members, publicLeaderboards, is
       ${isAdmin ? '<a class="btn btn-secondary" href="#admin"><span>Review applications</span></a>' : ''}
       ${PremiumButton('Sign out', { act: 'sign-out', variant: 'secondary' })}
     </div>
+    ${safety ? `<p class="account-links"><button class="link-quiet" data-act="blocked-members">${t('Blocked members')}</button>
+      <button class="link-quiet is-danger" data-act="delete-account">${t('Delete account')}</button></p>` : ''}
   </section>`;
 }

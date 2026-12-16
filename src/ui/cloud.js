@@ -513,6 +513,37 @@ export async function createSupabaseCloud(url, key) {
     async setBlock(inquiryId, on) {
       check(await sb.rpc('set_block', { p_inquiry: inquiryId, p_block: on }));
     },
+    /** 0042: block or unblock any member; block the author of a post or comment; the people you blocked. */
+    async blockMember(userId, on) {
+      check(await sb.rpc('block_member', { p_user: userId, p_block: on }));
+    },
+    async blockAuthor(kind, id) {
+      check(await sb.rpc('block_author', { p_kind: kind, p_id: id }));
+    },
+    async blockedMembers() {
+      return user ? check(await sb.rpc('my_blocked_members')) || [] : [];
+    },
+    /** 0042: { blocker: null | reason } — whether this account can be deleted right now. */
+    async accountDeletionCheck() {
+      return check(await sb.rpc('my_account_deletion_check')) || { blocker: null };
+    },
+    /** 0042: delete your uploaded files (your own storage folder), then the account and everything tied to it. */
+    async deleteMyAccount() {
+      if (!user) throw new Error('Sign in first');
+      const { blocker } = await this.accountDeletionCheck();
+      if (blocker) throw Object.assign(new Error(blocker), { blocker: true });
+      const bucket = sb.storage.from('artworks');
+      for (;;) {
+        const files = check(await bucket.list(user.id, { limit: 1000 })) || [];
+        const paths = files.filter((f) => f.id).map((f) => `${user.id}/${f.name}`);
+        if (!paths.length) break;
+        check(await bucket.remove(paths));
+        if (files.length < 1000) break;
+      }
+      check(await sb.rpc('delete_my_account', { p_confirm: 'DELETE' }));
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+      user = null;
+    },
     async reportInquiry(id, reason) {
       check(await sb.rpc('report_inquiry', { p_id: id, p_reason: reason }));
     },

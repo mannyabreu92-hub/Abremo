@@ -30,7 +30,7 @@ function byline(author, at, ctx) {
 }
 
 /**
- * A post. ctx: { avatar(author), image(path) → URL, artwork(id) → { title, thumb } | null, signedIn, full }
+ * A post. ctx: { avatar(author), image(path) → URL, artwork(id) → { title, thumb } | null, signedIn, canBlock (switch account_safety), full }
  * full: on its own page (no "comments" link).
  */
 export function postCard(p, ctx) {
@@ -38,7 +38,8 @@ export function postCard(p, ctx) {
   return `<article class="post${p.hidden ? ' is-hidden' : ''}" data-post="${esc(p.id)}">
     <header class="post-head">${byline(p.author, p.created_at, ctx)}
       <div class="post-tools">${p.mine ? `<button class="link" data-act="post-delete" data-id="${esc(p.id)}">${t('Delete')}</button>`
-        : ctx.signedIn ? `<button class="link" data-act="content-report" data-kind="post" data-id="${esc(p.id)}">${t('Report')}</button>` : ''}</div>
+        : ctx.signedIn ? `<button class="link" data-act="content-report" data-kind="post" data-id="${esc(p.id)}">${t('Report')}</button>
+          ${ctx.canBlock ? `<button class="link" data-act="block-open" data-kind="post" data-id="${esc(p.id)}" data-name="${esc(p.author?.name || '')}">${t('Block')}</button>` : ''}` : ''}</div>
     </header>
     ${p.hidden ? `<p class="post-hidden-note">${Icon('info', { size: 14 })} ${t('Hidden while a moderator reviews reports. Only you can see it.')}</p>` : ''}
     ${p.body ? `<p class="post-body">${esc(p.body)}</p>` : ''}
@@ -96,7 +97,7 @@ export function feedPage({ scope, list, more, signedIn, composer, card, demo, di
  * Comments on a post or a work. key: 'post:<id>' or 'art:<id>'. list null while loading.
  * ctx: { avatar(author), signedIn, canComment }
  */
-export function commentsHTML(key, list, { avatar, signedIn, canComment = true }) {
+export function commentsHTML(key, list, { avatar, signedIn, canComment = true, canBlock = false }) {
   const id = key.replace(/[^a-zA-Z0-9_-]/g, '-');
   return `<section class="comments" data-key="${esc(key)}">
     <h3 class="sub-head">${list ? tn(list.filter((c) => !c.hidden).length, '{n} comment', '{n} comments') : t('Comments')}</h3>
@@ -105,7 +106,8 @@ export function commentsHTML(key, list, { avatar, signedIn, canComment = true })
         <p class="comment-body">${esc(c.body)}</p>
         ${c.hidden ? `<p class="post-hidden-note">${t('Hidden by a moderator. Only you can see it.')}</p>` : ''}
         <div class="comment-tools">${c.can_delete ? `<button class="link" data-act="comment-delete" data-key="${esc(key)}" data-id="${esc(c.id)}">${t('Delete')}</button>` : ''}
-          ${signedIn && !c.mine ? `<button class="link" data-act="content-report" data-kind="comment" data-key="${esc(key)}" data-id="${esc(c.id)}">${t('Report')}</button>` : ''}</div>
+          ${signedIn && !c.mine ? `<button class="link" data-act="content-report" data-kind="comment" data-key="${esc(key)}" data-id="${esc(c.id)}">${t('Report')}</button>
+          ${canBlock ? `<button class="link" data-act="block-open" data-kind="comment" data-key="${esc(key)}" data-id="${esc(c.id)}" data-name="${esc(c.author?.name || '')}">${t('Block')}</button>` : ''}` : ''}</div>
       </li>`).join('')}</ol>` : `<p class="muted">${t('No comments yet.')}</p>`}
     ${!canComment ? '' : signedIn ? `<form class="comment-form" id="comment-form-${id}" novalidate>
         <label class="field field-bare"><span class="sr-only">${t('Write a comment')}</span><textarea id="comment-body-${id}" rows="2" maxlength="1000" placeholder="${t('Write a comment')}"></textarea></label>

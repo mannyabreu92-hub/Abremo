@@ -47,6 +47,7 @@ import { contextPage } from './views/context.js';
 import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
 import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTML } from './views/interest.js';
 import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/reports.js';
+import { blockSheetHTML, blockedMembersHTML, deleteAccountHTML } from './views/safety.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
@@ -1260,6 +1261,22 @@ function renderBattle(root) {
 }
 
 // ——— Community (0022): posts, comments, likes and reports. Never part of the rankings. ———
+// Blocking and account deletion (0042). blocked: user ids you blocked (null until loaded).
+const safety = { /** @type {Set<string> | null} */ blocked: null, /** @type {any[] | null} */ list: null, listError: '',
+  /** @type {{ kind: string, id: string, name: string, key: string } | null} */ target: null, error: '', busy: false,
+  /** @type {{ stage: string, blocker?: string, error?: string, email?: string }} */ del: { stage: 'loading' } };
+async function loadBlocked() {
+  if (!me || !cloud?.blockedMembers) return;
+  try { safety.list = await cloud.blockedMembers(); safety.listError = ''; safety.blocked = new Set(safety.list.map((m) => m.id)); }
+  catch (e) { safety.listError = e?.message || t('That didn’t work. Try again.'); }
+}
+/** Posts and comments are fetched again so a block takes effect everywhere at once. */
+function forgetSocial() {
+  Object.assign(social, { list: null, more: false, at: 0, home: null, homeAt: 0 });
+  social.posts.clear(); social.artist.clear(); social.comments.clear();
+}
+const memberUid = (artistId) => (String(artistId || '').startsWith('m_') ? String(artistId).slice(2) : '');
+
 const social = { scope: 'all', list: null, more: false, at: 0, loading: false, home: null, homeAt: 0, homeLoading: false,
   posts: new Map(), artist: new Map(), comments: new Map(), report: null, /** @type {{ kind: string, id: string } | null} */ workReport: null, photo: null, posting: false,
   discover: { category: '', country: '', limit: 12 } };
@@ -1268,7 +1285,7 @@ const personOf = (author) => (author?.artist_id && world.artistById[author.artis
   || { name: author?.name || '?', palette: hashString(author?.name || '?') % PALETTES.length };
 const socialAvatar = (author) => Avatar(personOf(author), 'sm');
 const postHTML = (p, extra = {}) => postCard(p, {
-  avatar: socialAvatar, image: storageImage, signedIn: Boolean(me),
+  avatar: socialAvatar, image: storageImage, signedIn: Boolean(me), canBlock: Boolean(me) && featureOn('account_safety'),
   artwork: (id) => (world.artworkById[id] ? { title: world.artworkById[id].title, thumb: ArtImage(world.artworkById[id]) } : null), ...extra });
 
 /** Redraw a page without losing what someone is typing in it (a post, a comment). */
@@ -1362,7 +1379,7 @@ async function loadComments(key) {
   social.comments.set(key, { list, at: Date.now(), loading: false });
   redrawSocial(key);
 }
-const commentsSection = (key, opts = {}) => commentsHTML(key, commentsFor(key), { avatar: socialAvatar, signedIn: Boolean(me), ...opts });
+const commentsSection = (key, opts = {}) => commentsHTML(key, commentsFor(key), { avatar: socialAvatar, signedIn: Boolean(me), canBlock: Boolean(me) && featureOn('account_safety'), ...opts });
 
 /** Every copy of a post we hold (feed, home, its page, the artist's page) gets the same change. */
 function patchPost(id, patch) {
@@ -3217,7 +3234,8 @@ function renderArtistPage(root) {
             ${a.member ? `<div><dt>${t('Profile')}</dt><dd>${t('Member artist on Abremi')}</dd></div>` : ''}
           </dl>
           ${featureOn('artist_insights') && a.member && !a.sample ? artistTrustHTML(a, works) : ''}
-          ${COMMUNITY && featureOn('work_reports') && a.member && !a.sample && !a.isMe ? reportLinkHTML('artist', a.id) : ''}`}
+          ${COMMUNITY && featureOn('work_reports') && a.member && !a.sample && !a.isMe ? reportLinkHTML('artist', a.id) : ''}
+          ${COMMUNITY && me && featureOn('account_safety') && a.member && !a.sample && !a.isMe && memberUid(a.id) ? `<p class="report-link"><button class="link-quiet" data-act="${safety.blocked?.has(memberUid(a.id)) ? 'unblock-member' : 'block-open'}" data-kind="member" data-id="${esc(memberUid(a.id))}" data-name="${esc(a.name)}">${safety.blocked?.has(memberUid(a.id)) ? t('Unblock {name}', { name: a.name }) : t('Block {name}', { name: a.name })}</button></p>` : ''}`}
     </div>
   </div>`; });
 }
@@ -4279,7 +4297,7 @@ async function signedIn(user) {
   } catch {
     toast('Signed in, but your account could not be loaded. Reload to try again.', { force: true });
   }
-  await Promise.all([loadMembership().catch(() => {}), loadLoop()]);
+  await Promise.all([loadMembership().catch(() => {}), loadLoop(), featureOn('account_safety') ? loadBlocked() : null]);
   await loadSales();
   renderView();
   await afterSignInIntent();
@@ -4309,6 +4327,8 @@ function signedOut() {
   Object.assign(guide, { threads: { visitor: [], artist: [], collector: [] }, usage: null, prefs: null, error: null, loaded: false, view: 'chat' });
   Object.assign(loop, { watches: new Set(), interests: null, swipes: 0, loaded: false, buying: new Set() });
   Object.assign(sales, { payout: null, orders: null, busy: '' });
+  Object.assign(safety, { blocked: null, list: null, listError: '', target: null, error: '', busy: false });
+  forgetSocial();
   idx.badge = undefined;
   careers.coach.result = null;
   threads.clear();
@@ -4507,7 +4527,7 @@ function onPulse() {
   pulseTimer = setTimeout(() => { pulseTimer = null; lastPulseRefresh = Date.now(); quietRefresh(); }, delay);
 }
 
-const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: shownMembers(state.community?.members || 0), publicLeaderboards: state.user.publicLeaderboards !== false, isAdmin });
+const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: shownMembers(state.community?.members || 0), publicLeaderboards: state.user.publicLeaderboards !== false, isAdmin, safety: featureOn('account_safety') });
 
 // ——— Actions ———
 const ACTIONS = {
@@ -4688,6 +4708,82 @@ const ACTIONS = {
     if (!me) return openSignIn();
     social.report = { kind: el.dataset.kind, id: el.dataset.id, key: el.dataset.key || '' };
     openSheet(reportSheet);
+  },
+  'block-open': (el) => {
+    if (!me) return openSignIn();
+    const { kind, id, name = '', key = '' } = el.dataset;
+    Object.assign(safety, { target: { kind, id, name, key }, error: '', busy: false });
+    openSheet(() => blockSheetHTML({ name: safety.target?.name || '', error: safety.error, busy: safety.busy }));
+  },
+  'block-confirm': async () => {
+    const tg = safety.target;
+    if (!tg || safety.busy) return;
+    safety.busy = true; safety.error = ''; refreshSheet();
+    try {
+      if (tg.kind === 'member') await cloud.blockMember(tg.id, true);
+      else await cloud.blockAuthor(tg.kind, tg.id);
+      safety.busy = false;
+      closeSheet();
+      forgetSocial();
+      await loadBlocked();
+      toast(t('Blocked. You won’t see their posts or comments.'), { force: true });
+      if (currentView() === 'post' && tg.kind === 'post') location.hash = 'community'; else renderView();
+    } catch (e) { safety.busy = false; safety.error = e?.message || t('That didn’t work. Try again.'); refreshSheet(); }
+  },
+  'unblock-member': async (el) => {
+    try {
+      await cloud.blockMember(el.dataset.id, false);
+      safety.blocked?.delete(el.dataset.id);
+      if (safety.list) safety.list = safety.list.filter((m) => m.id !== el.dataset.id);
+      forgetSocial();
+      toast(t('Unblocked'), { force: true });
+      if (sheetRenderer) refreshSheet(); else renderView();
+    } catch (e) { toast(e?.message || t('That didn’t work. Try again.'), { force: true }); }
+  },
+  'blocked-members': async () => {
+    if (!me) return openSignIn();
+    safety.list = null; safety.listError = '';
+    openSheet(() => blockedMembersHTML(safety.list, { error: safety.listError }));
+    await loadBlocked();
+    refreshSheet();
+  },
+  'delete-account': async () => {
+    if (!me) return openSignIn();
+    safety.del = { stage: 'loading', email: me.email || '' };
+    openSheet(() => deleteAccountHTML(safety.del));
+    try {
+      const { blocker } = await cloud.accountDeletionCheck();
+      safety.del = blocker ? { stage: 'blocked', blocker } : { stage: 'ready', email: me?.email || '' };
+    } catch (e) { safety.del = { stage: 'ready', email: me?.email || '', error: e?.message || t('That didn’t work. Try again.') }; }
+    refreshSheet();
+  },
+  'delete-account-confirm': async () => {
+    const typed = (/** @type {HTMLInputElement} */ ($('#delete-confirm'))?.value || '').trim();
+    if (typed !== 'DELETE') {
+      const err = $('#delete-error');
+      if (err) { err.textContent = t('Type DELETE in capital letters to confirm.'); err.hidden = false; }
+      return;
+    }
+    safety.del = { ...safety.del, stage: 'busy', error: '' };
+    refreshSheet();
+    try {
+      await cloud.deleteMyAccount();
+    } catch (e) {
+      const msg = e?.message || t('That didn’t work. Try again.');
+      safety.del = e?.blocker ? { stage: 'blocked', blocker: msg } : { stage: 'ready', email: me?.email || '', error: msg };
+      refreshSheet();
+      return;
+    }
+    closeSheet();
+    signedOut();
+    const community = state.community;
+    state = resetState();
+    if (COMMUNITY) state.community = community || emptyCommunity();
+    battlePair = null; battleOutcome = null; lastBattle = null; lastScan = null;
+    commit();
+    location.hash = '';
+    renderView();
+    toast(t('Your account was deleted.'), { force: true, duration: 4000 });
   },
   'report-send': async () => {
     const r = social.report;
