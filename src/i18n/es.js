@@ -1687,4 +1687,11 @@ export default {
   "You can delete your account yourself from the Me page: your profile and everything tied to it are deleted. To get a copy of your data, contact us.": "Puedes eliminar tu cuenta tú mismo desde la página Yo: se eliminan tu perfil y todo lo vinculado a él. Para obtener una copia de tus datos, contáctanos.",
   "To get a copy of your data or have your account deleted, contact us and we will do it.": "Para obtener una copia de tus datos o eliminar tu cuenta, contáctanos y lo haremos.",
   "By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.": "Al continuar, aceptas los {terms}, incluida la tolerancia cero con el contenido inapropiado y los miembros abusivos.",
+  "Contains nudity": "Contiene desnudos",
+  "Show artwork": "Ver obra",
+  "Published, but the nudity mark could not be saved. Edit the work to add it.": "Publicada, pero no se pudo guardar la marca de desnudos. Edita la obra para añadirla.",
+  "The artist marked this work as containing nudity.": "El artista marcó esta obra como con desnudos.",
+  "The artist marked this work as containing nudity. Sign in to see it.": "El artista marcó esta obra como con desnudos. Entra para verla.",
+  "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Márcalo para desnudos artísticos, estudios de figura y obras similares. Se muestran difuminadas hasta que un miembro toca Ver obra, y no aparecen en Inicio, las Batallas de arte ni al deslizar. El contenido sexualmente explícito no está permitido en Abremi.",
+  "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Marcaste esta obra como con desnudos. Los demás la ven difuminada hasta que tocan Ver obra.",
 };

@@ -1687,4 +1687,11 @@ export default {
   "You can delete your account yourself from the Me page: your profile and everything tied to it are deleted. To get a copy of your data, contact us.": "你可以在“我的”页面自行删除账户：你的个人资料及与之相关的一切都会被删除。如需获取你的数据副本，请联系我们。",
   "To get a copy of your data or have your account deleted, contact us and we will do it.": "如需获取你的数据副本或删除账户，请联系我们，我们会为你处理。",
   "By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.": "继续即表示你同意{terms}，包括对不良内容和滥用行为的成员零容忍。",
+  "Contains nudity": "含有裸体",
+  "Show artwork": "查看作品",
+  "Published, but the nudity mark could not be saved. Edit the work to add it.": "已发布，但未能保存裸体标记。请编辑作品添加。",
+  "The artist marked this work as containing nudity.": "艺术家已将此作品标记为含有裸体。",
+  "The artist marked this work as containing nudity. Sign in to see it.": "艺术家已将此作品标记为含有裸体。登录后即可查看。",
+  "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "适用于艺术裸体、人体习作及类似作品。这些作品会被模糊处理，直到成员点按“查看作品”，并且不会出现在首页、艺术对决和滑动浏览中。Abremi 不允许色情露骨内容。",
+  "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "你已将此作品标记为含有裸体。其他人点按“查看作品”前会看到模糊效果。",
 };

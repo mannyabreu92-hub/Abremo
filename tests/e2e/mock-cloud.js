@@ -2106,6 +2106,16 @@ window.__abremiCloud = async () => {
       Object.assign(o, { status: refund ? 'refunded' : o.was, dispute_resolution: note || null });
       save(db);
     },
+    async nudityIds() { return load().uploads.filter((u) => u.contains_nudity && !u.hidden).map((u) => u.id); },
+    async setNudity(id, on) {
+      const db = load();
+      const w = db.uploads.find((u) => u.id === id);
+      if (!user) throw new Error('Sign in first');
+      if (!w) throw new Error('Artwork not found');
+      if (w.owner !== user.id && !(db.admins || []).includes(user.id)) throw new Error('Not your artwork');
+      w.contains_nudity = Boolean(on);
+      save(db);
+    },
     async setEdition(id, size) {
       const db = load();
       const w = db.uploads.find((u) => u.id === id && u.owner === user?.id);

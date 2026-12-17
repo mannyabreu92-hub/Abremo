@@ -1687,4 +1687,11 @@ export default {
   "You can delete your account yourself from the Me page: your profile and everything tied to it are deleted. To get a copy of your data, contact us.": "Vous pouvez supprimer vous-même votre compte depuis la page Moi : votre profil et tout ce qui y est lié sont supprimés. Pour obtenir une copie de vos données, contactez-nous.",
   "To get a copy of your data or have your account deleted, contact us and we will do it.": "Pour obtenir une copie de vos données ou faire supprimer votre compte, contactez-nous et nous le ferons.",
   "By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.": "En continuant, vous acceptez les {terms}, y compris la tolérance zéro pour les contenus choquants et les membres abusifs.",
+  "Contains nudity": "Contient de la nudité",
+  "Show artwork": "Voir l’œuvre",
+  "Published, but the nudity mark could not be saved. Edit the work to add it.": "Publiée, mais la mention de nudité n’a pas pu être enregistrée. Modifiez l’œuvre pour l’ajouter.",
+  "The artist marked this work as containing nudity.": "L’artiste a indiqué que cette œuvre contient de la nudité.",
+  "The artist marked this work as containing nudity. Sign in to see it.": "L’artiste a indiqué que cette œuvre contient de la nudité. Connectez-vous pour la voir.",
+  "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Cochez cette case pour les nus artistiques, les études de figure et les œuvres similaires. Elles sont floutées jusqu’à ce qu’un membre touche Voir l’œuvre, et n’apparaissent ni dans l’Accueil, ni dans les Batailles d’art, ni dans le balayage. Les contenus sexuellement explicites ne sont pas autorisés sur Abremi.",
+  "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Vous avez indiqué que cette œuvre contient de la nudité. Elle est floutée pour les autres jusqu’à ce qu’ils touchent Voir l’œuvre.",
 };

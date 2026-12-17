@@ -279,7 +279,7 @@ Answer as below; Apple works out the rating.
 >
 > SIGN IN: tap Me (bottom right) › Sign in with email › "Sign in with a password" (small link under the button), then use the account above. Members normally sign in with a code sent by email; the password option exists for this review account.
 >
-> SAFETY (guideline 1.2): Members agree to the Terms of use, which forbid objectionable content and abusive behavior, when they sign in. Report is on every artwork, post, comment and message, and we act on reports within 24 hours by removing the content and the member who posted it. Artistic nudity in fine art is allowed; pornographic or sexually explicit content is not. Block is on every member's page and on their posts and comments.
+> SAFETY (guideline 1.2): Members agree to the Terms of use, which forbid objectionable content and abusive behavior, when they sign in. Report is on every artwork, post, comment and message, and we act on reports within 24 hours by removing the content and the member who posted it. Artistic nudity in fine art is allowed; artists mark it with "Contains nudity", and marked works are blurred until a signed-in member taps Show artwork and are never featured on Home, Art of the Day, Art Battles or Swipe. Pornographic or sexually explicit content is not allowed. Block is on every member's page and on their posts and comments.
 >
 > ACCOUNT DELETION (5.1.1(v)): Me › Delete account.
 >
@@ -293,6 +293,7 @@ Answer as below; Apple works out the rating.
 
 1. Admin › New features: **Block and delete account** is **On**. Apple tests both.
 2. Admin › New features: **Password sign-in (App Store review)** is **On**.
+2b. Run migration 0044, then Admin › New features: **Contains nudity checkbox** is **On**. Marked works are blurred and kept off Home, Art of the Day, Art Battles and Swipe, so a reviewer doesn't land on one.
 3. Sign in once more with the review account to make sure the password still works.
 4. The Terms page shows "Zero tolerance for objectionable content and abuse".
 5. Check Admin's report queues at least once a day. Apple's guideline 1.2 requires acting on reports within 24 hours, and the Terms promise it.
