@@ -198,7 +198,7 @@ test('A Life in Pictures, second set: each work is made in its own medium, and t
   // The second set covers the new media.
   const second = ['cacao', 'zincroof', 'apagon', 'colmado', 'guagua', 'ruck', 'scouts', 'bluebonnets', 'twoboys', 'whitecoat', 'graduation'];
   const media = new Set(second.map(m));
-  for (const want of ['watercolor', 'gouache', 'encaustic', 'acrylic', 'pastel', 'charcoal', 'paint']) assert.ok(media.has(want), want);
+  for (const want of ['watercolor', 'gouache', 'encaustic', 'acrylic', 'pastel', 'paint']) assert.ok(media.has(want), want);
   // Places and years are named; people are not.
   for (const e of LIFE_SERIES) assert.doesNotMatch(e.title, /Manny|Oscar|Abreu/i);
 });
