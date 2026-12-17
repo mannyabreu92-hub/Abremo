@@ -230,7 +230,7 @@ Tick these types. For each one Apple asks three things; the answers are in the t
 | User Content → **Customer Support** | feedback sent from the app | App Functionality | Yes |
 | User Content → **Other User Content** | posts, comments, critic reviews, collections | App Functionality | Yes |
 | Identifiers → **User ID** | the account id | App Functionality | Yes |
-| Usage Data → **Product Interaction** | admirations, treasures, votes, follows, and counts of views for artists' statistics | App Functionality, Analytics | Yes |
+| Usage Data → **Product Interaction** | admirations, treasures, votes, follows, and counts of views for artists' statistics; also picks what the swipe screen shows next | App Functionality, Analytics, Product Personalization | Yes |
 | Diagnostics → **Crash Data** | app error reports (no name or email; deleted after 30 days) | App Functionality | **No** |
 
 Not collected, so leave unticked: Location (the country on your profile is typed in by you, not read

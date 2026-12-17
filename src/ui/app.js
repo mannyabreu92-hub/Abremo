@@ -19,7 +19,7 @@ import { validateUpload, priceOrNull, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
-import { initNative, isNativeApp } from './native.js';
+import { initNative, isNativeApp, NATIVE_HIDDEN_VIEWS } from './native.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
@@ -283,6 +283,7 @@ function route() {
   if (pv) return { name: pv, param: '' };
   const [raw, ...rest] = location.hash.slice(1).split('?')[0].split('/'); // '?…' carries messages, e.g. #orders?paid=1
   const name = HASH_ALIASES[raw] || raw;
+  if (NATIVE_HIDDEN_VIEWS.has(name) && isNativeApp()) return { name: 'discover', param: '' };
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;

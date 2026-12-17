@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { isNativeApp } from '../src/ui/native.js';
+import { isNativeApp, NATIVE_HIDDEN_VIEWS } from '../src/ui/native.js';
 
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const text = (p) => readFileSync(p, 'utf8');
@@ -71,4 +71,17 @@ test('cloud build (Codemagic): manual only, signs app.abremi, no secrets in the 
   assert.ok(target);
   assert.match(scheme, new RegExp(`BlueprintIdentifier = "${target}"`));
   assert.ok(text('.vercelignore').split('\n').includes('codemagic.yaml'));
+});
+
+test('iPhone app: Shop and Auctions are hidden while sales are off', () => {
+  const css = text('src/ui/styles.css');
+  assert.match(css, /\.is-native-app a\[href="#shop"\], \.is-native-app a\[href="#auctions"\] \{ display: none !important; \}/);
+  const app = text('src/ui/app.js');
+  assert.match(app, /if \(NATIVE_HIDDEN_VIEWS\.has\(name\) && isNativeApp\(\)\) return \{ name: 'discover'/, 'deep links open Discover');
+  const html = text('index.html');
+  for (const v of ['shop', 'auctions']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"><svg`), `the website keeps the ${v} tab`);
+});
+
+test('the hidden views are exactly the selling ones', () => {
+  assert.deepEqual([...NATIVE_HIDDEN_VIEWS].sort(), ['auction', 'auctions', 'shop']);
 });

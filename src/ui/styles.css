@@ -683,6 +683,8 @@ button.tag:hover { color: var(--text); }
 .nav { padding-top: env(safe-area-inset-top); height: calc(var(--nav-h) + env(safe-area-inset-top)); }
 .is-standalone body { overscroll-behavior-y: none; }
 .is-standalone .footer { padding-bottom: env(safe-area-inset-bottom); }
+/* iPhone app: Shop and Auctions are hidden while sales are off (see native.js). */
+.is-native-app a[href="#shop"], .is-native-app a[href="#auctions"] { display: none !important; }
 .is-offline .nav-tools::before { content: 'Offline'; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 10px; margin-right: 4px; }
 
 /* Empty, skeleton, toast */
