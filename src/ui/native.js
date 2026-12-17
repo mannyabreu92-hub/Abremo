@@ -3,15 +3,17 @@
 // - there is nothing to install (the install card and iPhone instructions are hidden);
 // - paid plans are not sold or managed (Apple requires its own in-app purchase for digital plans);
 // - sharing uses the iPhone share sheet;
-// - Shop and Auctions are hidden while sales are off (nothing can be bought yet, so App Review
-//   would see empty pages). Their links are hidden in styles.css and their routes open Discover.
+// - Auctions are hidden while they are in test mode (practice bids only, so App Review would
+//   see something that cannot really be used). Their links are hidden in styles.css, their
+//   routes open Discover, and Rankings takes their place in the tab bar. Shop stays: original
+//   artworks are physical goods, which Apple allows to be paid for outside in-app purchase.
 
 /** @param {string} [ua] */
 export const isNativeApp = (ua = globalThis.navigator?.userAgent || '') =>
   /\bAbremiApp\/\d/.test(ua) || Boolean(/** @type {any} */ (globalThis).Capacitor?.isNativePlatform?.());
 
 /** Views the iPhone app does not show. A link or deep link to one opens Discover instead. */
-export const NATIVE_HIDDEN_VIEWS = new Set(['shop', 'auctions', 'auction']);
+export const NATIVE_HIDDEN_VIEWS = new Set(['auctions', 'auction']);
 
 /** Call once at start-up. Returns true inside the iPhone app. */
 export function initNative() {

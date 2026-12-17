@@ -73,18 +73,26 @@ test('cloud build (Codemagic): manual only, signs app.abremi, no secrets in the 
   assert.ok(text('.vercelignore').split('\n').includes('codemagic.yaml'));
 });
 
-test('iPhone app: Shop and Auctions are hidden while sales are off', () => {
+test('iPhone app: Auctions are hidden while in test mode; Rankings takes the tab', () => {
   const css = text('src/ui/styles.css');
-  assert.match(css, /\.is-native-app a\[href="#shop"\], \.is-native-app a\[href="#auctions"\] \{ display: none !important; \}/);
+  assert.match(css, /\.is-native-app a\[href="#auctions"\] \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /\.is-native-app a\[href="#shop"\]/, 'the Shop stays in the app');
   const app = text('src/ui/app.js');
   assert.match(app, /if \(NATIVE_HIDDEN_VIEWS\.has\(name\) && isNativeApp\(\)\) return \{ name: 'discover'/, 'deep links open Discover');
   const html = text('index.html');
   for (const v of ['shop', 'auctions']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"><svg`), `the website keeps the ${v} tab`);
-  for (const v of ['battle', 'charts']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}" class="tab-app-only"><svg`), `the app has a ${v} tab`);
+  for (const v of ['charts']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}" class="tab-app-only"><svg`), `the app has a ${v} tab`);
   assert.match(css, /\.tabbar a\.tab-app-only \{ display: none; \}/, 'the website does not show the app-only tabs');
   assert.match(css, /\.is-native-app \.tabbar a\.tab-app-only \{ display: grid; \}/);
 });
 
-test('the hidden views are exactly the selling ones', () => {
-  assert.deepEqual([...NATIVE_HIDDEN_VIEWS].sort(), ['auction', 'auctions', 'shop']);
+test('the hidden views are exactly the auction ones', () => {
+  assert.deepEqual([...NATIVE_HIDDEN_VIEWS].sort(), ['auction', 'auctions']);
+});
+
+test('iPhone app: the Shop page leaves out auctions (switch, "ending soon", the word in its intro)', () => {
+  const app = text('src/ui/app.js');
+  assert.match(app, /const ending = app \? \[\] :/);
+  assert.match(app, /\$\{app \? '' : shopSwitch\('shop'\)\}/);
+  assert.match(app, /app \? t\('Buy directly from the artist or make an offer\.'\)/);
 });

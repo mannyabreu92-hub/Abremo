@@ -1694,4 +1694,5 @@ export default {
   "The artist marked this work as containing nudity. Sign in to see it.": "El artista marcó esta obra como con desnudos. Entra para verla.",
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Márcalo para desnudos artísticos, estudios de figura y obras similares. Se muestran difuminadas hasta que un miembro toca Ver obra, y no aparecen en Inicio, las Batallas de arte ni al deslizar. El contenido sexualmente explícito no está permitido en Abremi.",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Marcaste esta obra como con desnudos. Los demás la ven difuminada hasta que tocan Ver obra.",
+  "Buy directly from the artist or make an offer.": "Compra directamente al artista o haz una oferta.",
 };

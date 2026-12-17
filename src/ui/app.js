@@ -1914,14 +1914,15 @@ function renderShop(root) {
   const all = world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null
     && (!shop.category || w.category === shop.category)).sort(shopSorts()[shop.sort].fn);
   const shown = all.slice(0, shop.limit);
-  const ending = (auctionsState.list.live || []).slice(0, 4);
+  const app = isNativeApp(); // the iPhone app hides auctions while they are in test mode
+  const ending = app ? [] : (auctionsState.list.live || []).slice(0, 4);
   root.innerHTML = `<div class="shell shop">
     <header class="page-head page-head-row">
       <div><p class="eyebrow">${t('Shop')}</p><h1 class="display-lg">${t('Original art for sale')}</h1>
-        <p class="muted">${t('Buy directly from the artist, make an offer, or bid in an auction.')}</p></div>
+        <p class="muted">${app ? t('Buy directly from the artist or make an offer.') : t('Buy directly from the artist, make an offer, or bid in an auction.')}</p></div>
       ${Select('shop-sort', Object.entries(shopSorts()).map(([k, v]) => ({ value: k, label: t(v.label) })), shop.sort, t('Sort'))}
     </header>
-    ${shopSwitch('shop')}
+    ${app ? '' : shopSwitch('shop')}
     ${ending.length ? `<section class="shop-ending">${SectionHeader({ eyebrow: 'Auctions', title: 'Ending soon', action: `<a class="link-arrow" href="#auctions">${t('See all')} ${Icon('arrow', { size: 16 })}</a>` })}
       <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
     ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
