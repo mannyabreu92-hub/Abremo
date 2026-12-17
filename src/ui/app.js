@@ -23,7 +23,7 @@ import { initNative, isNativeApp } from './native.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
-import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm } from './views/forms.js';
+import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm, nudityCheckHTML } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
@@ -57,7 +57,7 @@ import { aboutHTML, installCardHTML, iosInstallHTML, signInHTML, accountCardHTML
 import {
   esc, fmt, money, flag, countryName, initials, Icon, ArtImage, Avatar, PremiumButton, IconButton, AbremiSymbol,
   ArtworkCard, ArtworkGrid, ArtistCard, CategoryFilter, Select, SearchBar,
-  ArtBattleCard, BattleArena, CollectionCard, EmptyState, LoadingSkeleton, SectionHeader, Movement, lotNumber,
+  ArtBattleCard, BattleArena, CollectionCard, EmptyState, LoadingSkeleton, SectionHeader, Movement, lotNumber, setArtVeil,
 } from './components.js';
 
 // ——— State ———
@@ -781,14 +781,14 @@ function renderHome(root) {
   const hung = originalsOn() ? heroOriginal(catalog(), Math.floor(Date.now() / 864e5)) : null;
   // First visit, before the server says which picture leads: show the lit wall with nothing on it yet.
   const heroPending = COMMUNITY && !featuresKnown && !rememberedFeatures;
-  const heroArt = hung || mp?.artwork || top[0].item;
+  const heroArt = hung || mp?.artwork || curated(top.map((r) => r.item))[0] || top[0].item;
   const nothingRanked = COMMUNITY && top[0]?.rank == null;
   const feedSource = homeFeed.mode === 'following'
     ? catalog().filter((w) => state.follows[w.artistId]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || world.influence[b.id] - world.influence[a.id])
     : homeFeed.mode === 'new'
     ? catalog().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.year - a.year || world.influence[b.id] - world.influence[a.id])
     : top.map((r) => r.item);
-  const feed = feedSource.filter((w) => !homeFeed.category || w.category === homeFeed.category).slice(0, 8);
+  const feed = curated(feedSource).filter((w) => !homeFeed.category || w.category === homeFeed.category).slice(0, 8);
   const ins = artistInsights();
   const rising = membersFirst(world.artists.filter((a) => !a.isMe && ins.signals[a.id]?.includes('rising'))
     .sort((a, b) => ins.mom[b.id] - ins.mom[a.id])).slice(0, 4);
@@ -968,6 +968,7 @@ function artworkSheet(id) {
   return `<div class="detail-grid">
     <figure class="detail-figure">
       <div class="detail-art">${ArtImage(w, { eager: true })}</div>
+      ${nudityNoteHTML(w)}
       <figcaption class="wall-label detail-label"><i class="art-title">${esc(w.title)}</i><span class="art-artist">${esc(a.name)}</span><span class="art-meta">${esc(w.original ? t(w.medium) : w.medium)}${w.year ? `, ${w.year}` : ''}</span></figcaption>
     </figure>
     <div class="detail-body">
@@ -1164,7 +1165,7 @@ function collectionIds(kind) {
 
 // ——— Battles ———
 function newBattle() {
-  battlePair = pickBattlePair(catalog(), rng);
+  battlePair = pickBattlePair(curated(catalog()), rng);
   battleOutcome = null;
 }
 
@@ -1627,7 +1628,7 @@ function renderNotFound(root) { root.innerHTML = notFoundPage(); }
 // battles and the Index work as before, and paid plans play no part in what is shown.
 const swipe = { cover: true, coverId: null, current: null, reason: '', next: null, seen: new Set(), history: [], leaving: false };
 const swipeOn = () => featureOn('swipe_discovery');
-function swipePool() { return catalog().filter((w) => !isMine(w)); }
+function swipePool() { return curated(catalog()).filter((w) => !isMine(w)); }
 function swipePick() {
   const seen = new Set([...swipe.seen, ...Object.keys(state.interactions)]);
   if (swipe.current) seen.add(swipe.current.id);
@@ -1642,7 +1643,7 @@ function swipeFill() {
   if (swipe.current && (!swipe.next || swipe.next.artwork.id === swipe.current.id)) swipe.next = swipePick();
 }
 function swipeCoverArt() {
-  const top = world.topArtworks()[0]?.item || null;
+  const top = curated(world.topArtworks().map((r) => r.item))[0] || null;
   const hung = originalsOn() ? heroOriginal(catalog(), Math.floor(Date.now() / 864e5)) : null;
   return artOfTheDay({ hung, masterpiece: todaysMasterpiece()?.artwork || null, top });
 }
@@ -1750,7 +1751,7 @@ function bindSwipeDrag(card) {
 const featureOn = (key) => COMMUNITY && Boolean(member.features?.[key]);
 const taste = { pair: null, recent: [], choices: null, share: null, loadedFor: null, busy: false, shared: new Map() };
 const tasteChoices = () => (me ? taste.choices || [] : loadGuestChoices());
-const tastePool = () => world.artworks.filter((w) => !isMine(w));
+const tastePool = () => curated(world.artworks).filter((w) => !isMine(w));
 function tasteMapFor(choices) {
   const map = tasteMap(choices, (id) => world.artworkById[id]);
   // Medium is stored as an id (oil, photography…): show its name.
@@ -2482,6 +2483,39 @@ function canBuy(w) {
   return COMMUNITY && Boolean(member.flags?.sales_enabled) && w.member && !isMine(w) && sales.accepting.has(w.artistId)
     && (w.availability || 'available') === 'available' && w.price > 0;
 }
+// ——— "Contains nudity" (switch nudity_filter, migration 0044) ———
+// Artists mark fine-art nudity on their works. Marked works are blurred until a signed-in member taps
+// Show (their own works never are), and are left out of the places Abremi picks for you: the Home
+// picture and feed, Art of the Day, Art Battles, Swipe and Find your taste. Rankings are unchanged.
+// The marked ids are kept on this device too: the first page is drawn from the saved catalog,
+// before the server answers, and must already blur them.
+const NUDITY_KEY = 'abremi:nudity';
+const nudity = { ids: (() => { try { return new Set(JSON.parse(localStorage.getItem(NUDITY_KEY) || '[]')); } catch { return new Set(); } })(), shown: new Set() };
+function setNudityIds(ids) {
+  nudity.ids = new Set(ids);
+  try { localStorage.setItem(NUDITY_KEY, JSON.stringify([...nudity.ids])); } catch { /* private mode */ }
+}
+const nudityOn = () => featureOn('nudity_filter');
+// Until the server says whether the switch is on, marked works are treated as marked (they can only
+// have been marked while it was on), so nothing flashes unblurred on the first page.
+const nudityActive = () => (featuresKnown ? nudityOn() : nudity.ids.size > 0);
+const hasNudity = (w) => Boolean(w) && nudityActive() && nudity.ids.has(w.id);
+/** The works Abremi may pick for you: everything except works marked as containing nudity. */
+const curated = (list) => (nudityActive() && nudity.ids.size ? list.filter((w) => !nudity.ids.has(w.id)) : list);
+async function loadNudity() {
+  if (!cloud?.nudityIds) return;
+  if (!nudityOn()) { setNudityIds([]); return; }
+  const ids = await cloud.nudityIds().catch(() => null);
+  if (ids) setNudityIds(ids);
+}
+setArtVeil((w) => (hasNudity(w) && !isMine(w) && !(me && nudity.shown.has(w.id)) ? t('Contains nudity') : ''));
+function nudityNoteHTML(w) {
+  if (!hasNudity(w)) return '';
+  if (isMine(w)) return `<p class="veil-note">${Icon('eye-off', { size: 14 })} ${t('You marked this work as containing nudity. It is blurred for others until they tap Show artwork.')}</p>`;
+  if (!me) return `<p class="veil-note">${Icon('eye-off', { size: 14 })} ${t('The artist marked this work as containing nudity. Sign in to see it.')} ${PremiumButton('Sign in', { act: 'sign-in', variant: 'secondary', size: 'sm' })}</p>`;
+  if (nudity.shown.has(w.id)) return '';
+  return `<p class="veil-note">${Icon('eye-off', { size: 14 })} ${t('The artist marked this work as containing nudity.')} ${PremiumButton(t('Show artwork'), { act: 'nudity-show', variant: 'secondary', size: 'sm', attrs: `data-id="${esc(w.id)}"` })}</p>`;
+}
 function renderOrders(root) {
   if (!COMMUNITY || !me) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'lock', title: 'Sign in to see your orders', action: COMMUNITY ? PremiumButton('Sign in', { act: 'sign-in' }) : '' })}</div>`; return; }
   if (/paid=1/.test(location.hash) && !sales.thanked) { sales.thanked = true; toast('Payment received. The artist will ship your work and add tracking here.', { force: true, duration: 5000 }); }
@@ -2577,7 +2611,7 @@ function emergingHTML() {
   const cutoff = Date.now() - 60 * 864e5;
   const day = dayKey();
   const picks = world.artists.filter((a) => a.member && a.joinedAt > cutoff && !a.isMe)
-    .map((a) => ({ a, w: catalog().filter((x) => x.artistId === a.id).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0))[0] }))
+    .map((a) => ({ a, w: curated(catalog()).filter((x) => x.artistId === a.id).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0))[0] }))
     .filter((x) => x.w)
     .sort((x, y) => hashString(`${day}:${x.a.id}`) - hashString(`${day}:${y.a.id}`))
     .slice(0, 8);
@@ -3704,6 +3738,7 @@ function studioHTML(myWorks, canAnalyze) {
           ${COMMUNITY ? `<label class="field"><span>${t('Size (optional)')}</span><input name="dimensions" maxlength="60" placeholder="60 × 80 cm"></label>` : ''}
         </div>
         ${COMMUNITY ? `<label class="field"><span>${t('Description (optional)')}</span><textarea name="description" rows="3" maxlength="2000" placeholder="${t('The story behind the work.')}"></textarea></label>` : ''}
+        ${nudityOn() ? nudityCheckHTML('nudity', false) : ''}
         <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
         <button class="btn btn-primary btn-block" id="upload-submit">${COMMUNITY ? t('Publish to Abremi') : t('Publish work')}</button>
         <p class="fine">${where} ${t('Photos are resized and their hidden data (such as location) is removed before upload.')}</p>
@@ -3773,6 +3808,10 @@ async function onUpload(e) {
       const startsAs = meta.price == null ? 'not_for_sale' : 'available';
       if (published?.id && (extra.description || extra.dimensions || extra.availability !== startsAs)) {
         await cloud.updateArtwork(published.id, { ...meta, medium, ...extra }).catch(() => toast(t('Published, but the description could not be saved. Edit the work to add it.')));
+      }
+      if (published?.id && nudityOn() && fd.get('nudity') === '1') {
+        await cloud.setNudity(published.id, true).catch(() => toast(t('Published, but the nudity mark could not be saved. Edit the work to add it.')));
+        await loadNudity();
       }
       await refreshCommunity();
       toast(t('Published. Your work is live for everyone.'), { force: true });
@@ -4320,7 +4359,7 @@ async function signedIn(user) {
     toast('Signed in, but your account could not be loaded. Reload to try again.', { force: true });
   }
   await Promise.all([loadMembership().catch(() => {}), loadLoop(), featureOn('account_safety') ? loadBlocked() : null]);
-  await loadSales();
+  await Promise.all([loadSales(), loadNudity()]);
   renderView();
   await afterSignInIntent();
   maybeProfileSetup();
@@ -4464,8 +4503,10 @@ function renderSharedCollection(root) {
 async function refreshCommunity() {
   if (!cloud) return;
   if (pendingWrites > 0) return; // don't overwrite changes still on their way to the server
-  const snap = await cloud.snapshot();
+  // The marked works arrive with the catalog, so a marked work is never drawn unblurred first.
+  const [snap, nude] = await Promise.all([cloud.snapshot(), cloud.nudityIds ? cloud.nudityIds().catch(() => null) : null]);
   if (pendingWrites > 0) return;
+  if (nude) setNudityIds(nude);
   state.community = snapshotToCommunity(snap, Date.now(), { storageBase: cloud.storageBase || '' });
   commit();
 }
@@ -4510,7 +4551,7 @@ async function connectCommunity() {
     toast('Community rankings are offline. Showing the last ones saved.', { duration: 4000 });
   }
   await Promise.all([loadChartBaseline(), me ? null : loadAchievements(), loadMembership().catch(() => {}), loadLoop()]);
-  await loadSales();
+  await Promise.all([loadSales(), loadNudity()]);
   if (!sheetRenderer) renderView();
   else refresh();
   maybeProfileSetup();
@@ -5076,7 +5117,7 @@ const ACTIONS = {
   'feature-switch': async (el) => {
     const on = el.dataset.on === '1';
     if (!confirm(on ? 'Turn this feature on for everyone?' : 'Turn this feature off? The site goes back to how it was before.')) return;
-    try { await cloud.setFeatureFlag(el.dataset.v, on); member.features = await cloud.featureFlags(); syncCatalog(); toast(on ? 'Turned on.' : 'Turned off.', { force: true }); await loadAdmin(); }
+    try { await cloud.setFeatureFlag(el.dataset.v, on); member.features = await cloud.featureFlags(); syncCatalog(); await loadNudity(); toast(on ? 'Turned on.' : 'Turned off.', { force: true }); await loadAdmin(); }
     catch (e) { toast(e?.message || 'Could not change it.', { force: true }); }
   },
   'join-artist': () => {
@@ -5536,9 +5577,14 @@ const ACTIONS = {
       else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
     } catch { /* share sheet dismissed */ }
   },
+  'nudity-show': (el) => {
+    if (!me) return openSignIn();
+    nudity.shown.add(el.dataset.id);
+    if (sheetRenderer) refreshSheet(); else renderView();
+  },
   'edit-artwork': (el) => {
     const w = world.artworkById[el.dataset.id];
-    if (w && isMine(w)) openSheet(() => artworkEditForm(w));
+    if (w && isMine(w)) openSheet(() => artworkEditForm(w, { nudity: nudityOn() ? nudity.ids.has(w.id) : null }));
   },
   'save-artwork': async (el) => {
     const id = $('#artwork-edit-form')?.dataset.id;
@@ -5558,6 +5604,8 @@ const ACTIONS = {
       await cloud.updateArtwork(id, fields);
       const edition = Number(v('edition')) || null;
       if (cloud.setEdition && edition !== (w.editionSize || null)) await cloud.setEdition(id, edition);
+      const marked = $('#edit-nudity');
+      if (marked && cloud.setNudity && marked.checked !== nudity.ids.has(id)) { await cloud.setNudity(id, marked.checked); await loadNudity(); }
       await refreshCommunity();
       await loadSales();
       closeSheet();

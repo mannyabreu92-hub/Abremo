@@ -1687,4 +1687,11 @@ export default {
   "You can delete your account yourself from the Me page: your profile and everything tied to it are deleted. To get a copy of your data, contact us.": "Você mesmo pode excluir sua conta na página Eu: seu perfil e tudo o que está ligado a ele são excluídos. Para receber uma cópia dos seus dados, fale conosco.",
   "To get a copy of your data or have your account deleted, contact us and we will do it.": "Para receber uma cópia dos seus dados ou excluir sua conta, fale conosco e nós faremos isso.",
   "By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.": "Ao continuar, você aceita os {terms}, incluindo a tolerância zero com conteúdo impróprio e membros abusivos.",
+  "Contains nudity": "Contém nudez",
+  "Show artwork": "Ver obra",
+  "Published, but the nudity mark could not be saved. Edit the work to add it.": "Publicada, mas não foi possível salvar a marcação de nudez. Edite a obra para adicioná-la.",
+  "The artist marked this work as containing nudity.": "O artista marcou esta obra como contendo nudez.",
+  "The artist marked this work as containing nudity. Sign in to see it.": "O artista marcou esta obra como contendo nudez. Entre para vê-la.",
+  "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Marque para nus artísticos, estudos de figura e obras semelhantes. Elas ficam desfocadas até que um membro toque em Ver obra, e não aparecem no Início, nas Batalhas de arte nem ao deslizar. Conteúdo sexualmente explícito não é permitido no Abremi.",
+  "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Você marcou esta obra como contendo nudez. Ela fica desfocada para os outros até que toquem em Ver obra.",
 };

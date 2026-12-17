@@ -884,6 +884,13 @@ export async function createSupabaseCloud(url, key) {
     async resolveDispute(id, refund, note) {
       check(await sb.rpc('resolve_dispute', { p_order: id, p_refund: refund, p_note: note || null }));
     },
+    // ——— "Contains nudity" (0044, switch nudity_filter) ———
+    async nudityIds() {
+      return (check(await sb.from('artworks').select('id').eq('contains_nudity', true)) || []).map((r) => r.id);
+    },
+    async setNudity(id, on) {
+      check(await sb.rpc('set_artwork_nudity', { p_artwork: id, p_on: Boolean(on) }));
+    },
     async setEdition(id, size) {
       check(await sb.rpc('set_edition', { p_artwork: id, p_size: size }));
     },

@@ -57,6 +57,7 @@ const P = {
   more: '<circle cx="12" cy="5.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="18.5" r="1.2"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  'eye-off': '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 4.5 10 6a17 17 0 0 1-3.2 3.7M6.6 7.6A16.6 16.6 0 0 0 2 12c1 1.5 5 6 10 6a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   folderPlus: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 11v6M9 14h6"/>',
 };
 
@@ -85,7 +86,17 @@ const uriCache = new Map();
  * Artwork as an <img>: lazy, async-decoded, never distorted. Uploaded photos are letterboxed, not cropped.
  * Grids get the small thumbnail; large views (eager or full) get the full image.
  */
+/** veil(art): '' or a short label ("Contains nudity") when the work is blurred for this viewer (set by the app). */
+/** @type {(art: any) => string} */
+let veil = () => '';
+/** @param {(art: any) => string} fn */
+export function setArtVeil(fn) { veil = fn; }
 export function ArtImage(art, { eager = false, full = false, className = '' } = {}) {
+  const label = veil(art);
+  if (label) return `<span class="art-veil">${artImg(art, { eager, full, className })}<span class="art-veil-label">${Icon('eye-off', { size: 16 })}<span>${esc(label)}</span></span></span>`;
+  return artImg(art, { eager, full, className });
+}
+function artImg(art, { eager, full, className }) {
   let src = (eager || full ? art.image : art.thumb || art.image) || '';
   if (!src) {
     const key = art.original ? `o:${art.id}` : art.id;

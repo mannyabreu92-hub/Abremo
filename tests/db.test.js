@@ -2458,6 +2458,37 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'review_sign_in'`), 'f', 'runs twice safely');
   });
 
+  // ——— 0044: "Contains nudity" ———
+  await t.test('0044: artists mark nudity on their own works; moderators on any; switch off; undo', () => {
+    const N2 = '00000000-0000-0000-0000-000000000442', NM = '00000000-0000-0000-0000-000000000443';
+    const N1 = psql(`select owner_id from artworks where owner_id is not null limit 1`); // an artist with a published work
+    psql(`insert into auth.users (id, email) values ('${N2}', 'otto@example.com'), ('${NM}', 'mod44@example.com');
+          insert into admins (user_id) values ('${NM}');
+          create temp table nw as select * from artworks where owner_id = '${N1}' limit 1;
+          update nw set id = 'u_nude_study', title = 'Figure Study', hidden = false, release_at = null; insert into artworks select * from nw;`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'nudity_filter'`), 'f', 'off until switched on');
+    assert.equal(psql(`select contains_nudity is null from artworks where id = 'u_nude_study'`), 't', 'not marked by default');
+    as(N1, `select set_artwork_nudity('u_nude_study', true)`);
+    assert.equal(as('anon', `select string_agg(id, ',') from artworks where contains_nudity and id = 'u_nude_study'`), 'u_nude_study', 'the mark is public, like the catalog');
+    fails(N2, `select set_artwork_nudity('u_nude_study', false)`, /Not your artwork/);
+    fails('anon', `select set_artwork_nudity('u_nude_study', false)`, /permission denied/);
+    try { as(N2, `update artworks set contains_nudity = false where id = 'u_nude_study'`); } catch { /* refused outright is fine too */ }
+    assert.equal(psql(`select contains_nudity from artworks where id = 'u_nude_study'`), 't');
+    as(NM, `select set_artwork_nudity('u_nude_study', false)`);
+    assert.equal(psql(`select contains_nudity from artworks where id = 'u_nude_study'`), 'f', 'a moderator can change any work');
+    fails(N1, `select set_artwork_nudity('u_missing', true)`, /not found/);
+    // Hidden works stay hidden.
+    psql(`update artworks set contains_nudity = true, hidden = true where id = 'u_nude_study'`);
+    assert.equal(as('anon', `select count(*) from artworks where contains_nudity and id = 'u_nude_study'`), '0');
+    psql(file('supabase/migrations/down/0044_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'artworks' and column_name = 'contains_nudity'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'nudity_filter'`), '0');
+    psql(file('supabase/migrations/0044_nudity_label.sql'));
+    psql(file('supabase/migrations/0044_nudity_label.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'nudity_filter'`), 'f', 'runs twice safely');
+    psql(`delete from artworks where id = 'u_nude_study'; delete from admins where user_id = '${NM}'; delete from auth.users where id in ('${N2}', '${NM}')`);
+  });
+
   // ——— 0042: block any member; delete your own account ———
   await t.test('0042: block anyone from their page, see and undo your blocks', () => {
     const X = '00000000-0000-0000-0000-000000000421', Y = '00000000-0000-0000-0000-000000000422';
@@ -2857,7 +2888,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'paid_tiers', 'purchase_interest', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2880,7 +2911,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '16');
+    assert.equal(psql('select count(*) from feature_flags'), '17');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

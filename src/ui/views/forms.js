@@ -50,8 +50,15 @@ export function validateArtistProfile({ bio = '', statement = '', website = '', 
   return '';
 }
 
-/** Edit an artwork you published: the details, plus description, size and availability. */
-export function artworkEditForm(w) {
+/** The "Contains nudity" checkbox (switch nudity_filter, 0044). name: the form field name; id: optional element id. */
+export function nudityCheckHTML(name, checked, id = '') {
+  return `<div class="nudity-check"><label class="check"><input type="checkbox" name="${esc(name)}"${id ? ` id="${esc(id)}"` : ''} value="1"${checked ? ' checked' : ''}> ${t('Contains nudity')}</label>
+    <small class="fine">${t('Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.')}</small></div>`;
+}
+
+/** Edit an artwork you published: the details, plus description, size and availability.
+ * nudity: whether the work is marked as containing nudity, or null to leave the checkbox out (switch off). */
+export function artworkEditForm(w, { nudity = null } = {}) {
   const select = (name, options, value) => `<select id="edit-${name}">${options.map(([v, label]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
   return `<form class="auth" id="artwork-edit-form" novalidate data-id="${esc(w.id)}">
     <p class="eyebrow">${t('Edit artwork')}</p>
@@ -71,6 +78,7 @@ export function artworkEditForm(w) {
       <label class="field"><span>${t('Availability')}</span>${select('availability', Object.entries(AVAILABILITY).map(([k, v]) => [k, t(v)]), w.availability || 'available')}</label>
       <label class="field"><span>${t('Price (USD)')}</span><input id="edit-price" type="number" inputmode="numeric" min="10" step="10" value="${esc(w.price)}" placeholder="${t('Needed when Available')}"></label>
     </div>
+    ${nudity === null ? '' : nudityCheckHTML('nudity', nudity, 'edit-nudity')}
     <label class="field"><span>${t('Description')}</span><textarea id="edit-description" rows="5" maxlength="${ARTWORK_LIMITS.description}" placeholder="${t('The story behind the work.')}">${esc(w.description)}</textarea>${counter('edit-description', w.description, ARTWORK_LIMITS.description)}</label>
     <p class="form-error" id="edit-error" role="alert" hidden></p>
     <div class="detail-actions">${PremiumButton('Save changes', { act: 'save-artwork' })}</div>
