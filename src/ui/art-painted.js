@@ -1643,20 +1643,6 @@ function liveOak(c, tx, by, w) {
   };
 }
 
-/** A soldier from behind carrying a heavy rucksack. */
-function rucker(c, fx, by, ht) {
-  const s = soldier(c, fx, by, ht), pack = mix(CARIB.olive, PIG.sap, 0.25);
-  return {
-    hit(x, y) {
-      const u = (x - fx) / (ht * 0.15), v = (by - ht * 0.6 - y) / (ht * 0.17);
-      if (Math.abs(u) < 1 && Math.abs(v) < 1 && u * u * u * u + v * v * v * v < 1) return c.shade(pack, u * c.L2[0] * 0.7 + (Math.abs(v - 0.55) < 0.08 ? -0.4 : 0));
-      return s.hit(x, y);
-    },
-    dir: s.dir,
-    shadow: s.shadow,
-  };
-}
-
 /** Light a scene at night from one warm lamp: everything falls into blue dark away from it. */
 function lamplit(scene, lx, ly, rad, warm) {
   return {
@@ -1852,26 +1838,52 @@ function guagua(c) {
   return { ...compose(c, bg, (x, y) => (y > H * 0.3 ? (c.n2(x * 0.01, y * 0.05) - 0.5) * 0.08 : skyDir(c)(x, y)), items, road), focal: [cx, cy - 20] };
 }
 
-/** 2013: a column of new soldiers rucking down a dirt road before sunrise. */
-function ruck(c) {
-  const hz = H * 0.44, vx = W * (c.side < 0 ? 0.6 : 0.4);
-  const sky = skyFn(c, hz, mix(PIG.payne, PIG.violet, 0.2), mix(PIG.rose, PIG.cadYellow, 0.4), 0.3);
-  const dirt = mix(PIG.ochre, PIG.rawUmber, 0.4), grass = mix(PIG.ochre, PIG.greenEarth, 0.5);
-  const items = [];
-  for (let i = 9; i >= 0; i--) {
-    const t = Math.pow((i + 1) / 10, 1.3), by = hz + 8 + t * (H * 0.9 - hz), ht = 16 + t * 100, file = i % 2 ? 1 : -1;
-    items.unshift(rucker(c, vx + file * (6 + (by - hz) * 0.16), by, ht));
-  }
-  const poles = [];
-  for (let i = 0; i < 5; i++) { const t = (i + 1) / 6, y = hz + t * t * (H - hz), x = vx - (y - hz) * 1.25 - 8; poles.push([x, y - 20 - t * 200]); items.push(line(x, y - 20 - t * 200, x, y, 0.8 + t * 2.5, mix(PIG.umber, PIG.black, 0.3))); }
-  items.push({ hit: (x, y) => { for (let i = 1; i < poles.length; i++) { const [ax, ay] = poles[i - 1], [bx, by] = poles[i]; if (x > bx && x < ax) { const t = (x - ax) / (bx - ax), sag = Math.sin(Math.PI * t) * 6; if (Math.abs(y - lerp(ay, by, t) - sag) < 0.7) return PIG.black; } } return null; }, dir: () => 0.2 });
-  const bg = (x, y) => {
-    if (y < hz) return mix(sky(x, y), PIG.cadYellow, clamp01(1 - Math.hypot(x - vx, y - hz) / 80) * 0.5);
-    const half = (y - hz) * 0.55 + 3;
-    if (Math.abs(x - vx) < half) return c.shade(dirt, (c.fbm(x * 0.05, y * 0.15) - 0.5) * 0.4 - (y - hz) / H * 0.25);
-    return c.shade(grass, (c.fbm(x * 0.03, y * 0.08) - 0.5) * 0.6 - 0.1);
+/** A soldier in profile under a heavy ruck, leaning into the march: a silhouette against the light. */
+function marcher(c, fx, by, ht, dirn, stride, col) {
+  const hipX = fx, hipY = by - ht * 0.48, shX = fx + dirn * ht * 0.09, shY = by - ht * 0.79;
+  const segs = [
+    [hipX, hipY, shX, shY, ht * 0.06], // the torso, leaning forward
+    [hipX, hipY, fx + dirn * ht * 0.17 * stride, by, ht * 0.04], // the leading leg
+    [hipX, hipY, fx - dirn * ht * 0.15 * stride, by, ht * 0.04], // the trailing leg
+    [shX, shY + ht * 0.03, fx + dirn * ht * 0.15, by - ht * 0.55, ht * 0.03], // an arm on the strap
+  ];
+  const hx = shX + dirn * ht * 0.05, hy = by - ht * 0.89, hr = ht * 0.065;
+  const rx = fx - dirn * ht * 0.06, ry = by - ht * 0.69, rw = ht * 0.11, rh = ht * 0.17;
+  return {
+    hit(x, y) {
+      if (Math.hypot(x - hx, y - hy) < hr) return col;
+      if (y < hy && Math.hypot((x - hx) / (hr * 1.35), (y - hy) / hr) < 1.05) return col; // the helmet's brim and dome
+      const u = (x - rx) / rw, v = (y - ry) / rh;
+      if (u ** 4 + v ** 4 < 1) return v < -0.75 ? mix(col, PIG.naples, 0.15) : col; // the ruck, a little light on its top edge
+      for (const [ax, ay, bx2, by2, wd] of segs) if (segDist(x, y, ax, ay, bx2, by2) < wd) return col;
+      return null;
+    },
+    dir: () => Math.PI / 2,
   };
-  return { ...compose(c, bg, (x, y) => (y < hz ? skyDir(c)(x, y) : Math.atan2(y - hz, x - vx)), items, hz), focal: [vx, hz + 50] };
+}
+
+/** 2013: a line of new soldiers under heavy rucks, crossing a rise as the sun comes up behind them. */
+function ruck(c) {
+  const dirn = c.side < 0 ? -1 : 1;
+  const crest = (x) => H * 0.7 - (dirn > 0 ? x / W : 1 - x / W) * 26 + (c.fbm(x * 0.01, 4.4, 2) - 0.5) * 12;
+  const sky = skyFn(c, H * 0.72, mix(PIG.payne, PIG.violet, 0.3), mix(PIG.cadYellow, PIG.rose, 0.35), 0.3);
+  const sunX = W * (dirn > 0 ? 0.62 : 0.38), sunY = H * 0.6;
+  const dark = mix(PIG.black, CARIB.olive, 0.25);
+  const items = [];
+  for (let i = 0; i < 7; i++) {
+    const fx = (dirn > 0 ? 18 : W - 18) + dirn * i * 44 + (c.r() - 0.5) * 8;
+    items.push(marcher(c, fx, crest(fx) + 2, 74 - i * 3 + (c.r() - 0.5) * 6, dirn, i % 2 ? 1 : -0.6, dark));
+  }
+  const bg = (x, y) => {
+    const cr = crest(x);
+    if (y < cr) {
+      const d = Math.hypot(x - sunX, y - sunY);
+      if (d < 18) return mix(PIG.cadYellow, PIG.white, 0.5);
+      return mix(sky(x, y), mix(PIG.cadYellow, PIG.naples, 0.3), clamp01(1 - d / 150) * 0.6);
+    }
+    return c.shade(mix(dark, PIG.umber, 0.4), (c.fbm(x * 0.05, y * 0.08) - 0.5) * 0.35 + (y < cr + 3 ? 0.35 : -0.1));
+  };
+  return { ...compose(c, bg, (x, y) => (y < crest(x) ? skyDir(c)(x, y) : 0.1), items, H), focal: [W * 0.5, H * 0.6] };
 }
 
 /** Cavalry scouts on a limestone ridge in Central Texas: the vehicle, a scout with binoculars, the guidon. */
@@ -2413,7 +2425,7 @@ const LIFE_MEDIA = {
   // The first set keeps exactly the media it was first shown in.
   colonial: 'paint', firstnight: 'paint', abuela: 'paint', dogtags: 'photo', twoflags: 'paint', boots: 'screenprint',
   sundaybeach: 'watercolor', malecon: 'paint', farewell: 'watercolor', formation: 'paint', twoshadows: 'mosaic', homecoming: 'paint',
-  cacao: 'watercolor', zincroof: 'gouache', apagon: 'encaustic', colmado: 'acrylic', guagua: 'pastel', ruck: 'charcoal',
+  cacao: 'watercolor', zincroof: 'gouache', apagon: 'encaustic', colmado: 'acrylic', guagua: 'pastel', ruck: 'watercolor',
   scouts: 'paint', bluebonnets: 'pastel', twoboys: 'gouache', whitecoat: 'encaustic', graduation: 'acrylic',
 };
 /** Media made with a brush by paint(): oil in one of several hands, or acrylic and gouache in their own. */
