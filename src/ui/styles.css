@@ -683,6 +683,11 @@ button.tag:hover { color: var(--text); }
 .nav { padding-top: env(safe-area-inset-top); height: calc(var(--nav-h) + env(safe-area-inset-top)); }
 .is-standalone body { overscroll-behavior-y: none; }
 .is-standalone .footer { padding-bottom: env(safe-area-inset-bottom); }
+/* iPhone app: Auctions are hidden while they are in test mode (see native.js). */
+.is-native-app a[href="#auctions"] { display: none !important; }
+/* …and Rankings takes its place in the tab bar (the website keeps Auctions there). */
+.tabbar a.tab-app-only { display: none; }
+@media (max-width: 760px) { .is-native-app .tabbar a.tab-app-only { display: grid; } }
 .is-offline .nav-tools::before { content: 'Offline'; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px 10px; margin-right: 4px; }
 
 /* Empty, skeleton, toast */
