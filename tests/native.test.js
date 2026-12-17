@@ -80,6 +80,9 @@ test('iPhone app: Shop and Auctions are hidden while sales are off', () => {
   assert.match(app, /if \(NATIVE_HIDDEN_VIEWS\.has\(name\) && isNativeApp\(\)\) return \{ name: 'discover'/, 'deep links open Discover');
   const html = text('index.html');
   for (const v of ['shop', 'auctions']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}"><svg`), `the website keeps the ${v} tab`);
+  for (const v of ['battle', 'charts']) assert.match(html, new RegExp(`<a href="#${v}" data-view="${v}" class="tab-app-only"><svg`), `the app has a ${v} tab`);
+  assert.match(css, /\.tabbar a\.tab-app-only \{ display: none; \}/, 'the website does not show the app-only tabs');
+  assert.match(css, /\.is-native-app \.tabbar a\.tab-app-only \{ display: grid; \}/);
 });
 
 test('the hidden views are exactly the selling ones', () => {
