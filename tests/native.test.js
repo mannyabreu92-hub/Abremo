@@ -217,7 +217,7 @@ test('push sender: shows the alert title, opens only app links, removes phones A
 });
 
 test('link preview (texts, social posts): an inviting title and an honest description', () => {
-  for (const f of ['index.html', '404.html']) {
+  for (const f of ['index.html']) { // 404.html is built from it
     const html = text(f);
     assert.match(html, /<meta property="og:title" content="Find the art you’ll fall in love with">/, f);
     assert.match(html, /<meta property="og:description" content="[^"]{40,160}">/, f);
