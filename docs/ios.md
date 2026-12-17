@@ -129,3 +129,26 @@ After approval you can turn the switch off. Turn it on again before each new rev
 Only needed when this folder changes (icons, permissions, plugins), not for website changes:
 download the new ZIP, run `npm install` and `npm run ios`, raise **Version** or **Build** under
 App › General in Xcode, then Archive and upload again.
+
+## Push notifications (version 1.1 and later)
+
+Members who turn on **Profile → Alerts → Push notifications on this iPhone** get the same alerts
+they see under the bell on their lock screen; tapping one opens it in the app. It is off until the
+`push_notifications` switch is on in Admin, and nothing is sent without the Apple key below.
+
+1. **Turn on push for the app.** [developer.apple.com/account/resources/identifiers](https://developer.apple.com/account/resources/identifiers/list)
+   → **app.abremi** → tick **Push Notifications** → **Save**.
+2. **Make an Apple push key.** [developer.apple.com/account/resources/authkeys/add](https://developer.apple.com/account/resources/authkeys/add)
+   → name it "Abremi push" → tick **Apple Push Notifications service (APNs)** → **Continue** → **Register**
+   → **Download** (a `.p8` file, downloadable only once) and note the **Key ID**.
+3. **Put the key in Vercel** (Project → Settings → Environment Variables, Production):
+   `APNS_KEY` = the whole text of the `.p8` file, `APNS_KEY_ID` = the Key ID. Then redeploy.
+   Never paste the key anywhere else.
+4. **Run the database step**: paste `supabase/migrations/0045_push_notifications.sql` into the
+   Supabase SQL editor and press **Run**. (Undo: `supabase/migrations/down/0045_down.sql`.)
+5. **Build version 1.1** in Codemagic (Start new build → `ios-testflight`). The build signs the app
+   with push included. Send it to App Review as usual.
+6. When 1.1 is live, turn on **push_notifications** in Admin → Features.
+
+Builds run from Xcode on a Mac use Apple's test push service: set `APNS_SANDBOX=true` in Vercel only
+while testing one, then remove it.

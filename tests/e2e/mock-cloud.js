@@ -850,6 +850,25 @@ window.__abremiCloud = async () => {
       save(db);
       return next;
     },
+    // ——— Push notifications in the iPhone app (same rules as 0045) ———
+    async registerPushDevice(token) {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.push_notifications) throw new Error('Push notifications aren’t available yet');
+      const tok = String(token || '').toLowerCase();
+      if (!/^[0-9a-f]{64,200}$/.test(tok)) throw new Error('Not a device token');
+      db.pushDevices = [...(db.pushDevices || []).filter((d) => d.token !== tok), { token: tok, user_id: user.id }];
+      save(db);
+      return true;
+    },
+    async unregisterPushDevice(token) {
+      needUser(); await wait();
+      const db = load();
+      const before = (db.pushDevices || []).length;
+      db.pushDevices = (db.pushDevices || []).filter((d) => !(d.token === String(token).toLowerCase() && d.user_id === user.id));
+      save(db);
+      return db.pushDevices.length < before;
+    },
     async contactEmail() { await wait(); return load().contactEmail || null; },
     // ——— Movements (same rules as supabase/migrations/0026_movements.sql) ———
     async movements() {

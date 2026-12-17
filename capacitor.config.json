@@ -5,7 +5,9 @@
   "server": {
     "url": "https://abremi.app",
     "errorPath": "offline.html",
-    "allowNavigation": ["abremi.app"]
+    "allowNavigation": [
+      "abremi.app"
+    ]
   },
   "ios": {
     "appendUserAgent": "AbremiApp/1",
@@ -24,6 +26,13 @@
       "style": "DARK",
       "backgroundColor": "#110F0D",
       "overlaysWebView": true
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }

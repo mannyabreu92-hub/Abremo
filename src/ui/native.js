@@ -32,3 +32,55 @@ export function initNative() {
   }
   return true;
 }
+
+// ——— Push notifications (0045, switch push_notifications) ———
+// Talks to the PushNotifications plugin through Capacitor's bridge, which the iPhone app adds to
+// every page it loads (abremi.app is loaded from the web, without Capacitor's own JavaScript).
+const PUSH = 'PushNotifications';
+const PUSH_KEY = 'abremi.push.token';
+
+/** @param {any} [cap] */
+export const pushAvailable = (cap = /** @type {any} */ (globalThis).Capacitor) =>
+  Boolean(isNativeApp() && cap?.nativePromise && cap?.addListener && (!cap.isPluginAvailable || cap.isPluginAvailable(PUSH)));
+
+/** The phone's push token when push is on for this phone, else ''. */
+export const pushToken = () => { try { return localStorage.getItem(PUSH_KEY) || ''; } catch { return ''; } };
+const savePushToken = (/** @type {string} */ t) => { try { if (t) localStorage.setItem(PUSH_KEY, t); else localStorage.removeItem(PUSH_KEY); } catch { /* private mode */ } };
+
+/**
+ * Asks iOS for permission and for this phone's push token. Resolves with the token; rejects with
+ * {denied: true} when the member says no (or said no before: then only iOS Settings can change it).
+ * @param {any} [cap]
+ */
+export async function enablePush(cap = /** @type {any} */ (globalThis).Capacitor, timeoutMs = 20000) {
+  let perm = await cap.nativePromise(PUSH, 'checkPermissions', {});
+  if (perm?.receive !== 'granted' && perm?.receive !== 'denied') perm = await cap.nativePromise(PUSH, 'requestPermissions', {});
+  if (perm?.receive !== 'granted') throw Object.assign(new Error('Notifications are off for Abremi in iPhone Settings.'), { denied: true });
+  const token = await new Promise((resolve, reject) => {
+    const subs = [];
+    const done = (/** @type {Function} */ fn, /** @type {any} */ v) => { clearTimeout(timer); subs.forEach((s) => s?.remove?.()); fn(v); };
+    const timer = setTimeout(() => done(reject, new Error('The iPhone didn’t answer. Try again.')), timeoutMs);
+    subs.push(cap.addListener(PUSH, 'registration', (/** @type {any} */ d) => (d?.value ? done(resolve, String(d.value)) : null)));
+    subs.push(cap.addListener(PUSH, 'registrationError', (/** @type {any} */ d) => done(reject, new Error(d?.error || 'Couldn’t turn on notifications.'))));
+    cap.nativePromise(PUSH, 'register', {}).catch((/** @type {any} */ e) => done(reject, e));
+  });
+  savePushToken(token);
+  return token;
+}
+
+/** Forgets this phone's token here (the server copy is removed by the caller). */
+export async function disablePush(cap = /** @type {any} */ (globalThis).Capacitor) {
+  const token = pushToken();
+  savePushToken('');
+  try { await cap?.nativePromise?.(PUSH, 'unregister', {}); } catch { /* already off */ }
+  return token;
+}
+
+/** Tapping a push opens its link (only pages inside the app; '' opens Home). */
+export function onPushTap(/** @type {(link: string) => void} */ open, cap = /** @type {any} */ (globalThis).Capacitor) {
+  if (!pushAvailable(cap)) return;
+  cap.addListener(PUSH, 'pushNotificationActionPerformed', (/** @type {any} */ a) => {
+    const link = String(a?.notification?.data?.link ?? '').replace(/^#\/?/, '');
+    if (/^[\w\-/?=&%.]{0,200}$/.test(link) && !link.includes('..')) open(link);
+  });
+}

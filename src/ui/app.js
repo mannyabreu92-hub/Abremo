@@ -19,7 +19,7 @@ import { validateUpload, priceOrNull, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
-import { initNative, isNativeApp, NATIVE_HIDDEN_VIEWS } from './native.js';
+import { initNative, isNativeApp, NATIVE_HIDDEN_VIEWS, pushAvailable, pushToken, enablePush, disablePush, onPushTap } from './native.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
@@ -4017,10 +4017,38 @@ function alertsCardHTML() {
     <h3 class="sub-head">${t('Choose what you’re told about')}</h3>
     <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => (k !== 'weekly_email' || alertPrefs?.weekly_email_available) && (k !== 'instant_email' || alertPrefs?.instant_email_available)).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
       <span><b>${t(label)}</b><small>${t(note)}</small></span></label>`).join('')}</div>
+    ${pushOffered() ? `<label class="check alert-option"><input type="checkbox" data-push ${pushToken() ? 'checked' : ''}>
+      <span><b>${t('Push notifications on this iPhone')}</b><small>${t('Your alerts also appear on the lock screen. Tap one to open it here.')}</small></span></label>` : ''}
     <p class="fine">${t('Messages, orders, sales and plan updates are always sent. Alerts appear under the bell.')}</p>
   </section>`;
 }
+// ——— Push notifications in the iPhone app (0045, switch push_notifications) ———
+const pushOffered = () => Boolean(me && cloud?.registerPushDevice && featureOn('push_notifications') && pushAvailable());
+let pushRefreshed = false;
+/** Once per visit: tell the server this phone still wants pushes (iOS can change the token). */
+async function refreshPush() {
+  if (pushRefreshed || !pushOffered() || !pushToken()) return;
+  pushRefreshed = true;
+  try { await cloud.registerPushDevice(await enablePush()); } catch { /* try again next visit */ }
+}
+async function stopPushHere() {
+  const token = await disablePush().catch(() => '');
+  if (token) await cloud?.unregisterPushDevice?.(token).catch(() => {});
+}
 function bindAlertsCard(root) {
+  const push = root.querySelector('#alerts-card input[data-push]');
+  push?.addEventListener('change', async () => {
+    const on = push.checked;
+    push.disabled = true;
+    try {
+      if (on) { await cloud.registerPushDevice(await enablePush()); toast(t('Push notifications are on for this iPhone'), { force: true }); }
+      else { await stopPushHere(); toast(t('Push notifications are off for this iPhone'), { force: true }); }
+    } catch (e) {
+      push.checked = !on;
+      if (on) await disablePush().catch(() => {});
+      toast(e?.denied ? t('Notifications are off for Abremi in iPhone Settings. Turn them on there, then try again.') : t('Couldn’t turn on notifications. Try again.'), { force: true });
+    } finally { push.disabled = false; }
+  });
   for (const box of root.querySelectorAll('#alerts-card input[data-alert]')) {
     box.addEventListener('change', async () => {
       const k = box.dataset.alert;
@@ -4045,6 +4073,7 @@ async function loadNotifications() {
   try {
     serverNotifications = await cloud.notifications();
     updateNotificationDot();
+    refreshPush();
     if (!$('#notifications').hidden) renderNotifications(); // arrived while the list is open
   } catch { /* older database */ }
 }
@@ -4368,6 +4397,7 @@ async function signedIn(user) {
 }
 
 async function signOut() {
+  await stopPushHere(); // this phone stops getting the account's alerts
   try { await cloud.signOut(); } catch { /* already signed out */ }
   signedOut();
   toast('Signed out', { force: true });
@@ -6151,6 +6181,7 @@ setInterval(() => {
   }
 }, 1000);
 initNative();
+onPushTap((link) => { location.hash = link; });
 pwa = initPWA({
   toast,
   report: (message) => reportError(message, 'pwa'),

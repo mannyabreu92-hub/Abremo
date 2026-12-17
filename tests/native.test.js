@@ -96,3 +96,122 @@ test('iPhone app: the Shop page leaves out auctions (switch, "ending soon", the 
   assert.match(app, /\$\{app \? '' : shopSwitch\('shop'\)\}/);
   assert.match(app, /app \? t\('Buy directly from the artist or make an offer\.'\)/);
 });
+
+// ——— Push notifications (0045) ———
+import { pushAvailable, enablePush, disablePush, pushToken, onPushTap } from '../src/ui/native.js';
+import { pushConfig, apnsToken, pushPayload, goneToken, drainPush } from '../api/_push.js';
+import { generateKeyPairSync, createVerify } from 'node:crypto';
+
+/** A stand-in for Capacitor's bridge inside the iPhone app. */
+function fakeBridge({ permission = 'prompt', grant = 'granted', token = 'ab'.repeat(32), fail = '' } = {}) {
+  const listeners = {};
+  const calls = [];
+  const cap = {
+    isNativePlatform: () => true,
+    isPluginAvailable: (n) => n === 'PushNotifications',
+    nativePromise: async (plugin, method) => {
+      calls.push(`${plugin}.${method}`);
+      if (method === 'checkPermissions') return { receive: permission };
+      if (method === 'requestPermissions') return { receive: grant };
+      if (method === 'register') setTimeout(() => (fail ? listeners.registrationError?.({ error: fail }) : listeners.registration?.({ value: token })), 1);
+      return {};
+    },
+    addListener: (plugin, ev, cb) => { listeners[ev] = cb; return { remove: () => { delete listeners[ev]; } }; },
+  };
+  return { cap, calls, listeners };
+}
+const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+
+test('push: asks iOS once, keeps the token on this phone, forgets it when turned off', async () => {
+  globalThis.localStorage = memStorage();
+  const { cap, calls } = fakeBridge();
+  globalThis.Capacitor = cap;
+  try {
+    assert.equal(pushAvailable(cap), true);
+    assert.equal(pushAvailable({}), false, 'no bridge: not offered');
+    assert.equal(await enablePush(cap), 'ab'.repeat(32));
+    assert.deepEqual(calls, ['PushNotifications.checkPermissions', 'PushNotifications.requestPermissions', 'PushNotifications.register']);
+    assert.equal(pushToken(), 'ab'.repeat(32));
+    assert.equal(await disablePush(cap), 'ab'.repeat(32));
+    assert.equal(pushToken(), '');
+  } finally { delete globalThis.Capacitor; }
+});
+
+test('push: a "no" from the member, or a registration error, is reported and nothing is kept', async () => {
+  globalThis.localStorage = memStorage();
+  await assert.rejects(enablePush(fakeBridge({ grant: 'denied' }).cap), (e) => e.denied === true);
+  const denied = fakeBridge({ permission: 'denied' });
+  await assert.rejects(enablePush(denied.cap), (e) => e.denied === true);
+  assert.ok(!denied.calls.includes('PushNotifications.requestPermissions'), 'iOS asks only once; after that, Settings');
+  await assert.rejects(enablePush(fakeBridge({ fail: 'no aps-environment' }).cap), /aps-environment/);
+  assert.equal(pushToken(), '');
+});
+
+test('push: tapping a notification opens only links inside the app', () => {
+  const { cap, listeners } = fakeBridge();
+  globalThis.Capacitor = cap;
+  try {
+    const opened = [];
+    onPushTap((l) => opened.push(l), cap);
+    listeners.pushNotificationActionPerformed({ notification: { data: { link: 'art/w12' } } });
+    listeners.pushNotificationActionPerformed({ notification: { data: { link: 'https://evil.example' } } });
+    listeners.pushNotificationActionPerformed({ notification: { data: { link: 'javascript:alert(1)' } } });
+    listeners.pushNotificationActionPerformed({ notification: { data: {} } });
+    assert.deepEqual(opened, ['art/w12', '']);
+  } finally { delete globalThis.Capacitor; }
+});
+
+test('iOS project: push entitlement, token forwarding, plugin installed', () => {
+  assert.match(text('ios/App/App/App.entitlements'), /<key>aps-environment<\/key>\s*<string>production<\/string>/);
+  assert.equal((text('ios/App/App.xcodeproj/project.pbxproj').match(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g) || []).length, 2, 'Debug and Release');
+  const delegate = text('ios/App/App/AppDelegate.swift');
+  assert.match(delegate, /didRegisterForRemoteNotificationsWithDeviceToken[\s\S]*capacitorDidRegisterForRemoteNotifications/);
+  assert.match(delegate, /didFailToRegisterForRemoteNotificationsWithError[\s\S]*capacitorDidFailToRegisterForRemoteNotifications/);
+  assert.match(text('ios/App/CapApp-SPM/Package.swift'), /CapacitorPushNotifications/);
+  assert.match(json('package.json').dependencies['@capacitor/push-notifications'], /^\d+\.\d+\.\d+$/, 'exact version');
+});
+
+test('push sender: off without the Apple key; the token Apple checks is ES256 and stable for 30 minutes', () => {
+  assert.equal(pushConfig({}).configured, false);
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const cfg = pushConfig({ APNS_KEY: pem.replace(/\n/g, '\\n'), APNS_KEY_ID: 'KEY1234567', SUPABASE_URL: 'https://x.supabase.co/', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+  assert.equal(cfg.configured, true);
+  assert.equal(cfg.teamId, '98UN68ZLF5');
+  assert.equal(cfg.topic, 'app.abremi');
+  assert.equal(cfg.host, 'https://api.push.apple.com');
+  const t0 = Date.UTC(2026, 0, 1, 10, 0, 5);
+  const jwt = apnsToken(cfg, t0);
+  const [h, b, s] = jwt.split('.');
+  assert.deepEqual(JSON.parse(Buffer.from(h, 'base64url')), { alg: 'ES256', kid: 'KEY1234567' });
+  assert.deepEqual(JSON.parse(Buffer.from(b, 'base64url')), { iss: '98UN68ZLF5', iat: Date.UTC(2026, 0, 1, 10, 0, 0) / 1000 });
+  assert.ok(createVerify('sha256').update(`${h}.${b}`).verify({ key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
+  assert.equal(apnsToken(cfg, t0 + 20 * 60e3).split('.')[1], b, 'same token within the half hour');
+});
+
+test('push sender: shows the alert title, opens only app links, removes phones Apple rejects', async () => {
+  assert.deepEqual(pushPayload({ title: 'New work from Ana', link: 'art/w1' }), { aps: { alert: { title: 'Abremi', body: 'New work from Ana' }, sound: 'default' }, link: 'art/w1' });
+  assert.equal(pushPayload({ title: 'x', link: '#profile' }).link, 'profile');
+  assert.equal(pushPayload({ title: 'x', link: 'javascript:alert(1)' }).link, '');
+  assert.equal(pushPayload({ title: 'x', link: 'https://evil.example/' }).link, '');
+  assert.ok(goneToken(410, '') && goneToken(400, 'BadDeviceToken') && !goneToken(429, 'TooManyRequests'));
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const env = { APNS_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }), APNS_KEY_ID: 'K', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' };
+  const rpcs = [];
+  const fetchImpl = async (url, init) => {
+    const name = url.split('/').pop();
+    rpcs.push([name, JSON.parse(init.body), init.headers.apikey]);
+    const body = name === 'claim_push_batch' ? [{ title: 'Hi', link: '#/', tokens: ['aa', 'bb'] }, { title: 'Yo', link: '#/x', tokens: ['cc'] }] : 1;
+    return { ok: true, text: async () => JSON.stringify(body) };
+  };
+  const sent = [];
+  let closed = false;
+  const sender = () => ({ send: async (tok, p) => { sent.push([tok, p.aps.alert.body]); return tok === 'bb' ? { status: 410, reason: 'Unregistered' } : { status: 200, reason: '' }; }, close: () => { closed = true; } });
+  assert.deepEqual(await drainPush({ fetchImpl, env, sender }), { configured: true, sent: 2, failed: 1, dropped: 1 });
+  assert.deepEqual(sent, [['aa', 'Hi'], ['bb', 'Hi'], ['cc', 'Yo']]);
+  assert.ok(closed);
+  assert.deepEqual(rpcs.map((r) => r[0]), ['claim_push_batch', 'drop_push_devices']);
+  assert.deepEqual(rpcs[1][1], { p_tokens: ['bb'] });
+  assert.ok(rpcs.every((r) => r[2] === 'srv'), 'server key only');
+  assert.deepEqual(await drainPush({ fetchImpl: async () => { throw new Error('no calls'); }, env: {} }), { configured: false, sent: 0, failed: 0, dropped: 0 });
+});

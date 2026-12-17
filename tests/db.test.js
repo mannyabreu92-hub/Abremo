@@ -2458,6 +2458,53 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'review_sign_in'`), 'f', 'runs twice safely');
   });
 
+  // ——— 0045: push notifications on the iPhone app ———
+  await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
+    const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
+    const tok = 'ab'.repeat(32), tok2 = 'cd'.repeat(32);
+    psql(`insert into auth.users (id, email) values ('${P1}', 'pia@example.com'), ('${P2}', 'pat@example.com')`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'push_notifications'`), 'f', 'off until switched on');
+    fails(P1, `select register_push_device('${tok}')`, /aren’t available yet/);
+    psql(`update feature_flags set enabled = true where key = 'push_notifications'`);
+    fails('anon', `select register_push_device('${tok}')`, /permission denied/);
+    fails(P1, `select register_push_device('not-a-token')`, /Not a device token/);
+    as(P1, `select register_push_device('${tok.toUpperCase()}')`);
+    as(P1, `select register_push_device('${tok}')`); // twice is fine
+    assert.equal(psql(`select count(*) || ':' || min(user_id::text) from push_devices`), `1:${P1}`);
+    noRowsFor(P1, `select count(*) from push_devices`);
+    noRowsFor(P1, `select count(*) from push_queue`);
+    // Only members with a phone get pushes.
+    psql(`insert into notifications (user_id, kind, title, link) values ('${P1}', 'test', 'New admiration', '#/a/1'), ('${P2}', 'test', 'Not pushed', '')`);
+    assert.equal(psql(`select string_agg(title, ',') from push_queue`), 'New admiration');
+    fails(P1, `select claim_push_batch(10)`, /permission denied/);
+    fails('anon', `select drop_push_devices(array['${tok}'])`, /permission denied/);
+    const batch = JSON.parse(as('service_role', `select claim_push_batch(10)`));
+    assert.deepEqual(batch.map((b) => [b.title, b.link, b.tokens]), [['New admiration', '#/a/1', [tok]]]);
+    assert.deepEqual(JSON.parse(as('service_role', `select claim_push_batch(10)`)), [], 'each alert is pushed once');
+    assert.equal(psql(`select count(*) from push_queue where title <> ''`), '0', 'nothing personal is kept once sent');
+    // The phone moves to another member; only its new owner can remove it.
+    as(P2, `select register_push_device('${tok}')`);
+    assert.equal(psql(`select user_id from push_devices where token = '${tok}'`), P2);
+    assert.equal(as(P1, `select unregister_push_device('${tok}')`), 'f');
+    as(P2, `select register_push_device('${tok2}')`);
+    assert.equal(as(P2, `select unregister_push_device('${tok2}')`), 't');
+    // At most 20 pushes per member per day.
+    psql(`insert into notifications (user_id, kind, title) select '${P2}', 'test', 'n' || g from generate_series(1, 25) g`);
+    assert.equal(psql(`select count(*) from push_queue where user_id = '${P2}'`), '20');
+    assert.equal(as('service_role', `select drop_push_devices(array['${tok}'])`), '1');
+    assert.equal(psql(`select kick_push()`), 'f', 'without pg_net nothing is called');
+    psql(`update feature_flags set enabled = false where key = 'push_notifications'`);
+    assert.deepEqual(JSON.parse(as('service_role', `select claim_push_batch(10)`)), [], 'switch off: nothing sent');
+    psql(file('supabase/migrations/down/0045_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('push_devices', 'push_queue')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'push_notifications'`), '0');
+    psql(`insert into notifications (user_id, kind, title) values ('${P1}', 'test', 'still works')`);
+    psql(file('supabase/migrations/0045_push_notifications.sql'));
+    psql(file('supabase/migrations/0045_push_notifications.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'push_notifications'`), 'f', 'runs twice safely');
+    psql(`delete from notifications where user_id in ('${P1}', '${P2}'); delete from auth.users where id in ('${P1}', '${P2}')`);
+  });
+
   // ——— 0044: "Contains nudity" ———
   await t.test('0044: artists mark nudity on their own works; moderators on any; switch off; undo', () => {
     const N2 = '00000000-0000-0000-0000-000000000442', NM = '00000000-0000-0000-0000-000000000443';
@@ -2888,7 +2935,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2911,7 +2958,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '17');
+    assert.equal(psql('select count(*) from feature_flags'), '18');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
