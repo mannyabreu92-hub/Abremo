@@ -132,7 +132,7 @@ const step = (name) => console.log(`✓ ${name}`);
   // A Life in Pictures: its own row on Discover, and a wall text on each work.
   await page.goto(BASE + '#discover');
   await page.waitForSelector('.discover-row[data-row="life"]');
-  assert.equal(await page.locator('.discover-row[data-row="life"] .art-card').count(), 12);
+  assert.equal(await page.locator('.discover-row[data-row="life"] .art-card').count(), 23);
   assert.match(await page.locator('.discover-row[data-row="life"]').textContent(), /A Life in Pictures/);
   await openWork('w36');
   assert.equal((await page.locator('.artwork-page #modal-title').textContent()).trim(), 'Formation, 0500');

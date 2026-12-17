@@ -114,6 +114,10 @@ test('Originals are made in many media, not all in oil: prints, drawings, waterc
     glass: /stroke="#1d1a17" stroke-width="2.6"/, // lead between the panes
     collage: /feDropShadow/, // paper laid over paper
     photo: /href="data:image\/bmp;base64,/, // continuous tone
+    pastel: /<g data-medium="pastel" filter="url\(#[^)]+t\)">/, // chalk caught on the paper's tooth
+    encaustic: /feFuncR type="discrete"[\s\S]*feSpecularLighting/, // pooled wax with a glossy surface
+    acrylic: /<path d="M[^"]+" stroke="#[0-9a-f]{6}" stroke-width/, // opaque brush strokes
+    gouache: /<path d="M[^"]+" stroke="#[0-9a-f]{6}" stroke-width/,
   };
   for (const [m, re] of Object.entries(sign)) {
     assert.ok((by[m] || []).length >= 20, `${m}: ${(by[m] || []).length} works`);
@@ -126,11 +130,13 @@ test('Originals are made in many media, not all in oil: prints, drawings, waterc
     }
   }
   assert.ok(by.paint.length / works.length < 0.4, `${by.paint.length} of ${works.length} are oil paintings`);
-  // Oil works are painted; photographs are photographs.
-  assert.ok(works.filter((w) => w.category === 'oil').every((w) => mediumFor(w) === 'paint'));
+  // Oil works are painted (in oil, acrylic, gouache or hot wax); photographs are photographs.
+  assert.ok(works.filter((w) => w.category === 'oil').every((w) => ['paint', 'acrylic', 'gouache', 'encaustic'].includes(mediumFor(w))));
   assert.ok(works.filter((w) => w.category === 'photography').every((w) => mediumFor(w) === 'photo'));
   // Two flags keep their colours.
   assert.equal(mediumFor(works.find((w) => w.scene === 'twoflags')), 'paint');
+  // No single medium dominates the collection.
+  assert.ok(Object.keys(by).length >= 13, Object.keys(by).join(', '));
 });
 
 test('Originals are dealt their scenes in turn: neighbours in a movement never share a scene, and repeats come at another time of day', async () => {
@@ -160,13 +166,16 @@ test('A Life in Pictures: each work of the series is in the catalog once, opens 
     assert.equal(w.title, entry.title);
     assert.equal(w.style, entry.style);
     assert.ok(hasLifeScene(w), `${entry.scene} has a painted scene`);
-    assert.ok(w.variant < 6, `${entry.title} is among the first works of ${entry.style}`);
+    const ofStyle = LIFE_SERIES.filter((e) => e.style === entry.style).length;
+    assert.ok(w.variant < ofStyle + 5, `${entry.title} is among the first works of ${entry.style}`);
     assert.notEqual(w.category, 'street');
     assert.notEqual(w.category, 'sculpture');
     assert.equal(w.price, null, 'no price on an Original');
     const svg = paintedSVG(w);
     assert.match(svg, /^<svg /);
     assert.ok(svg.length > (mediumFor(w) === 'paint' ? 20000 : 8000), `${entry.title} is fully made`);
+    assert.ok(svg.length < 140_000, `${entry.title} is ${svg.length} bytes`);
+    assert.doesNotMatch(svg.replace(/base64,[^"]+/g, ''), /undefined|NaN|Infinity/, entry.title);
   }
   // Every other work is untouched by the series.
   assert.ok(works.filter((w) => !w.series).every((w) => !w.scene && !w.story));
@@ -178,4 +187,18 @@ test('A Life in Pictures: the wall texts name no one and are translated into eve
     for (const [lang, dict] of Object.entries({ es, fr, pt, zh })) assert.ok(dict[entry.story], `${lang}: ${entry.title}`);
   }
   for (const dict of [es, fr, pt, zh]) assert.ok(dict['From the series A Life in Pictures']);
+});
+
+test('A Life in Pictures, second set: each work is made in its own medium, and the first twelve are unchanged', () => {
+  const works = originalsCatalog(catalog).artworks;
+  const m = (scene) => mediumFor(works.find((w) => w.scene === scene));
+  // The first set keeps the media it was first shown in (the home page hero among them).
+  assert.deepEqual(['colonial', 'malecon', 'firstnight', 'twoshadows', 'homecoming', 'boots', 'dogtags', 'farewell'].map(m),
+    ['paint', 'paint', 'paint', 'mosaic', 'paint', 'screenprint', 'photo', 'watercolor']);
+  // The second set covers the new media.
+  const second = ['cacao', 'zincroof', 'apagon', 'colmado', 'guagua', 'ruck', 'scouts', 'bluebonnets', 'twoboys', 'whitecoat', 'graduation'];
+  const media = new Set(second.map(m));
+  for (const want of ['watercolor', 'gouache', 'encaustic', 'acrylic', 'pastel', 'charcoal', 'paint']) assert.ok(media.has(want), want);
+  // Places and years are named; people are not.
+  for (const e of LIFE_SERIES) assert.doesNotMatch(e.title, /Manny|Oscar|Abreu/i);
 });

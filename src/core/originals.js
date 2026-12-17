@@ -29,7 +29,9 @@ export const moodOf = (style) => MOODS[style] || 'Wonder';
 
 /**
  * A life in pictures: a series of Originals drawn from the founder's own story (growing up in
- * Santo Domingo, young fatherhood, service in the U.S. Army, and the Caribbean that stays with you).
+ * Santo Domingo and the campo of Yamasá, young fatherhood and two boys, service in the U.S. Army as a
+ * cavalry scout in Central Texas, a father who was a doctor and a professor, a university degree, and
+ * the Caribbean that stays with you).
  * Each has its own scene in the painter (`scene`), a time of day (`light`) and a short wall text
  * (`story`, English; translated in src/i18n). No names are used. They take the place of the first
  * works of their movement in the catalog, so they open each movement's row.
@@ -59,6 +61,30 @@ export const LIFE_SERIES = Object.freeze([
     story: 'Two flags folded into one picture: the island where it all began and the country served in uniform. Neither one cancels the other.' },
   { scene: 'sundaybeach', title: 'Domingo en Boca Chica', style: 'Pop Art', category: 'digital', light: 'day',
     story: 'Sunday at Boca Chica: striped umbrellas, warm water and the whole family under the palms. The island always calls you back.' },
+  // The second set: the campo in Yamasá, Santo Domingo in the nineties and early 2000s, the Army years in
+  // Central Texas, two boys, a father to be proud of, and a degree. Each is made in its own medium.
+  { scene: 'cacao', title: 'Cacao Hills of Yamasá', style: 'Realism', category: 'illustration', light: 'golden',
+    story: 'In the hills of Yamasá the cacao pods ripen red and gold right on the trunk. Red earth on your shoes, beans drying in the sun, and a quiet that stays with you.' },
+  { scene: 'zincroof', title: 'Rain on a Zinc Roof', style: 'Expressionism', category: 'illustration', light: 'overcast',
+    story: 'Afternoon rain drumming on the zinc roof of a little painted house in the campo. Everybody out on the porch, nobody in a hurry, the hills going soft and green behind the water.' },
+  { scene: 'apagon', title: 'Apagón, 1996', style: 'Realism', category: 'mixed', light: 'dusk',
+    story: 'The lights go out again, so the whole block moves outside. A lamp on the table, dominoes slapping down, the radio on batteries, and the stars brighter than they ever are with the power on.' },
+  { scene: 'colmado', title: 'The Colmado on the Corner', style: 'Pop Art', category: 'digital', light: 'day',
+    story: 'The corner colmado in the late nineties: plantains hanging by the door, bachata on the radio, a motoconcho waiting out front. Everything you needed was a shout across the street.' },
+  { scene: 'guagua', title: 'Carro Público, 2003', style: 'Futurism', category: 'digital', light: 'day',
+    story: 'Six people in a car made for four, windows down, merengue up, the city flying past on the avenida. Santo Domingo in the early 2000s moved fast and close together.' },
+  { scene: 'ruck', title: 'Ruck March, 2013', style: 'Expressionism', category: 'illustration', light: 'dawn',
+    story: 'A column of new soldiers with heavy rucks on a dirt road before sunrise. Every mile is one you did not know you had in you.' },
+  { scene: 'scouts', title: 'Scouts Out, Central Texas', style: 'Realism', category: 'oil', light: 'dusk',
+    story: 'Cavalry scouts on a limestone ridge in Central Texas, live oaks below and the whole sky going orange. Out front, eyes open, first to see what is coming.' },
+  { scene: 'bluebonnets', title: 'Bluebonnets by the Tank Trail', style: 'Impressionism', category: 'ai', light: 'day',
+    story: 'Spring in Central Texas: bluebonnets right up to the edge of the tank trail. Even the hardest training ground blooms for a few weeks a year.' },
+  { scene: 'twoboys', title: 'Two Boys, One Backyard', style: 'Impressionism', category: 'illustration', light: 'golden',
+    story: 'Two boys, one ball and a whole Saturday. Being their dad means being outnumbered, worn out and happier than you ever planned to be.' },
+  { scene: 'whitecoat', title: 'My Father’s White Coat', style: 'Realism', category: 'mixed', light: 'golden',
+    story: 'A white coat on the hook, a stethoscope over it, lecture notes on the desk. A father who healed people and taught others to do the same, and a son who still stands a little taller saying so.' },
+  { scene: 'graduation', title: 'The Day They Called My Name', style: 'Pop Art', category: 'digital', light: 'day',
+    story: 'Caps in the air and the family in the stands. A university degree earned the long way, one late night at a time, and worth every one of them.' },
 ]);
 
 /** Which catalog work each life-series entry replaces: the first unused painted work of its movement. */
