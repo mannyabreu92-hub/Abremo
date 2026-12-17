@@ -215,3 +215,12 @@ test('push sender: shows the alert title, opens only app links, removes phones A
   assert.ok(rpcs.every((r) => r[2] === 'srv'), 'server key only');
   assert.deepEqual(await drainPush({ fetchImpl: async () => { throw new Error('no calls'); }, env: {} }), { configured: false, sent: 0, failed: 0, dropped: 0 });
 });
+
+test('link preview (texts, social posts): an inviting title and an honest description', () => {
+  for (const f of ['index.html']) { // 404.html is built from it
+    const html = text(f);
+    assert.match(html, /<meta property="og:title" content="Find the art you’ll fall in love with">/, f);
+    assert.match(html, /<meta property="og:description" content="[^"]{40,160}">/, f);
+    assert.match(html, /<meta property="og:image" content="https:\/\/abremi\.app\/brand\/share\.png">/, f);
+  }
+});
