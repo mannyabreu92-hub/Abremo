@@ -1,7 +1,7 @@
 // The other media an Abremi Original can be made in. paint() in art-painted.js builds a canvas stroke
 // by stroke, the way an oil painter works. The renderers here take the same scene (a colour at every
 // point, a flow direction and a focal point) and make it the way a printmaker, a draughtsman, a
-// watercolourist, a mosaicist, a glazier, a collagist or a photographer would, so the collection
+// watercolourist, a mosaicist, a glazier, a collagist, a pastellist, an encaustic painter or a photographer would, so the collection
 // holds many kinds of work instead of one kind of paint.
 // Everything is deterministic: it draws only on the work's own random stream (c.r).
 
@@ -139,6 +139,7 @@ function charcoal(c, scene, id, T) {
   const base = -0.95 + (r() - 0.5) * 0.5;
   const lines = ['', '', ''];
   for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) {
+    if (lines[0].length + lines[1].length + lines[2].length > 48000) break; // a very dark sheet: enough hatching
     const px = x + (r() - 0.5) * 5, py = y + (r() - 0.5) * 5, d = 1 - f.n(px, py);
     if (d < 0.42 || r() > (d - 0.42) * 1.5) continue;
     const a = base + (r() - 0.5) * 0.12, len = 8 + r() * 9, w = d > 0.82 ? 2 : d > 0.62 ? 1 : 0;
@@ -373,7 +374,102 @@ function photo(c, scene, id, T) {
   return { defs, body };
 }
 
-export const MEDIA = { screenprint, linocut, charcoal, watercolor, mosaic, glass, collage, photo };
+// ——— Soft pastel ———
+// Chalk on a sheet of toned paper. Broad strokes laid with the side of the stick, smudged together
+// with a finger underneath, then sharper strokes with the tip where the eye should land. The paper's
+// tooth catches the chalk, so its colour shows through everywhere.
+function pastel(c, scene, id, T) {
+  const { r } = c, f = field(scene, 4, T.lum), g = field(scene, 16, T.lum), seed = R(r() * 999);
+  const papers = [[82, 78, 92], [150, 132, 108], [60, 68, 78], [178, 162, 136], [96, 64, 56]];
+  const paper = papers[Math.floor(r() * papers.length)];
+  const [fx, fy] = scene.focal;
+  const chalky = (col) => lift(sat(col, 1.15), 0.06);
+  const q = (v) => Math.min(255, Math.max(0, Math.round(v / 20) * 20));
+  const groups = new Map();
+  const put = (col, d) => { const k = T.hex(chalky(col).map(q)); groups.set(k, (groups.get(k) || '') + d); };
+  // The smudged underlayer.
+  let smudge = '';
+  for (let j = 0; j < g.gh; j++) for (let i = 0; i < g.gw; i++) smudge += `<rect x="${i * 16 - 5}" y="${j * 16 - 5}" width="26" height="26" fill="${T.hex(chalky(g.col[j * g.gw + i]))}"/>`;
+  // A chalk mark in whole pixels, to keep the sheet light.
+  const mark = (x, y, a, len, wd) => {
+    // A short, blunt-ended bar, a little narrower where the stick lifts off.
+    const ca = Math.cos(a), sa = Math.sin(a), nx = -sa * wd / 2, ny = ca * wd / 2, hl = len / 2;
+    const x0 = x - ca * hl, y0 = y - sa * hl, x1 = x + ca * hl, y1 = y + sa * hl;
+    return `M${R(x0 + nx)} ${R(y0 + ny)}L${R(x1 + nx * 0.6)} ${R(y1 + ny * 0.6)}L${R(x1 - nx * 0.6)} ${R(y1 - ny * 0.6)}L${R(x0 - nx)} ${R(y0 - ny)}Z`;
+  };
+  const angleAt = (x, y) => {
+    const gx = f.n(x + 4, y) - f.n(x - 4, y), gy = f.n(x, y + 4) - f.n(x, y - 4);
+    return Math.hypot(gx, gy) > 0.12 ? Math.atan2(gx, -gy) : scene.dir(x, y);
+  };
+  // Side strokes: wide and short, over the whole sheet.
+  for (let y = 0; y < H + 8; y += 10) for (let x = 0; x < W + 8; x += 10) {
+    const px = x + (r() - 0.5) * 10, py = y + (r() - 0.5) * 10;
+    put(f.c(px, py), mark(px, py, angleAt(px, py) + (r() - 0.5) * 0.4, 16 + r() * 10, 6 + r() * 4));
+  }
+  // Tip strokes: thin and many near the focal point, a few elsewhere.
+  for (let i = 0; i < 1200; i++) {
+    const near = r() < 0.6, a0 = r() * Math.PI * 2, d0 = Math.abs((r() + r() - 1)) * 120;
+    const px = near ? fx + Math.cos(a0) * d0 : r() * W, py = near ? fy + Math.sin(a0) * d0 * 1.2 : r() * H;
+    if (!near && r() < 0.5) continue;
+    put(f.c(px, py), mark(px, py, angleAt(px, py) + (r() - 0.5) * 0.25, 6 + r() * 7, 1.3 + r() * 1.5));
+  }
+  // The last touches: the lightest lights, pressed hard.
+  for (let i = 0; i < 260; i++) {
+    const px = r() * W, py = r() * H;
+    if (f.n(px, py) < 0.85) continue;
+    put(lift(f.c(px, py), 0.35), mark(px, py, angleAt(px, py), 5 + r() * 6, 1.6 + r()));
+  }
+  let strokes = '';
+  for (const [k, d] of groups) strokes += `<path d="${d}" fill="${k}"/>`;
+  const defs = `<filter id="${id}s" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter>`
+    + `<filter id="${id}t" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${seed}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -.25" result="tooth"/><feComposite in="SourceGraphic" in2="tooth" operator="in"/></filter>`
+    + grainFilter(`${id}n`, seed, 0.7);
+  const body = `<rect x="-10" y="-10" width="${W + 20}" height="${H + 20}" fill="${T.hex(paper)}"/>`
+    + `<g filter="url(#${id}s)" opacity=".9">${smudge}</g>`
+    + `<g data-medium="pastel" filter="url(#${id}t)">${strokes}</g>`
+    + grainRect(`${id}n`, 0.1, 'soft-light');
+  return { defs, body };
+}
+
+// ——— Encaustic ———
+// Pigment in hot beeswax, brushed on in layers and fused with heat: colour pools into soft-edged
+// shapes, the surface is glossy and uneven, the wax warms everything a little toward amber, and
+// lines are scratched back into it.
+function encaustic(c, scene, id, T) {
+  const { r } = c, f = field(scene, 5, T.lum), seed = R(r() * 999);
+  const lv = (n) => Array.from({ length: n }, (_, i) => f1(0.04 + (0.94 * i) / (n - 1))).join(' ');
+  const defs = `<image id="${id}a" href="${bmp(f)}" x="-6" y="-6" width="${W + 12}" height="${H + 12}" preserveAspectRatio="none"/>`
+    + `<filter id="${id}w" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="b"/>`
+    + `<feComponentTransfer in="b" result="p"><feFuncR type="discrete" tableValues="${lv(7)}"/><feFuncG type="discrete" tableValues="${lv(7)}"/><feFuncB type="discrete" tableValues="${lv(6)}"/></feComponentTransfer>`
+    + `<feTurbulence type="fractalNoise" baseFrequency=".024" numOctaves="3" seed="${seed}" result="t"/><feDisplacementMap in="p" in2="t" scale="12" xChannelSelector="R" yChannelSelector="G" result="d"/>`
+    + `<feGaussianBlur in="d" stdDeviation=".8" result="soft"/>`
+    + `<feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="2" seed="${seed + 7}" result="h"/>`
+    + `<feSpecularLighting in="h" surfaceScale="3" specularConstant=".6" specularExponent="30" lighting-color="#fff3d8" result="sp"><feDistantLight azimuth="${c.azimuth}" elevation="48"/></feSpecularLighting>`
+    + `<feComposite in="soft" in2="sp" operator="arithmetic" k2="1" k3=".22"/></filter>`
+    + grainFilter(`${id}n`, seed, 0.65);
+  // Wax brushed over the top in translucent strokes, then lines scratched back through it.
+  const [fx, fy] = scene.focal;
+  let glaze = '';
+  for (let i = 0; i < 220; i++) {
+    const px = r() * W, py = r() * H, a = scene.dir(px, py) + (r() - 0.5) * 0.6, len = 14 + r() * 20;
+    glaze += `<path d="M${f1(px - Math.cos(a) * len / 2)} ${f1(py - Math.sin(a) * len / 2)}l${f1(Math.cos(a) * len)} ${f1(Math.sin(a) * len)}" stroke="${T.hex(lift(sat(f.c(px, py), 1.2), 0.12))}" stroke-width="${f1(5 + r() * 6)}" stroke-linecap="round"/>`;
+  }
+  let scratch = '';
+  for (let y = 4; y < H - 4; y += 4) for (let x = 4; x < W - 4; x += 4) {
+    const gx = f.n(x + 4, y) - f.n(x - 4, y), gy = f.n(x, y + 4) - f.n(x, y - 4);
+    if (Math.hypot(gx, gy) < 0.35 || r() > 0.25 || Math.hypot(x - fx, y - fy) > 150) continue;
+    const a = Math.atan2(gx, -gy), len = 5 + r() * 8;
+    scratch += `M${f1(x - Math.cos(a) * len / 2)} ${f1(y - Math.sin(a) * len / 2)}l${f1(Math.cos(a) * len)} ${f1(Math.sin(a) * len)}`;
+  }
+  const body = `<g filter="url(#${id}w)"><use href="#${id}a"/></g>`
+    + `<g data-medium="encaustic" opacity=".22" style="mix-blend-mode:multiply">${glaze}</g>`
+    + `<path d="${scratch}" fill="none" stroke="#2a1d12" stroke-width=".7" opacity=".55"/><path d="${scratch}" fill="none" stroke="#fff6e2" stroke-width=".5" opacity=".35" transform="translate(.7 .7)"/>`
+    + `<rect width="${W}" height="${H}" fill="#e9c98f" opacity=".14" style="mix-blend-mode:multiply"/>`
+    + grainRect(`${id}n`, 0.08, 'soft-light');
+  return { defs, body };
+}
+
+export const MEDIA = { screenprint, linocut, charcoal, watercolor, mosaic, glass, collage, photo, pastel, encaustic };
 
 /** Make a scene in one of the media above. T carries the painter's colour helpers (mix, hex, lum, PIG). */
 export function renderMedium(kind, c, scene, id, T) {
