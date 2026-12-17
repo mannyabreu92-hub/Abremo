@@ -382,6 +382,13 @@ export async function createSupabaseCloud(url, key) {
     async setAlertSettings(changes) {
       return check(await sb.rpc('set_alert_settings', { p: changes }));
     },
+    /** Push notifications in the iPhone app (0045): this phone gets the signed-in member's alerts. */
+    async registerPushDevice(token) {
+      return check(await sb.rpc('register_push_device', { p_token: token }));
+    },
+    async unregisterPushDevice(token) {
+      return check(await sb.rpc('unregister_push_device', { p_token: token }));
+    },
     /** The public contact address from the server's settings (0027), or null when none is set. */
     async contactEmail() {
       try { return check(await sb.rpc('public_contact'))?.email || null; } catch { return null; }
