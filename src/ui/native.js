@@ -84,3 +84,21 @@ export function onPushTap(/** @type {(link: string) => void} */ open, cap = /** 
     if (/^[\w\-/?=&%.]{0,200}$/.test(link) && !link.includes('..')) open(link);
   });
 }
+
+// ——— Links that open the app (Universal Links, app version 1.1+) ———
+// abremi.app/.well-known/apple-app-site-association sends the sign-in email's button
+// (abremi.app/#signin?t=…) to the iPhone app instead of Safari. The App plugin reports it.
+const APP = 'App';
+
+/** Calls open(hash) with the '#…' part of an abremi.app link that opened the app (at launch or later). */
+export function onAppLink(/** @type {(hash: string) => void} */ open, cap = /** @type {any} */ (globalThis).Capacitor) {
+  if (!isNativeApp() || !cap?.addListener || (cap.isPluginAvailable && !cap.isPluginAvailable(APP))) return;
+  const take = (/** @type {any} */ d) => {
+    try {
+      const u = new URL(String(d?.url || ''));
+      if (u.protocol === 'https:' && (u.hostname === 'abremi.app' || u.hostname === 'www.abremi.app') && u.hash.length > 1) open(u.hash);
+    } catch { /* not a link */ }
+  };
+  cap.addListener(APP, 'appUrlOpen', take);
+  cap.nativePromise?.(APP, 'getLaunchUrl', {}).then(take, () => {});
+}

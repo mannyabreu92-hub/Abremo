@@ -83,7 +83,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired, passwordSi
       <p class="eyebrow">${t('Check your inbox')}</p>
       <h2 class="display-md" id="modal-title">${t('One tap to sign in')}</h2>
       ${standalone
-        ? `<p class="muted">${t('We emailed {email}. Type the code from the email below. In the home-screen app, the link would open your browser instead.', { email: `<b>${esc(auth.email)}</b>` })}</p>`
+        ? `<p class="muted">${t('We emailed {email}. Type the code from the email below to sign in here, without leaving the app.', { email: `<b>${esc(auth.email)}</b>` })}</p>`
         : `<p class="muted">${t('We sent a sign-in link to {email}. Open it on this device and you’re in.', { email: `<b>${esc(auth.email)}</b>` })}</p>`}
       <label class="field"><span>${t('Or enter the code from the email')}</span>
         <input id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>

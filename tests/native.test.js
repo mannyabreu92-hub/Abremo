@@ -224,3 +224,48 @@ test('link preview (texts, social posts): an inviting title and an honest descri
     assert.match(html, /<meta property="og:image" content="https:\/\/abremi\.app\/brand\/share\.png">/, f);
   }
 });
+
+// ——— The sign-in email's button opens the app (Universal Links, 1.1) ———
+import { onAppLink } from '../src/ui/native.js';
+
+test('app links: only abremi.app sign-in links reach the app, at launch or later', async () => {
+  const listeners = {};
+  const cap = {
+    isNativePlatform: () => true,
+    isPluginAvailable: (n) => n === 'App',
+    nativePromise: async (plugin, method) => (plugin === 'App' && method === 'getLaunchUrl' ? { url: 'https://abremi.app/#signin?t=launchtoken123' } : {}),
+    addListener: (plugin, ev, cb) => { listeners[`${plugin}.${ev}`] = cb; return { remove() {} }; },
+  };
+  const opened = [];
+  globalThis.Capacitor = cap;
+  try {
+    onAppLink((h) => opened.push(h), cap);
+    await new Promise((r) => setTimeout(r, 5));
+    listeners['App.appUrlOpen']({ url: 'https://abremi.app/#signin?t=abcdefghijk' });
+    listeners['App.appUrlOpen']({ url: 'https://evil.example/#signin?t=abcdefghijk' });
+    listeners['App.appUrlOpen']({ url: 'http://abremi.app/#signin?t=abcdefghijk' });
+    listeners['App.appUrlOpen']({ url: 'not a url' });
+  } finally { delete globalThis.Capacitor; }
+  assert.deepEqual(opened, ['#signin?t=launchtoken123', '#signin?t=abcdefghijk']);
+});
+
+test('app links: the website names the app for sign-in links, and the app claims abremi.app', () => {
+  const aasa = json('.well-known/apple-app-site-association');
+  const d = aasa.applinks.details[0];
+  assert.deepEqual(d.appIDs, ['98UN68ZLF5.app.abremi']);
+  assert.deepEqual(d.components.map((c) => [c['/'], c['#']]), [['/', 'signin*']], 'only the sign-in button, nothing else');
+  const h = json('vercel.json').headers.find((x) => x.source === '/.well-known/apple-app-site-association');
+  assert.equal(h.headers.find((x) => x.key === 'Content-Type').value, 'application/json');
+  assert.match(text('ios/App/App/App.entitlements'), /com\.apple\.developer\.associated-domains<\/key>\s*<array>\s*<string>applinks:abremi\.app<\/string>/);
+  assert.match(text('ios/App/App/SceneDelegate.swift'), /continue userActivity[\s\S]*SceneDelegateProxy\.shared\.scene\(scene, continue: userActivity\)/);
+  assert.match(text('src/ui/app.js'), /standalone: Boolean\(pwa\?\.status\(\)\.standalone\) \|\| isNativeApp\(\)/, 'the app asks for the code, not the link');
+});
+
+test('speed: the app keeps its files (service worker) via App-Bound Domains, and phones skip see-through blur', () => {
+  assert.equal(json('capacitor.config.json').ios.limitsNavigationsToAppBoundDomains, true);
+  assert.match(text('ios/App/App/Info.plist'), /<key>WKAppBoundDomains<\/key>\s*<array>\s*<string>abremi\.app<\/string>\s*<\/array>/);
+  const css = text('src/ui/styles.css');
+  const phones = css.slice(css.lastIndexOf('@media (hover: none) {'));
+  for (const sel of ['.nav', '.trail', '.tabbar']) assert.ok(phones.includes(sel), sel);
+  assert.match(phones, /backdrop-filter: none !important/);
+});
