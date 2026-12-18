@@ -27,6 +27,7 @@ import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEd
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
+import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
 import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
@@ -268,6 +269,7 @@ const VIEWS = {
   taste: renderTaste, tastemap: renderSharedTaste, // behind the switches discovery_loop / taste_map (0030)
   context: renderContext, // behind the switch context_rankings (0031)
   swipe: renderSwipe, // behind the switch swipe_discovery (0039)
+  member: renderMemberPage, // behind the switch member_pages (0046)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -289,14 +291,14 @@ function route() {
 const currentView = () => route().name;
 const NAV_SECTION = { swipe: 'discover', artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
-  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts' };
+  auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts', member: 'community' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context', member: 'Member' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -304,6 +306,7 @@ function pageTitle(name, param) {
     if (w) return `${a ? t('{title} by {artist}', { title: w.title, artist: a.name }) : w.title} — Abremi`;
   }
   if (name === 'artist' && world.artistById[param]) return `${world.artistById[param].name} — Abremi`;
+  if (name === 'member' && memberPages.get(param)?.data?.name) return `${memberPages.get(param).data.name} — Abremi`;
   if (name === 'master' && masterBySlug(param)) return `${masterBySlug(param).name} — Abremi`;
   if (name === 'featured' && param && featured.bySlug.get(param)) return `${featured.bySlug.get(param).name} — Abremi`;
   if (name === 'movement') {
@@ -1277,6 +1280,7 @@ async function loadBlocked() {
 function forgetSocial() {
   Object.assign(social, { list: null, more: false, at: 0, home: null, homeAt: 0 });
   social.posts.clear(); social.artist.clear(); social.comments.clear();
+  memberPages.clear();
 }
 const memberUid = (artistId) => (String(artistId || '').startsWith('m_') ? String(artistId).slice(2) : '');
 
@@ -1285,7 +1289,7 @@ const social = { scope: 'all', list: null, more: false, at: 0, loading: false, h
   discover: { category: '', country: '', limit: 12 } };
 /** The person shown next to a post or comment: their artist (with portrait) when they have a page. */
 const personOf = (author) => (author?.artist_id && world.artistById[author.artist_id])
-  || { name: author?.name || '?', palette: hashString(author?.name || '?') % PALETTES.length };
+  || { name: author?.name || '?', palette: hashString(author?.name || '?') % PALETTES.length, avatar: author?.avatar_path ? storageImage(author.avatar_path) : '' };
 const socialAvatar = (author) => Avatar(personOf(author), 'sm');
 const postHTML = (p, extra = {}) => postCard(p, {
   avatar: socialAvatar, image: storageImage, signedIn: Boolean(me), canBlock: Boolean(me) && featureOn('account_safety'),
@@ -3556,7 +3560,7 @@ function renderProfile(root) {
     values: [...draftForm.querySelectorAll('input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), select[name], textarea[name]')].map((el) => [el.name, el.value]),
     checked: [...draftForm.querySelectorAll('input[type=radio]:checked, input[type=checkbox]:checked')].map((el) => [el.name, el.value]) } : null;
   root.innerHTML = `<div class="shell profile">
-    ${quickLinksHTML([['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
+    ${quickLinksHTML([...(me && featureOn('member_pages') && cloud?.myPageKey ? [['#member/me', 'user', 'Your page']] : []), ['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
     ${state.user.role === 'artist' ? `<a class="btn btn-primary publish-cta" href="#profile/upload">${Icon('plus', { size: 16 })} ${t('Publish a work')}</a>` : ''}
     ${checklistCardHTML()}
@@ -4498,6 +4502,42 @@ let movedCollections = 0;
 const syncedCollections = () => COMMUNITY && me && cloud?.createCollection;
 
 // Shared collections (#collection/<id>), fetched on demand.
+// ——— Member pages (switch member_pages, 0046): #member/<page key>, or #member/me for your own ———
+const memberPages = new Map(); // key → { data, at } | { loading }
+let memberPhotoChoice = null; // the photos picked in the page editor
+let memberCoverChoice = null;
+const memberCtx = () => ({
+  image: storageImage, palette: (name) => hashString(name || '?') % PALETTES.length, canBlock: Boolean(me) && featureOn('account_safety'),
+  artwork: (id) => { const w = world.artworkById[id]; return w ? `<span class="member-thumb">${ArtImage(w)}</span>` : ''; },
+});
+function renderMemberPage(root) {
+  const key = route().param;
+  if (COMMUNITY && !cloud) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3 })}</div>`; return; } // still connecting
+  if (!featureOn('member_pages') || !cloud?.memberPage) { root.innerHTML = memberNotFoundHTML(); return; }
+  if (key === 'me') { // your own page: find its key first
+    if (!me) { root.innerHTML = memberNotFoundHTML(); openSignIn(); return; }
+    root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3 })}</div>`;
+    cloud.myPageKey().then((k) => { if (route().name === 'member' && route().param === 'me') location.replace(k ? `#member/${k}` : '#profile'); })
+      .catch(() => { if (route().name === 'member') location.replace('#profile'); });
+    return;
+  }
+  if (!PAGE_KEY_RE.test(key)) { root.innerHTML = memberNotFoundHTML(); return; }
+  const entry = memberPages.get(key);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 30_000)) {
+    memberPages.set(key, { loading: true });
+    root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3 })}</div>`;
+    cloud.memberPage(key)
+      .then((data) => memberPages.set(key, { data, at: Date.now() }))
+      .catch(() => memberPages.set(key, { data: null, at: Date.now() }))
+      .finally(() => { if (route().name === 'member' && route().param === key) renderView(); });
+    return;
+  }
+  if (entry.loading) return;
+  const p = entry.data;
+  if (!p) { root.innerHTML = memberNotFoundHTML(); return; }
+  root.innerHTML = memberPageHTML(p, { ...memberCtx(), blocked: Boolean(p.uid && safety.blocked?.has(p.uid)) });
+}
+
 const sharedCollections = new Map();
 function renderSharedCollection(root) {
   const id = route().param;
@@ -4824,6 +4864,44 @@ const ACTIONS = {
       toast(t('Blocked. You won’t see their posts or comments.'), { force: true });
       if (currentView() === 'post' && tg.kind === 'post') location.hash = 'community'; else renderView();
     } catch (e) { safety.busy = false; safety.error = e?.message || t('That didn’t work. Try again.'); refreshSheet(); }
+  },
+  'share-member': async (el) => {
+    const url = `${location.origin}/#member/${encodeURIComponent(el.dataset.id)}`; // hash link: no share-page preview for member pages
+    const name = memberPages.get(el.dataset.id)?.data?.name || 'Abremi';
+    try {
+      if (navigator.share) await navigator.share({ title: `${name} on Abremi`, url });
+      else { await navigator.clipboard.writeText(url); toast('Link copied', { force: true }); }
+    } catch { /* share sheet dismissed */ }
+  },
+  'member-page-edit': () => {
+    if (!me) return openSignIn();
+    const p = memberPages.get(route().param)?.data;
+    if (!p?.mine) return;
+    memberPhotoChoice = null; memberCoverChoice = null;
+    openSheet(() => memberPageForm(p, memberCtx()));
+  },
+  'member-page-save': async (el) => {
+    const p = memberPages.get(route().param)?.data;
+    if (!p?.mine) return;
+    const fail = (msg) => { const e = $('#member-page-error'); if (e) { e.textContent = msg; e.hidden = false; } };
+    const bio = ($('#member-bio')?.value || '').trim();
+    if (bio.length > MEMBER_BIO_MAX) return fail(t('Your bio can be up to {n} characters.', { n: MEMBER_BIO_MAX }));
+    el.disabled = true;
+    try {
+      let avatarPath = $('#member-photo-remove')?.checked ? null : p.avatar_path || null;
+      let coverPath = $('#member-cover-remove')?.checked ? null : p.cover_path || null;
+      if (memberPhotoChoice) avatarPath = await cloud.uploadPortrait((await prepareImage(memberPhotoChoice)).thumb);
+      if (memberCoverChoice) coverPath = await cloud.uploadPortrait((await prepareImage(memberCoverChoice)).image);
+      const data = await cloud.setMemberPage({ bio, avatarPath, coverPath, isPublic: Boolean($('#member-public')?.checked) });
+      forgetSocial(); // names on posts link to the page (or stop, if it's now private)
+      memberPages.set(p.key, { data, at: Date.now() });
+      closeSheet();
+      toast(t('Your page is saved.'), { force: true });
+      renderView();
+    } catch (e) {
+      el.disabled = false;
+      fail(e?.message || t('Could not save your page. Try again.'));
+    }
   },
   'unblock-member': async (el) => {
     try {
@@ -6077,6 +6155,15 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', (e) => {
   if (e.target.id === 'comp-kind') { arena.adminKind = e.target.value; renderView(); return; }
+  if (e.target.id === 'member-photo-file' || e.target.id === 'member-cover-file') {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return toast('Choose a photo.', { force: true });
+    const url = URL.createObjectURL(file);
+    if (e.target.id === 'member-photo-file') { memberPhotoChoice = file; $('#member-photo-preview').innerHTML = `<span class="avatar avatar-xl has-photo"><img src="${url}" alt=""></span>`; }
+    else { memberCoverChoice = file; $('#member-cover-preview').innerHTML = `<img src="${url}" alt="">`; }
+    return;
+  }
   if (e.target.id !== 'portrait-file') return;
   const file = e.target.files?.[0];
   if (!file) return;

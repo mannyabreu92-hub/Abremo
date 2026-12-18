@@ -165,7 +165,10 @@ window.__abremiCloud = async () => {
   });
 
   const blockedWith = (db, other) => Boolean(user) && (db.blocks || []).some((b) => (b.user === user.id && b.blocked === other) || (b.user === other && b.blocked === user.id));
-  const authorOf = (db, id) => { const p = profileOf(db, id); return { name: p.name, role: p.role, artist_id: db.artists[`m_${id}`] ? `m_${id}` : null, avatar_path: null }; };
+  // Member pages (same rules as supabase/migrations/0046_member_pages.sql): a page key, never the account id.
+  const pageKeyOf = (db, id) => { const p = profileOf(db, id); p.page_key ||= [...`${id}page-key`].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(16).padStart(8, '0').slice(0, 8) + 'abcd'; return p.page_key; };
+  const authorOf = (db, id) => { const p = profileOf(db, id); return { name: p.name, role: p.role, artist_id: db.artists[`m_${id}`] ? `m_${id}` : null, avatar_path: p.avatar_path || null,
+    page_key: db.features?.member_pages && p.public_page !== false ? pageKeyOf(db, id) : null }; };
   const postView = (db, p) => ({ id: p.id, body: p.body, image_path: p.image_path, artwork_id: p.artwork_id, created_at: p.created_at, author: authorOf(db, p.author),
     mine: p.author === user?.id, hidden: Boolean(p.hidden_at), likes: (db.postLikes || []).filter((l) => l.post === p.id).length,
     liked: (db.postLikes || []).some((l) => l.post === p.id && l.user === user?.id), comments: (db.comments || []).filter((c) => c.post === p.id && !c.hidden_at).length });
@@ -1174,6 +1177,32 @@ window.__abremiCloud = async () => {
           && (!artistId || `m_${p.author}` === artistId) && (scope !== 'following' || following.has(`m_${p.author}`))
           && (!before || Date.parse(p.created_at) < Date.parse(before)))
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, Math.min(limit, 50)).map((p) => postView(db, p));
+    },
+    async myPageKey() { needUser(); return pageKeyOf(load(), user.id); },
+    async memberPage(key) {
+      await wait();
+      const db = load();
+      if (!db.features?.member_pages) return null;
+      const p = Object.values(db.profiles).find((x) => pageKeyOf(db, x.id) === key);
+      if (!p) return null;
+      const mine = p.id === user?.id;
+      if ((!mine && p.public_page === false) || blockedWith(db, p.id)) return null;
+      const cols = (db.collections || []).filter((c) => c.owner_id === p.id && !c.is_private).map((c) => {
+        const items = (db.collectionItems || []).filter((i) => i.collection_id === c.id);
+        return { id: c.id, name: c.name, description: c.description || '', works: items.length, artwork_ids: items.slice(0, 4).map((i) => i.artwork_id) };
+      });
+      return { key, name: p.name, role: p.role, bio: p.bio || '', avatar_path: p.avatar_path || null, cover_path: p.cover_path || null,
+        member_since: String(p.created_at).slice(0, 7), artist_id: db.artists[`m_${p.id}`] ? `m_${p.id}` : null, mine, public: p.public_page !== false,
+        collections: cols, blockable: Boolean(user) && !mine, uid: user && !mine ? p.id : null };
+    },
+    async setMemberPage({ bio = '', avatarPath = null, coverPath = null, isPublic = true }) {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.member_pages) throw new Error('Member pages aren’t available yet');
+      if (bio.trim().length > 300) throw new Error('Your bio can be up to 300 characters');
+      Object.assign(profileOf(db, user.id), { bio: bio.trim() || null, avatar_path: avatarPath || null, cover_path: coverPath || null, public_page: isPublic });
+      save(db);
+      return this.memberPage(pageKeyOf(db, user.id));
     },
     async socialPost(id) {
       await wait();

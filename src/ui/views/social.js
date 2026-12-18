@@ -19,13 +19,14 @@ export function ago(at, now = Date.now()) {
 const ROLE_LABEL = { fan: 'Fan', artist: 'Artist', critic: 'Critic', collector: 'Collector' };
 
 /**
- * Who wrote it: avatar, display name (linked to their artist page if they have one), role.
+ * Who wrote it: avatar, display name (linked to their artist page if they have one, else their member page), role.
  * ctx.avatar(author) → HTML
  */
 function byline(author, at, ctx) {
   const name = esc(author?.name || t('A member'));
   return `<div class="post-by">${ctx.avatar(author)}
-    <span class="post-who">${author?.artist_id ? `<a href="#artist/${encodeURIComponent(author.artist_id)}"><b>${name}</b></a>` : `<b>${name}</b>`}
+    <span class="post-who">${author?.artist_id ? `<a href="#artist/${encodeURIComponent(author.artist_id)}"><b>${name}</b></a>`
+      : author?.page_key ? `<a href="#member/${encodeURIComponent(author.page_key)}"><b>${name}</b></a>` : `<b>${name}</b>`}
       <small>${esc(t(ROLE_LABEL[author?.role] || 'Member'))} · <time datetime="${esc(at)}">${esc(ago(at))}</time></small></span></div>`;
 }
 
