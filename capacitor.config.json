@@ -13,7 +13,8 @@
     "appendUserAgent": "AbremiApp/1",
     "backgroundColor": "#110F0D",
     "contentInset": "never",
-    "scrollEnabled": true
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": true
   },
   "plugins": {
     "SplashScreen": {

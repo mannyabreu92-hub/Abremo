@@ -19,7 +19,7 @@ import { validateUpload, priceOrNull, PRICE_MIN } from '../core/media.js';
 import { credibility, dailyMasterpiece, dayKey, momentum, percentiles, artistSignals, SIGNALS, countryStandings } from '../core/insights.js';
 import { tasteScore, personalInfluence, dailyActivity, earnedAchievements, ACHIEVEMENTS, COLLECTION_PRESETS, MIN_DISCOVERIES } from '../core/taste.js';
 import { initPWA, pageBuild } from './pwa.js';
-import { initNative, isNativeApp, NATIVE_HIDDEN_VIEWS, pushAvailable, pushToken, enablePush, disablePush, onPushTap } from './native.js';
+import { initNative, isNativeApp, NATIVE_HIDDEN_VIEWS, pushAvailable, pushToken, enablePush, disablePush, onPushTap, onAppLink } from './native.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { originalsCatalog, isRetiredSampleArtist, STUDIO_ID, moodOf } from '../core/originals.js';
 import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, sampleCatalog, collectionsToState, AVAILABILITY, imageURL } from '../core/community.js';
@@ -366,10 +366,12 @@ let lastDepth = -1;
 function sectionOf(name) {
   return NAV_SECTION[name] || (ROOT_VIEWS.includes(name) ? name : 'home');
 }
+/** In the iPhone app Rankings is a tab (it takes Auctions' place), so it has no Back bar there. */
+const subPage = (name, param) => isSubPage(name, param) && !(name === 'charts' && !param && isNativeApp());
 function renderTrail(name, param) {
   const view = $('#view');
   view.querySelector(':scope > .trail')?.remove();
-  if (!isSubPage(name, param) || name === 'notfound') return;
+  if (!subPage(name, param) || name === 'notfound') return;
   const section = sectionOf(name);
   const sectionLabel = section === 'home' ? t('Home') : section === 'profile' ? t('Me') : t(VIEW_TITLES[section] || section);
   const here = document.title.replace(/ — Abremi$/, '');
@@ -4296,7 +4298,7 @@ function openSignIn() {
 
 function signInSheet() {
   const local = Object.values(state.interactions).filter((k) => k === 'like' || k === 'super').length;
-  return signInHTML({ auth, standalone: Boolean(pwa?.status().standalone), local, inviteRequired: Boolean(member.flags?.invite_required), passwordSignIn: featureOn('review_sign_in') });
+  return signInHTML({ auth, standalone: Boolean(pwa?.status().standalone) || isNativeApp(), local, inviteRequired: Boolean(member.flags?.invite_required), passwordSignIn: featureOn('review_sign_in') });
 }
 
 async function sendLink() {
@@ -6249,7 +6251,7 @@ if (standalone) {
   document.addEventListener('touchstart', (e) => { const p = e.touches[0]; swipeStart = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
   document.addEventListener('touchend', (e) => {
     const p = e.changedTouches[0];
-    if (isBackSwipe(swipeStart, { x: p.clientX, y: p.clientY }) && (sheetRenderer || isSubPage(route().name, route().param))) goBack();
+    if (isBackSwipe(swipeStart, { x: p.clientX, y: p.clientY }) && (sheetRenderer || subPage(route().name, route().param))) goBack();
     swipeStart = null;
   }, { passive: true });
 }
@@ -6269,6 +6271,15 @@ setInterval(() => {
 }, 1000);
 initNative();
 onPushTap((link) => { location.hash = link; });
+// The sign-in email's button opened the app (version 1.1+): finish signing in here, not in Safari.
+onAppLink((hash) => {
+  if (!/^#signin\?/.test(hash)) return;
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
+  takeSignInLink();
+  if (auth.stage !== 'link') return;
+  if (me) { Object.assign(auth, { stage: 'email', tokenHash: '' }); return toast(t('You’re already signed in.'), { force: true }); }
+  if (cloud) openSheet(signInSheet); // otherwise start-up opens it once connected
+});
 pwa = initPWA({
   toast,
   report: (message) => reportError(message, 'pwa'),

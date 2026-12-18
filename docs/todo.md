@@ -9,6 +9,10 @@ in all 5 languages, with tests, and with a preview before it goes live.
 - [ ] **Version 1.1 with push notifications**: raise the version to 1.1, start a Codemagic build,
       submit it. When it is live, turn on **push_notifications** in Admin.
       (Already done: the Apple push key is in Vercel, migration 0045 has been run.)
+      **Before that build**: developer.apple.com → Identifiers → app.abremi → tick
+      **Associated Domains** → Save. Without it the 1.1 build fails to sign.
+      1.1 also brings: the sign-in email's button opens the app (not Safari), and the app keeps
+      its files between launches, so it opens faster.
 
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as

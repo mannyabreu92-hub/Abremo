@@ -2262,3 +2262,19 @@ a.post-count:hover { color: var(--text); }
 .member-thumb .art-img { width: 100%; height: 100%; object-fit: cover; }
 .member-cover-preview { display: block; width: 160px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--abremi-surface); }
 .member-cover-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ——— Speed on phones: no see-through blur ———
+   A blurred, see-through bar is redrawn on every frame while the page scrolls under it, which makes
+   phones (and the iPhone app's web view most of all) stutter. On touch screens the bars are solid. */
+@media (hover: none) {
+  .nav, .trail, .tabbar, .guide-launcher, .rank-tag, .quick-btn, .icon-btn.glass, .popover, .modal-backdrop, .celebrate, .battle-outcome {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  .nav, .nav.is-scrolled { background: rgba(6, 5, 5, 0.97); }
+  .trail { background: rgba(6, 5, 5, 0.98); }
+  .tabbar { background: rgba(6, 5, 5, 0.98); }
+  .guide-launcher { background: rgb(14, 15, 17); }
+  .rank-tag { background: rgba(6, 5, 5, 0.86); }
+  .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
+  .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
+}
