@@ -1199,7 +1199,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'public_taste_map', // 0030: a Taste Map its owner chose to share
       'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
       'commission_rates', // 0036: the commission rate per tier, for the pricing page
-      'instant_unsubscribe']; // 0037: the link in every instant email (needs the private token)
+      'instant_unsubscribe', // 0037: the link in every instant email (needs the private token)
+      'member_page']; // 0046: a member's public page (by its key; never the account id)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2458,6 +2459,57 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'review_sign_in'`), 'f', 'runs twice safely');
   });
 
+  // ——— 0046: member pages ———
+  await t.test('0046: every member has a page; only what they choose is shown; blocks and privacy; undo', () => {
+    const M1 = '00000000-0000-0000-0000-000000000461', M2 = '00000000-0000-0000-0000-000000000462';
+    psql(`insert into auth.users (id, email) values ('${M1}', 'mia@example.com'), ('${M2}', 'max@example.com'); update profiles set name = 'Mia' where id = '${M1}'`);
+    const key = psql(`select page_key from profiles where id = '${M1}'`);
+    assert.match(key, /^[a-z0-9]{12}$/, 'new members get a page key');
+    assert.equal(psql(`select count(*) from profiles where page_key is null`), '0', 'existing members too');
+    assert.equal(as('anon', `select member_page('${key}') is null`), 't', 'switch off: no pages');
+    fails(M1, `select set_member_page('hi', null, null, true)`, /aren’t available yet/);
+    psql(`update feature_flags set enabled = true where key = 'member_pages'`);
+    const page = JSON.parse(as('anon', `select member_page('${key}')`));
+    assert.equal(page.name, 'Mia');
+    assert.equal(page.mine, false);
+    assert.equal(page.uid, null, 'guests never see the account id');
+    assert.ok(!JSON.stringify(page).includes('mia@example.com'), 'no email');
+    assert.equal(as(M1, `select my_page_key()`), key);
+    // Editing: only through set_member_page, photos only from your own folder.
+    fails(M1, `update profiles set bio = 'sneaky' where id = '${M1}'`, /Use the page editor|permission denied/);
+    fails(M1, `select set_member_page('x', '${M2}/a.webp', null, true)`, /your own uploads/);
+    fails(M1, `select set_member_page(repeat('x', 301), null, null, true)`, /under 300/);
+    const saved = JSON.parse(as(M1, `select set_member_page('  Collector from Santo Domingo ', '${M1}/me.webp', '${M1}/cover.webp', true)`));
+    assert.equal(saved.bio, 'Collector from Santo Domingo');
+    assert.equal(saved.cover_path, `${M1}/cover.webp`);
+    assert.equal(saved.mine, true);
+    // Only shared collections appear.
+    as(M1, `insert into collections (name, is_private) values ('Private stash', true), ('Blue period', false)`);
+    assert.deepEqual(JSON.parse(as(M2, `select member_page('${key}')`)).collections.map((c) => c.name), ['Blue period']);
+    // Names on posts link to the page by key, never by account id.
+    const post = as(M1, `select create_post('Hello from Mia')`);
+    const seen = as(M2, `select social_post('${post}')`);
+    assert.match(seen, new RegExp(`"page_key": "${key}"`));
+    assert.ok(!seen.includes(`"${M1}"`), 'the account id stays private (photo paths sit in the member’s storage folder, as artist portraits do)');
+    // Blocks hide pages both ways; a private page is visible only to its owner.
+    psql(`insert into member_blocks (user_id, blocked_id) values ('${M2}', '${M1}')`);
+    assert.equal(as(M2, `select member_page('${key}') is null`), 't');
+    psql(`delete from member_blocks where user_id = '${M2}'`);
+    as(M1, `select set_member_page('Collector from Santo Domingo', null, null, false)`);
+    assert.equal(as(M2, `select member_page('${key}') is null`), 't', 'turned off: hidden');
+    assert.equal(as(M1, `select (member_page('${key}')->>'mine')`), 'true', 'still visible to its owner');
+    assert.doesNotMatch(as(M2, `select social_post('${post}')`), /page_key": "[a-z0-9]/, 'no link to a hidden page');
+    psql(`update feature_flags set enabled = false where key = 'member_pages'`);
+    psql(`delete from posts where id = '${post}'`);
+    psql(file('supabase/migrations/down/0046_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.columns where table_name = 'profiles' and column_name in ('page_key', 'bio', 'avatar_path', 'cover_path', 'public_page')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'member_pages'`), '0');
+    psql(file('supabase/migrations/0046_member_pages.sql'));
+    psql(file('supabase/migrations/0046_member_pages.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'member_pages'`), 'f', 'runs twice safely');
+    psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2935,7 +2987,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -2958,7 +3010,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '18');
+    assert.equal(psql('select count(*) from feature_flags'), '19');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

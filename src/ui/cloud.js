@@ -281,6 +281,13 @@ export async function createSupabaseCloud(url, key) {
       return path;
     },
 
+    // ——— Member pages (0046; switch member_pages) ———
+    async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },
+    async myPageKey() { return user ? check(await sb.rpc('my_page_key')) : null; },
+    async setMemberPage({ bio = '', avatarPath = null, coverPath = null, isPublic = true }) {
+      return check(await sb.rpc('set_member_page', { p_bio: bio, p_avatar_path: avatarPath, p_cover_path: coverPath, p_public: isPublic }));
+    },
+
     async updateArtistProfile({ bio, statement, website, instagram, city, avatarPath }) {
       return check(await sb.rpc('update_artist_profile', {
         p_bio: bio, p_statement: statement, p_website: website, p_instagram: instagram, p_city: city, p_avatar_path: avatarPath || null,
