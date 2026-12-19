@@ -269,3 +269,14 @@ test('speed: the app keeps its files (service worker) via App-Bound Domains, and
   for (const sel of ['.nav', '.trail', '.tabbar']) assert.ok(phones.includes(sel), sel);
   assert.match(phones, /backdrop-filter: none !important/);
 });
+
+test('search: Google can read the site name and logo (structured data), and new visitors see Join free', () => {
+  const html = text('index.html');
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  const byType = Object.fromEntries(ld['@graph'].map((x) => [x['@type'], x]));
+  assert.equal(byType.WebSite.name, 'Abremi');
+  assert.equal(byType.WebSite.url, 'https://abremi.app/');
+  assert.equal(byType.Organization.logo, 'https://abremi.app/brand/app-icon-1024.png');
+  assert.ok(existsSync(new URL('../brand/app-icon-1024.png', import.meta.url)));
+  assert.match(text('src/ui/app.js'), /nav-signin">\$\{t\('Join free'\)\}/);
+});

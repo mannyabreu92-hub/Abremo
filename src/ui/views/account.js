@@ -99,6 +99,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired, passwordSi
     <p class="eyebrow">${t('Join Abremi')}</p>
     <h2 class="display-md" id="modal-title">${t('Make your taste count')}</h2>
     <p class="muted">${t('Members’ admirations, treasures, follows and battle votes shape the global rankings. Sign in with your email. There’s no password to remember.')}</p>
+    <p class="fine auth-who">${t('New here? Your email creates a free account. Already a member? Use the same email to sign in.')}</p>
     <label class="field"><span>${t('Email')}</span>
       <input id="auth-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(auth.email)}"></label>
     ${inviteRequired ? `<label class="field"><span>${t('Invite code (new members)')}</span>

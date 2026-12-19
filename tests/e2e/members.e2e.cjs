@@ -137,7 +137,7 @@ const step = (name) => console.log(`✓ ${name}`);
   assert.match(await page.locator('.standing').textContent(), /only you can see your position/);
   await page.goto(BASE + '#profile');
   await page.click('[data-act=sign-out]');
-  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Join free'));
   await page.goto(BASE + '#charts');
   await page.click('.seg-gold [data-v=members]');
   await page.waitForSelector('.board');

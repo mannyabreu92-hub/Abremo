@@ -29,7 +29,7 @@ const mock = readFileSync(path.join(__dirname, 'mock-cloud.js'), 'utf8');
 
   await page.goto(BASE);
   await page.waitForSelector('.hero');
-  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Join free'));
   step('guest sees Sign in');
 
   const firstId = await page.locator('.art-grid .art-card .quick-btn[data-v=like]').first().getAttribute('data-id');
@@ -119,7 +119,7 @@ const mock = readFileSync(path.join(__dirname, 'mock-cloud.js'), 'utf8');
   await page.goto(BASE + '#profile');
   await page.waitForSelector('[data-act=sign-out]');
   await page.click('[data-act=sign-out]');
-  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Join free'));
   await page.goto(BASE + '#collections');
   await page.waitForSelector('.collection-card.is-empty');
   step('sign out clears the account from the device');
