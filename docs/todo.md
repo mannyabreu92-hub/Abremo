@@ -33,10 +33,9 @@ in all 5 languages, with tests, and with a preview before it goes live.
 
 ## Getting found (Google and Wikipedia)
 - [x] Google can read Abremi's name and logo (structured data on the home page); sitemap is live.
-- [ ] **Google Search Console** (Manny, 5 minutes): search.google.com/search-console → add
-      abremi.app → verify with the DNS record Google gives (added in Vercel) → submit
-      abremi.app/sitemap.xml. Google decides on its own when to show the larger result with
-      links underneath ("sitelinks"); it usually comes as more people search for "Abremi".
+- [x] **Google Search Console**: abremi.app verified; sitemap submitted Dec 7, read by Google Dec 18.
+      Google decides on its own when to show the larger result with links underneath
+      ("sitelinks"); it usually comes as more people search for "Abremi".
 - [ ] **Wikipedia**: only possible once independent press (newspapers, art magazines) has
       written about Abremi. Wikipedia doesn't allow founders to write their own page; collect
       press articles first, then a neutral editor can create it.
