@@ -18,6 +18,11 @@ in all 5 languages, with tests, and with a preview before it goes live.
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.
 
+## Discover
+- [ ] **"New from our artists" row** near the top of Discover: real members' newest works first,
+      ahead of the Abremi Originals (today they're mixed into style rows with ~600 Originals, so
+      they rarely show). Fair daily rotation, never changes rankings. Behind an Admin switch.
+
 ## Shopping experience (ideas from Saatchi Art screenshots, Dec 18; in Abremi's own look)
 - [ ] **Welcome offer after sign-in**: a one-time screen after a member signs in (for example a
       welcome perk, "Have you bought original art before? Yes / No" to tailor their feed). No real
