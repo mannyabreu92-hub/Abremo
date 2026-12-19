@@ -18,6 +18,22 @@ in all 5 languages, with tests, and with a preview before it goes live.
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.
 
+## AI helpers (each one drafts or suggests; Manny approves before anything happens)
+Start now:
+- [ ] **Safety checker**: once a day, reads new reports, blocks and flagged works and sends a short
+      summary ("3 reports, 1 looks serious: hide it?"). Never hides or deletes on its own.
+- [ ] **Social media helper**: drafts Instagram Reel scripts and captions (new member works with the
+      artist's permission, the week's Art Battles). Never claims buying works while sales are off.
+Soon, as members grow:
+- [ ] **Artist welcome helper**: a personal welcome for each new artist, and a nudge to finish their
+      page and publish a first work.
+- [ ] **Weekly report**: every Monday, new members, uploads, votes and what's trending. Real
+      numbers only, never invented.
+Later:
+- [ ] **Sales and orders helper**: only once sales are on; answers buyer questions, follows shipping.
+- [ ] **Press helper**: finds art blogs and magazines that might write about Abremi (the path to
+      bigger Google results and, one day, Wikipedia).
+
 ## Discover
 - [ ] **"New from our artists" row** near the top of Discover: real members' newest works first,
       ahead of the Abremi Originals (today they're mixed into style rows with ~600 Originals, so
