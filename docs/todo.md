@@ -64,6 +64,14 @@ Later:
       written about Abremi. Wikipedia doesn't allow founders to write their own page; collect
       press articles first, then a neutral editor can create it.
 
+## When we start getting users (outside tools, all free at our size)
+- [ ] **Sentry (error alarm)**: tells us when the app crashes or shows an error on someone's
+      phone, so we fix it before they notice. Manny creates the free account; no secret keys in chat.
+- [ ] **PostHog (visitor counter)**: how many people visit, what they tap, where they give up.
+      Needs a line in the privacy policy and an opt-out first. Never shows private collector info.
+- [ ] **Pinecone ("find similar" brain)**: powers "more paintings like this one" suggestions.
+      Suggestions only; it must never change the rankings, Elo or the Index.
+
 ## Museum mode (a luxurious digital museum, like the promo posters)
 - [ ] **Phase 1**
   - *Gallery Hall*: a dark museum corridor with warm spotlights, thin gold frames and soft floor
