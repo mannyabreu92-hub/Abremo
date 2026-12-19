@@ -329,7 +329,7 @@ function renderView() {
   const r = role();
   const navProfile = $('#nav-profile');
   if (COMMUNITY && !me) {
-    navProfile.innerHTML = `<span class="nav-signin">${t('Sign in')}</span>`;
+    navProfile.innerHTML = `<span class="nav-signin">${t('Join free')}</span>`; // new and returning members both start here
     navProfile.dataset.act = 'sign-in';
   } else {
     navProfile.innerHTML = `<span class="avatar avatar-sm avatar-me">${esc(initials(state.user.name))}</span><span class="nav-role">${t(r.label)} <b>×${r.weight}</b></span>`;

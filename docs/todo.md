@@ -18,6 +18,29 @@ in all 5 languages, with tests, and with a preview before it goes live.
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.
 
+## Shopping experience (ideas from Saatchi Art screenshots, Dec 18; in Abremi's own look)
+- [ ] **Welcome offer after sign-in**: a one-time screen after a member signs in (for example a
+      welcome perk, "Have you bought original art before? Yes / No" to tailor their feed). No real
+      discount until sales and pricing are reviewed.
+- [ ] **Filter panel**: slide-in panel with Sort, Category (Painting, Photography, Sculpture,
+      Drawing, Mixed Media…), Style (Contemporary, Figurative, Realism…), Clear, and
+      "Show N artworks" with the real count.
+- [ ] **Artwork page details**: breadcrumb (All artworks / Paintings / Artist's works), swipe
+      through several photos of the work (with dots), admirations count, "Find similar",
+      title, artist and country, medium, size in inches/cm, how it ships, price.
+- [ ] **Add to cart** and **Make an offer**. Built behind a switch; they only take money once
+      sales are turned on (taxes, refunds and the payment provider reviewed first).
+
+## Getting found (Google and Wikipedia)
+- [x] Google can read Abremi's name and logo (structured data on the home page); sitemap is live.
+- [ ] **Google Search Console** (Manny, 5 minutes): search.google.com/search-console → add
+      abremi.app → verify with the DNS record Google gives (added in Vercel) → submit
+      abremi.app/sitemap.xml. Google decides on its own when to show the larger result with
+      links underneath ("sitelinks"); it usually comes as more people search for "Abremi".
+- [ ] **Wikipedia**: only possible once independent press (newspapers, art magazines) has
+      written about Abremi. Wikipedia doesn't allow founders to write their own page; collect
+      press articles first, then a neutral editor can create it.
+
 ## Museum mode (a luxurious digital museum, like the promo posters)
 - [ ] **Phase 1**
   - *Gallery Hall*: a dark museum corridor with warm spotlights, thin gold frames and soft floor

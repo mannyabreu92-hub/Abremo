@@ -130,6 +130,8 @@ export default {
   "Your bio can be up to {n} characters.": "Tu biografía puede tener hasta {n} caracteres.",
   "Your page is private. Only you can see it.": "Tu página es privada. Solo tú puedes verla.",
   "Your page is saved.": "Tu página está guardada.",
+  "Join free": "Únete gratis",
+  "New here? Your email creates a free account. Already a member? Use the same email to sign in.": "¿Eres nuevo? Tu correo crea una cuenta gratis. ¿Ya eres miembro? Usa el mismo correo para entrar.",
   "Alert settings saved": "Ajustes de alertas guardados",
   "Alerts": "Alertas",
   "All featured artists": "Todos los artistas destacados",

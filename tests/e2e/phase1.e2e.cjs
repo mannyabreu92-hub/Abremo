@@ -198,7 +198,7 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   // ——— Signing out takes account collections off the device ———
   await page.goto(BASE + '#profile');
   await page.click('[data-act=sign-out]');
-  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Join free'));
   const local = await page.evaluate(() => JSON.parse(localStorage.getItem('abremi:v1')).collections);
   assert.deepEqual(local, [], 'account collections are not left on the device');
   step('signing out removes account collections from the device');

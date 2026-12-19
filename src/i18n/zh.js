@@ -130,6 +130,8 @@ export default {
   "Your bio can be up to {n} characters.": "简介最多 {n} 个字符。",
   "Your page is private. Only you can see it.": "你的主页不公开，只有你能看到。",
   "Your page is saved.": "你的主页已保存。",
+  "Join free": "免费加入",
+  "New here? Your email creates a free account. Already a member? Use the same email to sign in.": "新用户？输入邮箱即可免费注册。已是会员？用同一邮箱登录即可。",
   "Alert settings saved": "提醒设置已保存",
   "Alerts": "提醒",
   "All featured artists": "全部推荐艺术家",

@@ -24,7 +24,7 @@ async function signIn(page, email) {
 async function signOut(page) {
   await page.goto(BASE + '#profile');
   await page.click('[data-act=sign-out]');
-  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Sign in'));
+  await page.waitForFunction(() => document.querySelector('#nav-profile')?.textContent.includes('Join free'));
 }
 
 async function fillStudio(page, { title, category = 'photography', style = 'Minimalism', price = '650' }) {
