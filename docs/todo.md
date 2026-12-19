@@ -13,6 +13,9 @@ in all 5 languages, with tests, and with a preview before it goes live.
       **Associated Domains** → Save. Without it the 1.1 build fails to sign.
       1.1 also brings: the sign-in email's button opens the app (not Safari), and the app keeps
       its files between launches, so it opens faster.
+      **With 1.1, also**: App Store Connect → Product Page Information → Header and Search
+      Results → upload `brand/app-store-header-1280x720.png` (or the 5244×2950 version).
+      Not while 1.0 is waiting for review. Uses Abremi Originals only, no member art.
 
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
