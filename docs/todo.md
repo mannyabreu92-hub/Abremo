@@ -17,6 +17,12 @@ in all 5 languages, with tests, and with a preview before it goes live.
       Results → upload `brand/app-store-header-1280x720.png` (or the 5244×2950 version).
       Not while 1.0 is waiting for review. Uses Abremi Originals only, no member art.
 
+## On hold until Apple decides on 1.0 (nothing merges until then)
+- [ ] **PR #107**: phone fixes (alerts list fits the screen, search Cancel button). Ready, waiting.
+- [ ] **Engagement pass, System 1: Taste Map talks back**: plan in `docs/plans/taste-voice.md`,
+      waiting for approval. Then System 3 (rotating formats + no repeats), then System 2
+      (battle stakes, once more people vote). Colour is never used for taste.
+
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.
