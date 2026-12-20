@@ -20,6 +20,20 @@ in all 5 languages, with tests, and with a preview before it goes live.
 ## On hold until Apple decides on 1.0 (nothing merges until then)
 - [ ] **PR #107**: phone fixes (alerts list fits the screen, search Cancel button). Ready, waiting.
 
+## Anyone can post their own art
+- [ ] **Option 1 (do first, after Apple decides, plan for review before building)**: a
+      **"Post your art"** button for every signed-in member, behind its own switch (off). A Fan who
+      taps it gets one question, "Post as an artist? Your work shows under your name.", then goes
+      straight to the upload form (uses today's Artist role; no database change). A Collector or
+      Critic sees a short note that posting means switching to Artist (their votes would count 3
+      instead of 9 or 5, and a Critic loses verified status); nothing changes unless they choose.
+      Rankings math unchanged. Five languages, tests.
+- [ ] **Option 2 (later, when there are more people)**: everyone can post and keep their role (a
+      Collector who paints stays a Collector). Needs a change to who the database lets upload
+      (security rules, RLS), so it's a separate plan with Manny's clear approval.
+- Not planned: posting art by other people (copyright). Maybe later as "Show off my collection"
+  for works people own, with the artist's name, no selling, no ranking.
+
 ## Keep people coming back (engagement + belonging, combined order; one PR at a time, each behind its own switch, off)
 Nothing starts until Apple decides and Manny reviews the plan. Real numbers only; colour is never
 used for taste (medium and movement only). The biggest lever is still more real artists and real work.
