@@ -19,9 +19,32 @@ in all 5 languages, with tests, and with a preview before it goes live.
 
 ## On hold until Apple decides on 1.0 (nothing merges until then)
 - [ ] **PR #107**: phone fixes (alerts list fits the screen, search Cancel button). Ready, waiting.
-- [ ] **Engagement pass, System 1: Taste Map talks back**: plan in `docs/plans/taste-voice.md`,
-      waiting for approval. Then System 3 (rotating formats + no repeats), then System 2
-      (battle stakes, once more people vote). Colour is never used for taste.
+
+## Keep people coming back (engagement + belonging, combined order; one PR at a time, each behind its own switch, off)
+Nothing starts until Apple decides and Manny reviews the plan. Real numbers only; colour is never
+used for taste (medium and movement only). The biggest lever is still more real artists and real work.
+1. [ ] **Taste Map talks back + first portrait**: after every 10 picks, one true observation with
+       real counts, then a "test" pair. At pick 10 a guest sees their first Taste Map, a shareable
+       Taste card (picture to post), and only then "Keep your Taste Map" (sign up). One switch.
+       Plan: `docs/plans/taste-voice.md` (to be updated with the portrait, card and sign-up ask).
+2. [ ] **Follows create news**: new works, rank moves and milestones from artists you follow, in
+       the app (alerts already exist), plus the "New from our artists" row on Discover.
+3. [ ] **Rotating game formats + no repeats**: classic, blind (titles hidden until you pick),
+       lightning round (60 seconds), "which would you live with?" (all art until the shop has more).
+       Picks save exactly as today. Always a way back to classic.
+4. [ ] **Collections as exhibitions + "Your Abremi"**: title, statement, order, public page with
+       admirations. "Your Abremi" lives on the member page (`#member/me`): Taste Map over time,
+       collections, artists followed, battle record, "treasured before her first 10 followers"
+       (only when true). Founding artist marker (already exists) shown in more places.
+5. [ ] **Later, when more people join**:
+       - Battle stakes: time left, real vote split, "early voting" under 5 votes, in-app result.
+       - Weekly digest (email alerts already exist).
+       - "Oscar's Note": one work + one critique a week, written by Oscar with his agreement,
+         never by AI. Another name if he says no.
+       - Founding artists' wall.
+       - Simple count: people who made a choice this week and came back (from data we already store).
+6. [ ] **Skip for now** (need thousands of users or paid tiers on): split tests, big analytics
+       dashboards (Day 1/7/30, DAU/MAU, segments), subscription tuning.
 
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
