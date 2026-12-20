@@ -2277,4 +2277,18 @@ a.post-count:hover { color: var(--text); }
   .rank-tag { background: rgba(6, 5, 5, 0.86); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
+  .popover { background: rgb(18, 19, 21); }
+  .search-bar kbd { display: none; }
+}
+
+/* ——— Phones: the bell's list fits the screen, and search has a visible way out ———
+   The alerts list sat under the bell, 340px wide, so on a phone it ran off the left edge; and the
+   phone has no Esc key, so search gets a Cancel button (the Esc hint stays for keyboards). */
+.search-top { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.search-top .search-bar { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
+.search-cancel { flex: none; padding: 10px 12px; font-size: 15px; color: var(--gold); min-height: 44px; }
+@media (hover: hover) and (pointer: fine) { .search-cancel { display: none; } }
+@media (max-width: 760px) {
+  #notifications { position: fixed; top: calc(var(--nav-h) + env(safe-area-inset-top) + 6px); left: 12px; right: 12px; width: auto;
+    max-height: calc(100dvh - var(--nav-h) - env(safe-area-inset-top) - 96px); }
 }
