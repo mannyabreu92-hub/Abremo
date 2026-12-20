@@ -34,6 +34,21 @@ in all 5 languages, with tests, and with a preview before it goes live.
 - Not planned: posting art by other people (copyright). Maybe later as "Show off my collection"
   for works people own, with the artist's name, no selling, no ranking.
 
+## Community: from feed to forum (later)
+Today (works): members post text + a photo, others like and comment; Everyone / Following tabs;
+report, block and delete. Ideas to grow it:
+- [ ] **Topics**: posts sorted into rooms like "Critique my work", "Techniques", "Collecting",
+      "Studio life", "Events". Members pick one when posting; tabs to filter.
+- [ ] **Threads**: replies to comments, so conversations can go back and forth.
+- [ ] **Ask for critique**: a post type where the artist asks for feedback; replies from Critics
+      are marked (verified role).
+- [ ] **Pinned posts** by moderators (welcome post, rules, weekly theme).
+- [ ] **Weekly theme**: e.g. "Paint your window" — members post, the best get featured (chosen
+      by moderators or real votes; never fake counts).
+- [ ] **Tag a work**: link a post to one of your artworks so readers can open it.
+- [ ] Small fix: the "Ask Abremi" button covers the right side of the Everyone / Following tabs on
+      phones (seen Dec 20). Move it or hide it while those tabs are on screen.
+
 ## Keep people coming back (engagement + belonging, combined order; one PR at a time, each behind its own switch, off)
 Nothing starts until Apple decides and Manny reviews the plan. Real numbers only; colour is never
 used for taste (medium and movement only). The biggest lever is still more real artists and real work.
