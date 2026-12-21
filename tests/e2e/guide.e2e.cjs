@@ -204,6 +204,16 @@ const toastSays = (page, re) => page.waitForFunction((src) => new RegExp(src).te
   await phone.waitForSelector('#guide-launcher:not([hidden])');
   const [launch, bar] = await Promise.all([phone.locator('#guide-launcher').boundingBox(), phone.locator('.tabbar').boundingBox()]);
   assert.ok(launch.y + launch.height <= bar.y, 'the launcher sits above the tab bar');
+  assert.ok(launch.width <= 48, 'a small round button on phones');
+  assert.equal((await phone.locator('#guide-launcher').textContent()).trim(), 'Ask Abremi', 'screen readers still hear "Ask Abremi"');
+  await phone.goto(BASE + '#profile');
+  await phone.waitForSelector('#name');
+  await phone.focus('#name');
+  await phone.waitForFunction(() => getComputedStyle(document.querySelector('#guide-launcher')).visibility === 'hidden');
+  await phone.locator('#name').blur();
+  await phone.waitForFunction(() => getComputedStyle(document.querySelector('#guide-launcher')).visibility === 'visible');
+  await phone.goto(BASE + '#charts');
+  await phone.waitForSelector('#guide-launcher:not([hidden])');
   await phone.click('#guide-launcher');
   await phone.waitForSelector('#guide:not([hidden])');
   const box = await phone.locator('#guide').boundingBox();
