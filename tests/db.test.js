@@ -2510,6 +2510,63 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
   });
 
+  // ——— 0050: follows create news (rank milestones) ———
+  await t.test('0050: followers hear once a day when an artist climbs into the top 10/25/100; opt-outs and blocks respected; undo', () => {
+    assert.equal(psql(`select enabled from feature_flags where key = 'follow_news'`), 'f');
+    const today = `(now() at time zone 'utc')::date`;
+    const reset = () => {
+      psql(`delete from rank_alert_days; delete from notifications where kind = 'rank_move'`);
+      psql(`delete from artist_rank_history where day >= ${today} - 1`);
+      psql(`insert into artist_rank_history values ('m_${E}', ${today}, 20, 1, 50), ('m_${E}', ${today} - 1, 30, 2, 40)`);
+    };
+    psql(`insert into follows (user_id, artist_id) values ('${A}', 'm_${E}'), ('${B}', 'm_${E}'), ('${C}', 'm_${E}') on conflict do nothing`);
+    as(A, `select set_alert_settings('{"new_work": true}')`);
+    as(C, `select set_alert_settings('{"new_work": false}')`);
+    reset();
+    fails('anon', 'select notify_rank_moves()', /permission denied/);
+    assert.equal(as(A, 'select notify_rank_moves()'), '0', 'switch off: nothing');
+    assert.equal(psql(`select count(*) from notifications where kind = 'rank_move'`), '0');
+
+    psql(`update feature_flags set enabled = true where key = 'follow_news'`);
+    as(B, `select block_member('${E}', true)`);
+    const firstRun = as(A, 'select notify_rank_moves()');
+    const sent = psql(`select string_agg(user_id || ': ' || title || ' -> ' || link, E'\n' order by user_id) from notifications where kind = 'rank_move'`);
+    const name = psql(`select name from artists where id = 'm_${E}'`);
+    const others = Number(psql(`select count(*) from follows where artist_id = 'm_${E}' and user_id not in ('${A}', '${B}', '${C}', '${E}')`));
+    assert.equal(Number(firstRun), 2 + others, sent);
+    assert.ok(sent.includes(`${A}: ${name} is now in the top 25 worldwide -> artist/m_${E}`), sent);
+    assert.ok(sent.includes(`${E}: You’re now in the top 25 worldwide -> artist/m_${E}`), 'the artist hears too');
+    assert.ok(!sent.includes(B), 'blocked: no alert');
+    assert.ok(!sent.includes(C), 'turned off New work from artists you follow: no alert');
+    assert.equal(as(B, 'select notify_rank_moves()'), '0', 'once a day');
+    assert.equal(psql(`select count(*) from notifications where kind = 'rank_move'`), String(2 + others));
+    fails(A, 'select * from rank_alert_days', /permission denied/);
+
+    // No milestone crossed (20 -> 15 stays inside the top 25), or a drop: nothing.
+    psql(`delete from rank_alert_days; delete from notifications where kind = 'rank_move'`);
+    psql(`update artist_rank_history set rank = case when day = ${today} then 15 else 20 end where artist_id = 'm_${E}' and day >= ${today} - 1`);
+    assert.equal(as(A, 'select notify_rank_moves()'), '0');
+    // Climbing past two milestones at once (120 -> 8) is one alert, for the best one.
+    psql(`delete from rank_alert_days`);
+    psql(`update artist_rank_history set rank = case when day = ${today} then 8 else 120 end where artist_id = 'm_${E}' and day >= ${today} - 1`);
+    assert.equal(as(A, 'select notify_rank_moves()'), String(2 + others));
+    assert.equal(psql(`select string_agg(distinct title, '|') from notifications where kind = 'rank_move' and user_id = '${A}'`), `${name} is now in the top 10 worldwide`);
+
+    as(B, `select block_member('${E}', false)`);
+    as(C, `select set_alert_settings('{"new_work": true}')`);
+    psql(`update feature_flags set enabled = false where key = 'follow_news'`);
+    psql(`delete from notifications where kind = 'rank_move'; delete from artist_rank_history where artist_id = 'm_${E}' and day >= ${today} - 1`);
+    psql(`delete from follows where artist_id = 'm_${E}' and user_id in ('${A}', '${B}', '${C}')`);
+
+    psql(file('supabase/migrations/down/0050_down.sql'));
+    assert.equal(psql(`select count(*) from feature_flags where key = 'follow_news'`), '0');
+    assert.equal(psql(`select count(*) from pg_proc where proname = 'notify_rank_moves'`), '0');
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'rank_alert_days'`), '0');
+    psql(file('supabase/migrations/0050_follow_news.sql'));
+    psql(file('supabase/migrations/0050_follow_news.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'follow_news'`), 'f', 'runs twice safely, off');
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2987,7 +3044,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'follow_news', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3010,7 +3067,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '19');
+    assert.equal(psql('select count(*) from feature_flags'), '20');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

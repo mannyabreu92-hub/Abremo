@@ -74,3 +74,8 @@ test('the home page hangs one painting from A Life in Pictures a day, never a me
   assert.equal(heroOriginal(works, -1).scene, HERO_SCENES.at(-1));
   assert.equal(heroOriginal([{ id: 'm1', image: 'x.jpg' }], 0), null, 'without the series: none (Today’s Masterpiece leads)');
 });
+
+test('arrangeDiscover: New from our artists comes right after your own row', () => {
+  assert.deepEqual(arrangeDiscover({ forYou: 'Y', fresh: 'N', subscribers: 'S', featured: 'F', styles: ['a', 'b', 'c'] }), ['Y', 'N', 'S', 'a', 'b', 'F', 'c']);
+  assert.deepEqual(arrangeDiscover({ fresh: 'N', styles: ['a'] }), ['N', 'a']);
+});

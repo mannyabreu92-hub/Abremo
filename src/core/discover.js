@@ -71,6 +71,29 @@ export function freshWorks({ artworks, artists, follows = {}, filter = {}, limit
 }
 
 /**
+ * "New from our artists" on Discover (switch follow_news): real members' newest works, newest first.
+ * At most `perArtist` works from any one artist, so one busy uploader can't fill the row. Never reads
+ * popularity, scores, sales or plans. Sample works, Abremi Originals and your own works are left out.
+ * @param {{ artworks: any[], artists: any[], category?: string, limit?: number, perArtist?: number }} o
+ */
+export function newFromArtists({ artworks, artists, category = '', limit = 12, perArtist = 2 }) {
+  const artist = Object.fromEntries(artists.map((a) => [a.id, a]));
+  const per = new Map();
+  const out = [];
+  for (const w of artworks.filter((x) => x.member && !x.sample && !x.original && x.createdAt && (!category || x.category === category))
+    .sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0) || String(x.id).localeCompare(String(y.id)))) {
+    const a = artist[w.artistId];
+    if (!a || a.sample || a.isMe) continue;
+    const n = per.get(a.id) || 0;
+    if (n >= perArtist) continue;
+    per.set(a.id, n + 1);
+    out.push(w);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
  * The Discover page: many styles at once, in rows.
  *  - featured: works by artists our team chose (Founding artists). Editorial, never bought.
  *  - subscribers: works by artists on a paid plan who show their badge. Clearly labelled as such

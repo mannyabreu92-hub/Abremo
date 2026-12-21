@@ -1735,4 +1735,8 @@ export default {
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "适用于艺术裸体、人体习作及类似作品。这些作品会被模糊处理，直到成员点按“查看作品”，并且不会出现在首页、艺术对决和滑动浏览中。Abremi 不允许色情露骨内容。",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "你已将此作品标记为含有裸体。其他人点按“查看作品”前会看到模糊效果。",
   "Buy directly from the artist or make an offer.": "直接向艺术家购买，或出价议价。",
+  "Just posted": "最新发布",
+  "New from our artists": "艺术家新作",
+  "The newest work from Abremi artists, newest first. Not ranked.": "Abremi 艺术家的最新作品，按时间从新到旧排列，不参与排名。",
+  "New works, scheduled drops, and when they climb into the top 10, 25 or 100. Several works at once arrive as one alert.": "新作品、定时发布，以及他们进入前 10、25 或 100 名时。同时发布的多件作品会合并为一条提醒。",
 };

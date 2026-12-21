@@ -29,7 +29,7 @@ import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
-import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
+import { interestsOf, suggestArtists, freshWorks, discoverRows, newFromArtists } from '../core/discover.js';
 import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
 import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
 import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
@@ -936,6 +936,10 @@ function renderDiscover(root) {
       note: t('Artists on a paid Abremi plan. A plan only puts work in this row: it never changes the other rows or the rankings.') }),
     forYou: discoverRowHTML({ key: 'for-you', eyebrow: t('Your taste'), title: t('Picked for you'), works: rows.forYou,
       note: t('From the styles and mediums you admire and asked to see.') }),
+    // New from our artists (switch follow_news): members' newest works, newest first, two per artist.
+    fresh: featureOn('follow_news') ? discoverRowHTML({ key: 'new-from-artists', eyebrow: t('Just posted'), title: t('New from our artists'),
+      works: newFromArtists({ artworks: catalog(), artists: world.artists, category: discover.category }),
+      note: t('The newest work from Abremi artists, newest first. Not ranked.') }) : '',
     // A Life in Pictures: the Originals series from the founder's own story (only when Originals are on).
     life: discoverRowHTML({ key: 'life', eyebrow: t('Abremi Originals'), title: t('A Life in Pictures'),
       works: catalog().filter((w) => w.series === 'life' && (!discover.category || w.category === discover.category)),
@@ -2285,6 +2289,7 @@ async function loadMembership() {
     Object.assign(member, { tier, rates });
   }
   syncCatalog();
+  maybeRankNews();
 }
 
 // ——— Paid tiers (0036): when the database refuses a paid feature, show what it is and which tier unlocks it ———
@@ -4021,7 +4026,7 @@ function alertsCardHTML() {
   return `<section class="panel alerts-card" id="alerts-card">
     <p class="eyebrow">${t('Alerts')}</p>
     <h3 class="sub-head">${t('Choose what you’re told about')}</h3>
-    <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => (k !== 'weekly_email' || alertPrefs?.weekly_email_available) && (k !== 'instant_email' || alertPrefs?.instant_email_available)).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
+    <div class="alert-options">${ALERT_OPTIONS.filter(([k]) => (k !== 'weekly_email' || alertPrefs?.weekly_email_available) && (k !== 'instant_email' || alertPrefs?.instant_email_available)).map(([k, label, note]) => [k, label, k === 'new_work' && featureOn('follow_news') ? t('New works, scheduled drops, and when they climb into the top 10, 25 or 100. Several works at once arrive as one alert.') : note]).map(([k, label, note]) => `<label class="check alert-option"><input type="checkbox" data-alert="${k}" ${!alertPrefs ? 'disabled' : alertPrefs[k] ? 'checked' : ''}>
       <span><b>${t(label)}</b><small>${t(note)}</small></span></label>`).join('')}</div>
     ${pushOffered() ? `<label class="check alert-option"><input type="checkbox" data-push ${pushToken() ? 'checked' : ''}>
       <span><b>${t('Push notifications on this iPhone')}</b><small>${t('Your alerts also appear on the lock screen. Tap one to open it here.')}</small></span></label>` : ''}
@@ -4074,8 +4079,19 @@ function bindAlertsCard(root) {
 
 // ——— Notifications (derived from your own activity; nothing invented) ———
 let serverNotifications = [];
+// Follows create news (switch follow_news, 0050): today's rank milestones are sent once a day by the
+// server; the first member to open the app that day starts it where the server has no scheduler.
+let rankNewsAsked = '';
+async function maybeRankNews() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!me || !featuresKnown || !featureOn('follow_news') || !cloud?.notifyRankMoves || rankNewsAsked === today) return;
+  rankNewsAsked = today;
+  const sent = await cloud.notifyRankMoves().catch(() => 0);
+  if (sent > 0) await loadNotifications();
+}
 async function loadNotifications() {
   if (!cloud?.notifications || !me) return;
+  maybeRankNews();
   try {
     serverNotifications = await cloud.notifications();
     updateNotificationDot();

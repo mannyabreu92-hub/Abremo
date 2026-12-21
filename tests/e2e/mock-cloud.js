@@ -690,6 +690,33 @@ window.__abremiCloud = async () => {
       const defs = await this.achievementDefinitions();
       return Object.values(mine).map((m) => ({ ...defs.find((d) => d.code === m.code), ...m }));
     },
+    // Same rules as 0050: once a day; followers and the artist hear when the artist climbs into the
+    // worldwide top 10, 25 or 100 compared with yesterday's recorded rank.
+    async notifyRankMoves() {
+      needUser(); await wait();
+      const db = load();
+      const today = new Date().toISOString().slice(0, 10);
+      const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      if (!db.features?.follow_news || (db.rankAlertDays || []).includes(today)) return 0;
+      (db.rankAlertDays ||= []).push(today);
+      let n = 0;
+      for (const [artistId, days] of Object.entries(db.rankHistory || {})) {
+        const now = days.find((h) => h.d === today), before = days.find((h) => h.d === yesterday);
+        if (!now || !before || now.r >= before.r) continue;
+        const top = [10, 25, 100].find((t) => now.r <= t && before.r > t);
+        if (!top) continue;
+        const owner = artistId.startsWith('m_') ? artistId.slice(2) : null;
+        const name = db.artists[artistId]?.name || artistId;
+        const prefs = (u) => (db.alertSettings || {})[u]?.new_work !== false;
+        for (const f of db.follows.filter((x) => x.artist_id === artistId && x.user_id !== owner && prefs(x.user_id) && !(owner && blockedPair(db, x.user_id, owner)))) {
+          (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: f.user_id, kind: 'rank_move', title: `${name} is now in the top ${top} worldwide`, link: `artist/${artistId}`, created_at: new Date().toISOString(), read_at: null });
+          n += 1;
+        }
+        if (owner) { (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: owner, kind: 'rank_move', title: `You’re now in the top ${top} worldwide`, link: `artist/${artistId}`, created_at: new Date().toISOString(), read_at: null }); n += 1; }
+      }
+      save(db);
+      return n;
+    },
     async rankHistory(artistId) {
       await wait();
       return ((load().rankHistory || {})[artistId] || []).slice();
@@ -1541,7 +1568,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
+      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {
