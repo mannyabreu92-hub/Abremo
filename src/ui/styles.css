@@ -2278,3 +2278,8 @@ a.post-count:hover { color: var(--text); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
 }
+
+/* Post your art (switch post_your_art) */
+.post-art-cta { margin: 0 0 16px; }
+.post-art-changes { margin: 12px 0; padding-left: 20px; display: grid; gap: 8px; }
+.own-work { margin: 8px 0; }

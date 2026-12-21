@@ -1541,7 +1541,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
+      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, post_your_art: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {
