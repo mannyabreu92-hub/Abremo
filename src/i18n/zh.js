@@ -1735,4 +1735,10 @@ export default {
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "适用于艺术裸体、人体习作及类似作品。这些作品会被模糊处理，直到成员点按“查看作品”，并且不会出现在首页、艺术对决和滑动浏览中。Abremi 不允许色情露骨内容。",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "你已将此作品标记为含有裸体。其他人点按“查看作品”前会看到模糊效果。",
   "Buy directly from the artist or make an offer.": "直接向艺术家购买，或出价议价。",
+  "Your eye, so far": "你目前的眼光",
+  "{value}: chosen {now} times in your last 10 picks, up from {before} in the 10 before.": "{value}：在你最近的 10 次选择中被选了 {now} 次，之前的 10 次中只有 {before} 次。",
+  "{value}: you chose it {won} of the {offered} times it was offered in your last 10 picks.": "{value}：在你最近的 10 次选择中，它出现了 {offered} 次，你选了 {won} 次。",
+  "{value}: you passed on it all {offered} times it was offered in your last 10 picks.": "{value}：在你最近的 10 次选择中，它出现了 {offered} 次，你一次都没选。",
+  "The next pair is a test: one is {value}, one isn’t.": "下一组是个小测试：一件是{value}，另一件不是。",
+  "Keep your Taste Map": "保存你的品味地图",
 };
