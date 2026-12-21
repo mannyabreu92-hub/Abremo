@@ -22,7 +22,7 @@ const person = (m, ctx) => ({ name: m.name || t('A member'), avatar: m.avatar_pa
 export function memberResultsHTML(list, ctx) {
   if (list === null) return `<p class="eyebrow">${t('Members')}</p><p class="muted">${t('Searching…')}</p>`;
   if (!list.length) return '';
-  return `<p class="eyebrow">${t('Members')}</p><ol class="rank-list">${list.map((m) => `<li><a class="rank-row member-result" href="#member/${encodeURIComponent(m.key)}" data-act="close-search">
+  return `<p class="eyebrow">${t('Members')}</p><ol class="rank-list">${list.map((m) => `<li><a class="rank-row member-result" href="#member/${encodeURIComponent(m.key)}">
     <span class="member-result-avatar">${Avatar(person(m, ctx), 'sm')}</span>
     <span class="rank-name"><b>${esc(m.name)}</b><small>${esc(t(ROLE_NAME[m.role] || 'Member'))}</small></span></a></li>`).join('')}</ol>`;
 }

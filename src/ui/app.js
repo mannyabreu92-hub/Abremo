@@ -4605,8 +4605,9 @@ function renderChat(root) {
   if (d === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3, variant: 'list' })}</div>`; return; }
   if (!d) { root.innerHTML = chatNotFoundHTML(); return; }
   root.innerHTML = chatPage(d, memberCtx());
-  const list = root.querySelector('.messages');
-  list?.lastElementChild?.scrollIntoView?.({ block: 'nearest' });
+  // Like other chat apps: open at the newest message with the reply box and Send in view.
+  const reply = root.querySelector('.messages li') && root.querySelector('#chat-form');
+  if (reply) requestAnimationFrame(() => reply.scrollIntoView?.({ block: 'center' }));
 }
 
 const sharedCollections = new Map();
