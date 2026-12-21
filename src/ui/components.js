@@ -239,15 +239,19 @@ export function SearchBar({ value = '', placeholder = t('Search artworks, artist
 }
 
 // ——— Battles ———
-export function ArtBattleCard(art, { artist, index, elo, result }) {
-  return `<article class="battle-card${result ? ` is-${result.state}` : ''}">
-    <button class="battle-frame" data-act="vote" data-i="${index}" aria-label="${esc(t('Vote for {title}', { title: art.title }))}" ${result ? 'disabled' : ''}>
+export function ArtBattleCard(art, { artist, index, elo, result, blind = false }) {
+  // Blind: no title, name or rating until the pick is made.
+  const hide = blind && !result;
+  const letter = index === 0 ? 'A' : 'B';
+  return `<article class="battle-card${result ? ` is-${result.state}` : ''}${hide ? ' is-blind' : ''}">
+    <button class="battle-frame" data-act="vote" data-i="${index}" aria-label="${esc(hide ? t('Vote for work {letter}', { letter }) : t('Vote for {title}', { title: art.title }))}" ${result ? 'disabled' : ''}>
       ${ArtImage(art, { full: true })}
       ${result ? `<span class="battle-outcome"><b>${result.delta}</b><small>${esc(result.note)}</small></span>` : ''}
     </button>
     <div class="battle-caption">
-      <div><h3 class="art-title">${esc(art.title)}</h3><button class="art-artist" data-act="artist" data-id="${artist.id}">${esc(artist.name)}</button></div>
-      <span class="elo">${Math.round(elo)}</span>
+      ${hide ? `<div><h3 class="art-title">${esc(t('Work {letter}', { letter }))}</h3><span class="art-artist muted">${t('Artist shown after you pick')}</span></div>`
+    : `<div><h3 class="art-title">${esc(art.title)}</h3><button class="art-artist" data-act="artist" data-id="${artist.id}">${esc(artist.name)}</button></div>
+      <span class="elo">${Math.round(elo)}</span>`}
     </div>
     <button class="btn btn-secondary btn-block vote-btn" data-act="vote" data-i="${index}" ${result ? 'disabled' : ''}>${index === 0 ? `${Icon('back', { size: 16 })}<span>${t('Vote Left')}</span>` : `<span>${t('Vote Right')}</span>${Icon('arrow', { size: 16 })}`}</button>
   </article>`;
