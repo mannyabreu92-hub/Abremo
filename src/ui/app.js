@@ -27,6 +27,7 @@ import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEd
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
+import { memberResultsHTML, messageSheetHTML, messagesPage, chatPage, chatNotFoundHTML } from './views/messages.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
@@ -261,7 +262,7 @@ const VIEWS = {
   home: renderHome, discover: renderDiscover, explore: renderExplore, battle: renderBattle, artists: renderArtists,
   collections: renderCollections, charts: renderCharts, scan: renderScan, profile: renderProfile, artist: renderArtistPage, admin: renderAdmin,
   art: renderArtworkPage, collection: renderSharedCollection, competition: renderCompetition, studio: renderStudio,
-  inbox: renderInbox, inquiry: renderInquiry, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
+  inbox: renderInbox, inquiry: renderInquiry, messages: renderMessages, chat: renderChat, drop: renderDrop, coach: renderCoach, opportunities: renderOpportunities,
   plans: renderPlans, gallery: renderGallery, index: renderIndex, orders: renderOrders, join: renderJoin, welcome: renderWelcome, certificate: renderCertificate,
   community: renderCommunity, post: renderPost, auctions: renderAuctions, auction: renderAuction, shop: renderShop, movements: renderMovements, movement: renderMovement,
   privacy: renderPrivacy, terms: renderTerms, contact: renderContact, notfound: renderNotFound,
@@ -290,13 +291,13 @@ function route() {
 }
 const currentView = () => route().name;
 const NAV_SECTION = { swipe: 'discover', artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
-  inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
+  inbox: 'profile', inquiry: 'profile', messages: 'profile', chat: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
   auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts', member: 'community' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
 const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
-  index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
+  index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', messages: 'Messages', chat: 'Messages', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
   gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context', member: 'Member' };
 function pageTitle(name, param) {
@@ -3562,7 +3563,7 @@ function renderProfile(root) {
     values: [...draftForm.querySelectorAll('input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), select[name], textarea[name]')].map((el) => [el.name, el.value]),
     checked: [...draftForm.querySelectorAll('input[type=radio]:checked, input[type=checkbox]:checked')].map((el) => [el.name, el.value]) } : null;
   root.innerHTML = `<div class="shell profile">
-    ${quickLinksHTML([...(me && featureOn('member_pages') && cloud?.myPageKey ? [['#member/me', 'user', 'Your page']] : []), ['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
+    ${quickLinksHTML([...(me && featureOn('member_pages') && cloud?.myPageKey ? [['#member/me', 'user', 'Your page']] : []), ['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []), ...(me && messagesOn() ? [['#messages', 'mail', 'Messages']] : []),
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
     ${state.user.role === 'artist' ? `<a class="btn btn-primary publish-cta" href="#profile/upload">${Icon('plus', { size: 16 })} ${t('Publish a work')}</a>` : ''}
     ${checklistCardHTML()}
@@ -3972,7 +3973,27 @@ function openSearch() {
   s.hidden = false;
   document.body.classList.add('modal-open');
   requestAnimationFrame(() => { s.classList.add('open'); $('#search-input').focus(); });
-  $('#search-input').addEventListener('input', (e) => { $('#search-results').innerHTML = searchResultsHTML(e.target.value); });
+  $('#search-input').addEventListener('input', (e) => { $('#search-results').innerHTML = searchResultsHTML(e.target.value); searchMembersFor(e.target.value); });
+}
+
+// Members in Search (switch member_messages, 0048): signed-in members find public member pages by name.
+const memberSearch = { timer: 0, seq: 0 };
+const memberSearchOn = () => Boolean(me && cloud?.searchMembers && featureOn('member_messages') && featureOn('member_pages'));
+function searchMembersFor(q) {
+  clearTimeout(memberSearch.timer);
+  const query = String(q || '').trim();
+  if (!memberSearchOn() || query.length < 2) return;
+  const results = $('#search-results');
+  results?.insertAdjacentHTML('afterbegin', `<div id="search-members">${memberResultsHTML(null, memberCtx())}</div>`);
+  const seq = ++memberSearch.seq;
+  memberSearch.timer = setTimeout(async () => {
+    const list = await cloud.searchMembers(query).catch(() => []);
+    if (seq !== memberSearch.seq) return;
+    const box = $('#search-members');
+    if (!box) return;
+    box.innerHTML = memberResultsHTML(list, memberCtx());
+    if (list.length) $('#search-results .empty-state')?.remove();
+  }, 250);
 }
 
 function closeSearch() {
@@ -4234,8 +4255,9 @@ async function loadAdmin() {
     const features = cloud.adminFeatureFlags ? await cloud.adminFeatureFlags().catch(() => []) : null;
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
     const workReports = cloud.workReports ? await cloud.workReports().catch(() => []) : []; // 0034; empty until the migration runs
+    const chatReports = cloud.adminMemberThreadReports ? await cloud.adminMemberThreadReports().catch(() => []) : []; // 0048; empty until the migration runs
     moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
-    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, at: Date.now() };
+    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, chatReports, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -4261,6 +4283,14 @@ function renderAdmin(root) {
       ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>
     ${featureOn('work_reports') || adminData.workReports?.length ? `<section class="section section-tight" id="admin-work-reports">${SectionHeader({ eyebrow: 'Moderation', title: 'Reported works and artist pages' })}
       ${workReportsHTML(adminData.workReports, { image: storageImage })}</section>` : ''}
+    ${featureOn('member_messages') || adminData.chatReports?.length ? `<section class="section section-tight" id="admin-chat-reports">${SectionHeader({ eyebrow: 'Moderation', title: 'Reported member conversations' })}
+      ${adminData.chatReports?.length ? adminData.chatReports.map((r) => `<article class="panel admin-chat-report">
+        <p><b>${esc((r.members || []).join(' · '))}</b> <small class="muted">reported by ${esc(r.reporter || 'a member')}</small></p>
+        <p class="muted">“${esc(r.reason)}”</p>
+        <ol class="messages">${(r.messages || []).map((m) => `<li class="message"><p><b>${esc(m.from || '')}:</b> ${esc(m.body)}</p></li>`).join('')}</ol>
+        <div class="detail-actions">${PremiumButton('Dismiss', { act: 'chat-report-resolve', variant: 'ghost', attrs: `data-id="${esc(r.id)}" data-v="dismissed"` })}
+          ${PremiumButton('Mark handled', { act: 'chat-report-resolve', variant: 'secondary', attrs: `data-id="${esc(r.id)}" data-v="actioned"` })}</div>
+        <p class="fine">To stop someone, block them or remove their account in Supabase. Only reported conversations are visible here.</p></article>`).join('') : '<p class="muted">No reported conversations.</p>'}</section>` : ''}
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
       ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
@@ -4510,6 +4540,7 @@ let memberPhotoChoice = null; // the photos picked in the page editor
 let memberCoverChoice = null;
 const memberCtx = () => ({
   image: storageImage, palette: (name) => hashString(name || '?') % PALETTES.length, canBlock: Boolean(me) && featureOn('account_safety'),
+  canMessage: featureOn('member_messages') && featureOn('member_pages'),
   artwork: (id) => { const w = world.artworkById[id]; return w ? `<span class="member-thumb">${ArtImage(w)}</span>` : ''; },
 });
 function renderMemberPage(root) {
@@ -4538,6 +4569,44 @@ function renderMemberPage(root) {
   const p = entry.data;
   if (!p) { root.innerHTML = memberNotFoundHTML(); return; }
   root.innerHTML = memberPageHTML(p, { ...memberCtx(), blocked: Boolean(p.uid && safety.blocked?.has(p.uid)) });
+}
+
+// ——— Member messages (switch member_messages, 0048): #messages (inbox) and #chat/<id> ———
+const chats = { list: null, loading: false, threads: new Map(), sheet: null };
+const messagesOn = () => COMMUNITY && featureOn('member_messages') && featureOn('member_pages');
+async function loadMemberThreads() {
+  if (chats.loading || !cloud?.memberThreads || !me) return;
+  chats.loading = true;
+  try { chats.list = await cloud.memberThreads(); } catch { chats.list = chats.list || []; }
+  chats.loading = false;
+  if (currentView() === 'messages' && !sheetRenderer) renderView();
+}
+function renderMessages(root) {
+  if (COMMUNITY && !cloud) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3, variant: 'list' })}</div>`; return; }
+  if (!messagesOn()) return renderNotFound(root);
+  if (!me) { root.innerHTML = `<div class="shell">${EmptyState({ icon: 'mail', title: t('Sign in to see your messages'), action: PremiumButton(t('Sign in'), { act: 'sign-in' }) })}</div>`; return; }
+  if (chats.list == null) loadMemberThreads();
+  root.innerHTML = messagesPage(chats.list, memberCtx());
+}
+function renderChat(root) {
+  if (COMMUNITY && !cloud) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3, variant: 'list' })}</div>`; return; }
+  if (!messagesOn()) return renderNotFound(root);
+  if (!me) { renderMessages(root); return; }
+  const id = route().param;
+  const entry = chats.threads.get(id);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 10_000)) {
+    chats.threads.set(id, { loading: true, data: entry?.data });
+    cloud.memberThread(id)
+      .then((data) => { chats.threads.set(id, { data, at: Date.now() }); chats.list = null; })
+      .catch(() => chats.threads.set(id, { data: entry?.data || null, at: Date.now() }))
+      .finally(() => { if (route().name === 'chat' && route().param === id && !sheetRenderer && !document.activeElement?.matches('textarea')) renderView(); });
+  }
+  const d = chats.threads.get(id)?.data;
+  if (d === undefined) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3, variant: 'list' })}</div>`; return; }
+  if (!d) { root.innerHTML = chatNotFoundHTML(); return; }
+  root.innerHTML = chatPage(d, memberCtx());
+  const list = root.querySelector('.messages');
+  list?.lastElementChild?.scrollIntoView?.({ block: 'nearest' });
 }
 
 const sharedCollections = new Map();
@@ -5566,6 +5635,53 @@ const ACTIONS = {
     } catch (e) { el.disabled = false; fail(e?.message || 'Could not send. Try again.'); }
   },
   'inbox-tab': (el) => { radar.tab = el.dataset.v; renderView(); },
+  'member-message': (el) => {
+    if (!me) return openSignIn();
+    chats.sheet = { key: el.dataset.id, name: el.dataset.name || t('A member'), busy: false, error: '' };
+    openSheet(() => messageSheetHTML(chats.sheet));
+    setTimeout(() => $('#member-message-body')?.focus(), 50);
+  },
+  'member-message-send': async () => {
+    const sh = chats.sheet;
+    const body = ($('#member-message-body')?.value || '').trim();
+    if (!sh || sh.busy) return;
+    if (!body) { sh.error = t('Write a message first.'); refreshSheet(); return; }
+    sh.busy = true;
+    try {
+      const id = await cloud.messageMember(sh.key, body);
+      chats.sheet = null; chats.list = null; chats.threads.delete(id);
+      closeSheet();
+      location.hash = `chat/${id}`;
+    } catch (e) {
+      Object.assign(sh, { busy: false, error: e?.message || t('Your message wasn’t sent. Try again.') });
+      refreshSheet();
+      const box = $('#member-message-body'); if (box) box.value = body;
+    }
+  },
+  'chat-send': async (el) => {
+    const id = el.dataset.id;
+    const body = ($('#chat-body')?.value || '').trim();
+    if (!body) return;
+    el.disabled = true;
+    try { await cloud.sendMemberMessage(id, body); chats.threads.delete(id); chats.list = null; $('#chat-body').value = ''; renderView(); }
+    catch (e) { el.disabled = false; toast(e?.message || t('Your message wasn’t sent. Try again.'), { force: true }); }
+  },
+  'chat-block': async (el) => {
+    const on = el.dataset.v === 'on';
+    if (on && !confirm(t('Block this member? Neither of you will be able to send messages, and they won’t find you in Search.'))) return;
+    try { await cloud.blockThreadMember(el.dataset.id, on); toast(on ? t('Blocked.') : t('Unblocked.'), { force: true }); chats.threads.delete(el.dataset.id); chats.list = null; forgetSocial(); await loadBlocked(); renderView(); }
+    catch (e) { toast(e?.message || t('Could not update.'), { force: true }); }
+  },
+  'chat-report': async (el) => {
+    const reason = prompt(t('What’s wrong? A moderator will read this conversation.'));
+    if (!reason || reason.trim().length < 3) return;
+    try { await cloud.reportMemberThread(el.dataset.id, reason.trim()); toast(t('Reported. A moderator will review it.'), { force: true }); chats.threads.delete(el.dataset.id); renderView(); }
+    catch (e) { toast(e?.message || t('Could not report.'), { force: true }); }
+  },
+  'chat-report-resolve': async (el) => {
+    try { await cloud.resolveMemberThreadReport(el.dataset.id, el.dataset.v); toast('Done.', { force: true }); await loadAdmin(); }
+    catch (e) { toast(e?.message || 'Could not update.', { force: true }); }
+  },
   'send-reply': async (el) => {
     const id = $('#reply-form')?.dataset.id;
     const body = ($('#reply-body')?.value || '').trim();
