@@ -1735,4 +1735,10 @@ export default {
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Marque para nus artísticos, estudos de figura e obras semelhantes. Elas ficam desfocadas até que um membro toque em Ver obra, e não aparecem no Início, nas Batalhas de arte nem ao deslizar. Conteúdo sexualmente explícito não é permitido no Abremi.",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Você marcou esta obra como contendo nudez. Ela fica desfocada para os outros até que toquem em Ver obra.",
   "Buy directly from the artist or make an offer.": "Compre direto do artista ou faça uma oferta.",
+  "Your eye, so far": "Seu olhar, até agora",
+  "{value}: chosen {now} times in your last 10 picks, up from {before} in the 10 before.": "{value}: escolhido {now} vezes nas suas últimas 10 escolhas, contra {before} nas 10 anteriores.",
+  "{value}: you chose it {won} of the {offered} times it was offered in your last 10 picks.": "{value}: você escolheu {won} das {offered} vezes em que apareceu nas suas últimas 10 escolhas.",
+  "{value}: you passed on it all {offered} times it was offered in your last 10 picks.": "{value}: você não escolheu nenhuma das {offered} vezes em que apareceu nas suas últimas 10 escolhas.",
+  "The next pair is a test: one is {value}, one isn’t.": "O próximo par é um teste: uma obra é {value} e a outra não.",
+  "Keep your Taste Map": "Guarde seu Mapa de Gosto",
 };

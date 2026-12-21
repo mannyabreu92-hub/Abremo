@@ -51,6 +51,7 @@ import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTM
 import { reportLinkHTML, workReportSheet, workReportsHTML } from './views/reports.js';
 import { blockSheetHTML, blockedMembersHTML, deleteAccountHTML } from './views/safety.js';
 import { tasteMap, pickPair, loadGuestChoices, saveGuestChoices, clearGuestChoices } from '../core/taste-map.js';
+import { observe as tasteObserve, testPair as tasteTestPair, isVoiceTurn } from '../core/taste-voice.js';
 import { t, tn, setLang, detectLang, getLang, LANGS, formatDate, locale } from './i18n.js';
 import { guidePanelHTML, replyHTML, GUIDE_COPY } from './views/assistant.js';
 import { isSubPage, backTarget, isBackSwipe, arrangeDiscover, heroOriginal, ROOT_VIEWS } from '../core/nav.js';
@@ -1756,7 +1757,7 @@ function bindSwipeDrag(card) {
 // Picks are personal and never touch rankings, battles or the Index. Guests pick on this device; their
 // picks move to their account when they sign in. With the switches off, these pages don't exist.
 const featureOn = (key) => COMMUNITY && Boolean(member.features?.[key]);
-const taste = { pair: null, recent: [], choices: null, share: null, loadedFor: null, busy: false, shared: new Map() };
+const taste = { pair: null, recent: [], choices: null, share: null, loadedFor: null, busy: false, shared: new Map(), voiceClosed: new Set(), testing: 0 };
 const tasteChoices = () => (me ? taste.choices || [] : loadGuestChoices());
 const tastePool = () => curated(world.artworks).filter((w) => !isMine(w));
 function tasteMapFor(choices) {
@@ -1764,8 +1765,19 @@ function tasteMapFor(choices) {
   // Medium is stored as an id (oil, photography…): show its name.
   return { ...map, dims: map.dims.map((d) => ({ ...d, rows: d.rows.map((r) => ({ ...r, value: d.key === 'category' ? categoryById[r.value]?.label || r.value : r.value })) })) };
 }
-function nextTastePair() {
-  taste.pair = pickPair(tastePool(), { recent: taste.recent });
+/** "The Taste Map talks back" (switch taste_voice, 0047): after every 10th pick, one true sentence
+ * from the last picks, or nothing. Medium and movement only. */
+function tasteVoice(choices) {
+  if (!featureOn('taste_voice') || !isVoiceTurn(choices.length) || taste.voiceClosed.has(choices.length)) return null;
+  const obs = tasteObserve(choices, (id) => world.artworkById[id]);
+  return obs && { ...obs, label: obs.key === 'category' ? categoryById[obs.value]?.label || obs.value : obs.value };
+}
+function nextTastePair({ allowTest = true } = {}) {
+  const choices = tasteChoices();
+  const voice = allowTest && tasteVoice(choices);
+  const test = voice && tasteTestPair(voice, tastePool(), { recent: taste.recent });
+  taste.testing = test ? choices.length : 0;
+  taste.pair = test || pickPair(tastePool(), { recent: taste.recent });
   if (taste.pair) taste.recent = [...taste.pair.map((w) => w.id), ...taste.recent].slice(0, 24);
 }
 async function loadTaste() {
@@ -1801,6 +1813,7 @@ function renderTaste(root) {
     signedIn: Boolean(me), guestCount: me ? 0 : choices.length, busy: taste.busy,
     picks: choices.map((c) => ({ id: c.id, winnerTitle: title(c.winner), loserTitle: title(c.loser) })).filter((p) => p.winnerTitle && p.loserTitle),
     share: me && taste.share ? tasteShareURL(taste.share) : '',
+    voice: tasteVoice(choices), testing: taste.testing > 0 && taste.testing === choices.length,
   });
 }
 async function renderSharedTaste(root) {
@@ -5166,7 +5179,8 @@ const ACTIONS = {
   'welcome-dismiss': () => { markWelcomed(); renderView(); },
   // Discovery loop and Taste Map (0030)
   'taste-pick': (el) => tastePick(el.dataset.v),
-  'taste-skip': () => { if (taste.busy) return; nextTastePair(); renderView(); },
+  'taste-voice-close': () => { taste.voiceClosed.add(tasteChoices().length); renderView(); },
+  'taste-skip': () => { if (taste.busy) return; nextTastePair({ allowTest: false }); renderView(); },
   'taste-remove': async (el) => {
     const id = el.dataset.id;
     try {
