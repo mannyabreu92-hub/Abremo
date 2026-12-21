@@ -2278,3 +2278,9 @@ a.post-count:hover { color: var(--text); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
 }
+
+/* Member search + messages (switch member_messages) */
+.member-result { display: flex; align-items: center; gap: 12px; }
+.member-result-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; background: var(--abremi-surface-elevated); color: var(--gold); display: grid; place-items: center; font-size: 14px; }
+.admin-chat-report { margin-bottom: 12px; }
+.admin-chat-report .messages { max-height: 280px; overflow: auto; }

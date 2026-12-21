@@ -36,6 +36,7 @@ export function memberPageHTML(p, ctx) {
         <span class="artist-portrait">${Avatar(person, 'xl')}</span>
         <div class="artist-header-actions">
           ${p.mine ? `<button class="btn btn-secondary" data-act="member-page-edit"><span>${t('Edit your page')}</span></button>` : ''}
+          ${!p.mine && ctx.canMessage && !ctx.blocked ? `<button class="btn btn-primary" data-act="member-message" data-id="${esc(p.key)}" data-name="${esc(person.name)}">${Icon('mail', { size: 16 })}<span>${t('Message')}</span></button>` : ''}
         </div>
         <h1 class="display-md">${esc(person.name)}</h1>
         <p class="member-meta"><span class="tag">${esc(t(ROLE_NAME[p.role] || 'Member'))}</span>${p.member_since ? ` <span class="muted">${esc(memberSince(p.member_since))}</span>` : ''}</p>
