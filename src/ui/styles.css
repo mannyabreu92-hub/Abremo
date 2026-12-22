@@ -2278,3 +2278,11 @@ a.post-count:hover { color: var(--text); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
 }
+
+/* ——— Invite friends (switch invites) ——— */
+.invite-card { margin: 16px 0; }
+.invite-card .invite-link input { font-size: 14px; width: 100%; }
+.invite-card .detail-actions { margin-top: 12px; }
+.invite-count { font-weight: 500; margin: 12px 0 4px; }
+.invite-landing { text-align: center; display: grid; justify-items: center; gap: 12px; padding-block: clamp(40px, 10vw, 96px); max-width: 640px; }
+.invite-landing .detail-actions { justify-content: center; }

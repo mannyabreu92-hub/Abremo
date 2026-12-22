@@ -1179,6 +1179,30 @@ window.__abremiCloud = async () => {
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, Math.min(limit, 50)).map((p) => postView(db, p));
     },
     async myPageKey() { needUser(); return pageKeyOf(load(), user.id); },
+    // ——— 0052: invite friends (same rules as the migration) ———
+    async myFriendLink() {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.invite_friends) throw new Error('Invites aren’t available yet');
+      db.friendCodes ||= {};
+      db.friendCodes[user.id] ||= Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+      save(db);
+      return { code: db.friendCodes[user.id], joined: (db.friendJoins || []).filter((j) => j.inviter === user.id).length };
+    },
+    async claimFriendLink(code) {
+      if (!user) return false;
+      await wait();
+      const db = load();
+      if (!db.features?.invite_friends) return false;
+      const who = Object.keys(db.friendCodes || {}).find((k) => db.friendCodes[k] === String(code || '').trim().toLowerCase());
+      if (!who || who === user.id) return false;
+      const created = Date.parse(profileOf(db, user.id).created_at || new Date().toISOString());
+      if (created < Date.now() - 7 * 864e5 || blockedPair(db, user.id, who)) return false;
+      if ((db.friendJoins ||= []).some((j) => j.member === user.id)) return false;
+      db.friendJoins.push({ member: user.id, inviter: who, at: Date.now() });
+      save(db);
+      return true;
+    },
     async memberPage(key) {
       await wait();
       const db = load();
@@ -1541,7 +1565,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
+      return { signup_profile: false, invite_friends: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {

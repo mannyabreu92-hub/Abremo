@@ -281,6 +281,10 @@ export async function createSupabaseCloud(url, key) {
       return path;
     },
 
+    // ——— Invite friends (0052; switch invite_friends): your link's code and a count of who joined (never who) ———
+    async myFriendLink() { return check(await sb.rpc('my_friend_link')); },
+    async claimFriendLink(code) { return user ? check(await sb.rpc('claim_friend_link', { p_code: code })) : false; },
+
     // ——— Member pages (0046; switch member_pages) ———
     async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },
     async myPageKey() { return user ? check(await sb.rpc('my_page_key')) : null; },
