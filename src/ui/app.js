@@ -26,6 +26,7 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm, nudityCheckHTML } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
+import { inviteCardHTML, inviteLandingHTML, inviteLink, inviteMessage, INVITE_CODE_RE } from './views/invites.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
@@ -270,6 +271,7 @@ const VIEWS = {
   context: renderContext, // behind the switch context_rankings (0031)
   swipe: renderSwipe, // behind the switch swipe_discovery (0039)
   member: renderMemberPage, // behind the switch member_pages (0046)
+  invite: renderInvite, // behind the switch invite_friends (0052)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -298,7 +300,7 @@ const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', 
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context', member: 'Member' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context', member: 'Member', invite: 'You’re invited' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -2285,6 +2287,46 @@ async function loadMembership() {
     Object.assign(member, { tier, rates });
   }
   syncCatalog();
+  claimFriendLink();
+  if (currentView() === 'invite') renderView();
+}
+
+// ——— Invite friends (0052; switch invite_friends) ———
+// Opening #invite/<code> keeps the code for 30 days; once the newcomer signs in it is counted once
+// for the friend who shared it (the server checks it's a new account and not a blocked pair).
+const INVITE_KEY = 'abremi:invite';
+const friendLink = { code: '', joined: 0, error: '', loading: false };
+function keepInvite(code) {
+  if (!INVITE_CODE_RE.test(code)) return;
+  try { localStorage.setItem(INVITE_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* private mode */ }
+}
+async function claimFriendLink() {
+  if (!me || !featureOn('invite_friends') || !cloud?.claimFriendLink) return;
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null'); } catch { /* private mode */ }
+  if (!kept?.code) return;
+  try { localStorage.removeItem(INVITE_KEY); } catch { /* private mode */ }
+  if (Date.now() - kept.at > 30 * 864e5) return;
+  try { await cloud.claimFriendLink(kept.code); } catch { /* not counted: nothing to tell the newcomer */ }
+}
+async function loadInvite() {
+  if (!me || !featureOn('invite_friends') || !cloud?.myFriendLink || friendLink.loading) return;
+  friendLink.loading = true;
+  try { Object.assign(friendLink, await cloud.myFriendLink(), { error: '' }); }
+  catch (e) { friendLink.error = e?.message || t('That didn’t work. Try again.'); }
+  friendLink.loading = false;
+  if (currentView() === 'profile') renderView();
+}
+function inviteCard() {
+  if (!me || !featureOn('invite_friends')) return '';
+  if (!friendLink.code && !friendLink.error) loadInvite();
+  return inviteCardHTML({ link: friendLink.code ? inviteLink(friendLink.code, location.origin) : '', joined: friendLink.joined, error: friendLink.error, canShare: Boolean(navigator.share) });
+}
+function renderInvite(root) {
+  keepInvite(route().param.toLowerCase());
+  if (!featuresKnown) { root.innerHTML = '<div class="shell"></div>'; return; }
+  if (!featureOn('invite_friends')) return renderHome(root);
+  root.innerHTML = inviteLandingHTML({ signedIn: Boolean(me) });
 }
 
 // ——— Paid tiers (0036): when the database refuses a paid feature, show what it is and which tier unlocks it ———
@@ -3568,6 +3610,7 @@ function renderProfile(root) {
     ${checklistCardHTML()}
     ${accountCard()}
     ${alertsCardHTML()}
+    ${inviteCard()}
     ${installCard()}
     ${COMMUNITY && me && state.user.role === 'artist' ? `<p class="profile-setup-link"><a class="link-arrow" href="#welcome">${Icon('check', { size: 14 })} ${t('Getting started')}</a></p>` : ''}
     <header class="profile-hero">
@@ -4867,6 +4910,15 @@ const ACTIONS = {
       if (currentView() === 'post' && tg.kind === 'post') location.hash = 'community'; else renderView();
     } catch (e) { safety.busy = false; safety.error = e?.message || t('That didn’t work. Try again.'); refreshSheet(); }
   },
+  'friend-share': async () => {
+    const link = inviteLink(friendLink.code, location.origin);
+    try { await navigator.share({ title: t('Join me on Abremi'), text: inviteMessage(link), url: link }); } catch { /* share sheet dismissed */ }
+  },
+  'friend-copy': async () => {
+    const link = inviteLink(friendLink.code, location.origin);
+    try { await navigator.clipboard.writeText(link); toast(t('Link copied'), { force: true }); }
+    catch { $('#invite-link')?.select(); toast(t('Select and copy the link.')); }
+  },
   'share-member': async (el) => {
     const url = `${location.origin}/#member/${encodeURIComponent(el.dataset.id)}`; // hash link: no share-page preview for member pages
     const name = memberPages.get(el.dataset.id)?.data?.name || 'Abremi';
@@ -4955,6 +5007,7 @@ const ACTIONS = {
     state = resetState();
     if (COMMUNITY) state.community = community || emptyCommunity();
     battlePair = null; battleOutcome = null; lastBattle = null; lastScan = null;
+    Object.assign(friendLink, { code: '', joined: 0, error: '' });
     commit();
     location.hash = '';
     renderView();
@@ -6072,6 +6125,7 @@ const ACTIONS = {
     state = resetState();
     if (COMMUNITY) state.community = community || emptyCommunity();
     battlePair = null; battleOutcome = null; lastBattle = null; lastScan = null;
+    Object.assign(friendLink, { code: '', joined: 0, error: '' });
     if (me) return resync().then(renderView);
     commit();
     renderView();

@@ -2510,6 +2510,46 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
   });
 
+  // ——— 0052: invite friends ———
+  await t.test('0052: invite links, a count only, new accounts once, never yourself or a blocked pair; undo', () => {
+    const I = '00000000-0000-0000-0000-000000000521', N1 = '00000000-0000-0000-0000-000000000522', N2 = '00000000-0000-0000-0000-000000000523',
+      OLD = '00000000-0000-0000-0000-000000000524', BL = '00000000-0000-0000-0000-000000000525';
+    psql(`insert into auth.users (id, email) values ('${I}', 'ivy@example.com'), ('${N1}', 'n1@example.com'), ('${N2}', 'n2@example.com'), ('${OLD}', 'old@example.com'), ('${BL}', 'bl@example.com');
+      update profiles set created_at = now() - interval '30 days' where id = '${OLD}'`);
+    fails(I, 'select my_friend_link()', /aren’t available yet/);
+    psql(`update feature_flags set enabled = true where key = 'invite_friends'`);
+    fails('anon', 'select my_friend_link()', /permission denied/);
+    fails('anon', `select claim_friend_link('abcdefgh')`, /permission denied/);
+    const mine = JSON.parse(as(I, 'select my_friend_link()'));
+    assert.match(mine.code, /^[a-z0-9]{8}$/);
+    assert.equal(mine.joined, 0);
+    assert.equal(JSON.parse(as(I, 'select my_friend_link()')).code, mine.code, 'the same link every time');
+    noRowsFor(N1, 'select count(*) from friend_links');
+    fails(N1, 'select count(*) from friend_joins', /permission denied/);
+    assert.equal(as(I, `select claim_friend_link('${mine.code}')`), 'f', 'not for yourself');
+    assert.equal(as(N1, `select claim_friend_link('nope1234')`), 'f', 'unknown code');
+    assert.equal(as(OLD, `select claim_friend_link('${mine.code}')`), 'f', 'only new accounts');
+    as(BL, `select block_member('${I}', true)`);
+    assert.equal(as(BL, `select claim_friend_link('${mine.code}')`), 'f', 'never a blocked pair');
+    assert.equal(as(N1, `select claim_friend_link('${mine.code.toUpperCase()}')`), 't');
+    assert.equal(as(N1, `select claim_friend_link('${mine.code}')`), 'f', 'counted once');
+    const other = JSON.parse(as(N2, 'select my_friend_link()'));
+    assert.equal(as(N1, `select claim_friend_link('${other.code}')`), 'f', 'one inviter per member');
+    assert.equal(as(N2, `select claim_friend_link('${mine.code}')`), 't');
+    const after = JSON.parse(as(I, 'select my_friend_link()'));
+    assert.equal(after.joined, 2);
+    assert.deepEqual(Object.keys(after).sort(), ['code', 'joined'], 'a count only: never who joined');
+    psql(`update feature_flags set enabled = false where key = 'invite_friends'`);
+    assert.equal(as(N2, `select claim_friend_link('${mine.code}')`), 'f', 'switch off: nothing counted');
+    psql(file('supabase/migrations/down/0052_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('friend_links', 'friend_joins')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'invite_friends'`), '0');
+    psql(file('supabase/migrations/0052_invite_friends.sql'));
+    psql(file('supabase/migrations/0052_invite_friends.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'invite_friends'`), 'f', 'runs twice safely');
+    psql(`delete from auth.users where id in ('${I}', '${N1}', '${N2}', '${OLD}', '${BL}')`);
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2987,7 +3027,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'invite_friends', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3010,7 +3050,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '19');
+    assert.equal(psql('select count(*) from feature_flags'), '20');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
