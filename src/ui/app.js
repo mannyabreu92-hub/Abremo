@@ -26,6 +26,8 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm, nudityCheckHTML } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
+import { filterButtonHTML, filterChipsHTML, filterSheetHTML } from './views/shop-filters.js';
+import { filterWorks, emptyFilters, toggle as toggleFilter } from '../core/shop-filters.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
@@ -224,12 +226,13 @@ function nudgeSignIn(what = 'admirations') {
 }
 
 // ——— Modal ———
-function openSheet(renderer, { wide = false } = {}) {
+function openSheet(renderer, { wide = false, drawer = false } = {}) {
   if (!sheetRenderer) lastFocus = document.activeElement;
   sheetRenderer = renderer;
   const sheet = $('#sheet');
   $('#sheet-body').innerHTML = renderer();
   $('.modal-panel', sheet).classList.toggle('is-wide', wide);
+  $('.modal-panel', sheet).classList.toggle('is-drawer', drawer);
   $('.modal-panel', sheet).scrollTop = 0;
   sheet.hidden = false;
   document.body.classList.add('modal-open');
@@ -1904,7 +1907,12 @@ function renderFeatured(root) {
 }
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
-const shop = { category: '', sort: 'new', limit: 24 };
+const shop = { category: '', sort: 'new', limit: 24, filters: emptyFilters(), draft: emptyFilters(), draftSort: 'new' };
+/** Every work on sale in the Shop, before any filter. */
+const shopBase = () => world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null);
+const shopFiltersOn = () => featureOn('shop_filters');
+const shopFilterSheet = () => filterSheetHTML({ draft: shop.draft, sort: shop.draftSort, sorts: Object.entries(shopSorts()).map(([k, v]) => [k, v.label]),
+  count: filterWorks(shopBase(), shop.draft, listedPrice).length, categories: CATEGORIES, styles: STYLES });
 const shopSorts = () => ({ new: SORTS.new, priceLow: SORTS.priceLow, priceHigh: SORTS.priceHigh });
 const shopSwitch = (on) => `<div class="seg seg-gold shop-switch" role="tablist">${[['shop', 'Buy now'], ['auctions', 'Auctions']].map(([k, v]) =>
   `<a role="tab" href="#${k}" aria-selected="${on === k}" class="${on === k ? 'is-on' : ''}">${t(v)}</a>`).join('')}</div>`;
@@ -1917,8 +1925,9 @@ function quickLinksHTML(items) {
 
 function renderShop(root) {
   if (COMMUNITY && (auctionsState.list.live == null || Date.now() - auctionsState.at.live > 60_000)) setTimeout(() => loadAuctions('live'), 0);
-  const all = world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null
-    && (!shop.category || w.category === shop.category)).sort(shopSorts()[shop.sort].fn);
+  const panel = shopFiltersOn();
+  const all = (panel ? filterWorks(shopBase(), shop.filters, listedPrice) : shopBase().filter((w) => !shop.category || w.category === shop.category))
+    .sort(shopSorts()[shop.sort].fn);
   const shown = all.slice(0, shop.limit);
   const app = isNativeApp(); // the iPhone app hides auctions while they are in test mode
   const ending = app ? [] : (auctionsState.list.live || []).slice(0, 4);
@@ -1926,18 +1935,18 @@ function renderShop(root) {
     <header class="page-head page-head-row">
       <div><p class="eyebrow">${t('Shop')}</p><h1 class="display-lg">${t('Original art for sale')}</h1>
         <p class="muted">${app ? t('Buy directly from the artist or make an offer.') : t('Buy directly from the artist, make an offer, or bid in an auction.')}</p></div>
-      ${Select('shop-sort', Object.entries(shopSorts()).map(([k, v]) => ({ value: k, label: t(v.label) })), shop.sort, t('Sort'))}
+      ${panel ? filterButtonHTML(shop.filters) : Select('shop-sort', Object.entries(shopSorts()).map(([k, v]) => ({ value: k, label: t(v.label) })), shop.sort, t('Sort'))}
     </header>
     ${app ? '' : shopSwitch('shop')}
     ${ending.length ? `<section class="shop-ending">${SectionHeader({ eyebrow: 'Auctions', title: 'Ending soon', action: `<a class="link-arrow" href="#auctions">${t('See all')} ${Icon('arrow', { size: 16 })}</a>` })}
       <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
-    ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
+    ${panel ? filterChipsHTML(shop.filters, { categoryLabel: (id) => categoryById[id]?.label || id }) : CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
     <p class="muted">${tn(all.length, '{n} work for sale', '{n} works for sale')}</p>
     ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w) })))
       : EmptyState({ icon: 'collection', title: 'Nothing for sale yet', body: 'When artists list original work with a price, it appears here.', action: `<a class="btn btn-secondary" href="#join"><span>${t('Sell your art on Abremi')}</span></a>` })}
     ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'shop-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
-  $('#shop-sort', root).addEventListener('change', (e) => { shop.sort = e.target.value; shop.limit = 24; renderView(); });
+  $('#shop-sort', root)?.addEventListener('change', (e) => { shop.sort = e.target.value; shop.limit = 24; renderView(); });
 }
 
 function renderAuctions(root) {
@@ -4670,6 +4679,17 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 const ACTIONS = {
   'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
   'shop-more': () => { shop.limit += 24; renderView(); },
+  'shop-filters-open': () => {
+    shop.draft = structuredClone(shop.filters); shop.draftSort = shop.sort;
+    openSheet(shopFilterSheet, { drawer: true });
+  },
+  'shop-filters-clear': () => { shop.draft = emptyFilters(); refreshSheet(); },
+  'shop-filters-apply': () => {
+    shop.filters = shop.draft; shop.sort = shop.draftSort; shop.limit = 24;
+    closeSheet(); renderView();
+  },
+  'shop-chip-remove': (el) => { shop.filters = toggleFilter(shop.filters, el.dataset.g, el.dataset.v); shop.limit = 24; renderView(); },
+  'shop-chips-clear': () => { shop.filters = emptyFilters(); shop.limit = 24; renderView(); },
   // Auctions (0023), test mode only
   'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
   'auction-new': (el) => {
@@ -6156,6 +6176,16 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  // Shop filter panel: each tick updates the real count on "Show N artworks" without redrawing the panel.
+  const group = e.target.dataset?.filterGroup;
+  if (group && e.target.closest('#shop-filters')) {
+    if (group === 'sort') shop.draftSort = e.target.value;
+    else shop.draft = toggleFilter(shop.draft, group, e.target.value);
+    const n = filterWorks(shopBase(), shop.draft, listedPrice).length;
+    const apply = $('[data-act="shop-filters-apply"]');
+    if (apply) { apply.disabled = !n; apply.textContent = n ? tn(n, 'Show {n} artwork', 'Show {n} artworks') : t('No artworks match'); }
+    return;
+  }
   if (e.target.id === 'comp-kind') { arena.adminKind = e.target.value; renderView(); return; }
   if (e.target.id === 'member-photo-file' || e.target.id === 'member-cover-file') {
     const file = e.target.files?.[0];
