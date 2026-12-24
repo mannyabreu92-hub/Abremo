@@ -45,6 +45,8 @@ import { artistChecklist, inviteFromLink, needsProfileSetup, PLACEHOLDER_NAME, s
 import { profileSetupSheet } from './views/setup.js';
 import { tastePage, pickCardHTML, sharedTastePage, sharedTasteMissing } from './views/taste.js';
 import { swipePage, swipeCardHTML, swipeReason } from './views/swipe.js';
+import { hallHTML, viewingHTML } from './views/museum-mode.js';
+import { hallWorks, hallStep, hallIndexOf } from '../core/museum-mode.js';
 import { contextPage } from './views/context.js';
 import { trustPanelHTML, imageUseLineHTML, imageUseSheet } from './views/trust.js';
 import { interestNoteHTML, interestStudioHTML, writeInterestedSheet, nextStepHTML } from './views/interest.js';
@@ -269,6 +271,8 @@ const VIEWS = {
   taste: renderTaste, tastemap: renderSharedTaste, // behind the switches discovery_loop / taste_map (0030)
   context: renderContext, // behind the switch context_rankings (0031)
   swipe: renderSwipe, // behind the switch swipe_discovery (0039)
+  hall: renderHall, // Museum mode, behind the switch museum_mode (0054)
+  viewing: renderViewing,
   member: renderMemberPage, // behind the switch member_pages (0046)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
@@ -298,7 +302,7 @@ const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', 
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
-  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', context: 'Rankings in context', member: 'Member' };
+  gallery: 'Gallery', drop: 'Drops', coach: 'Career Coach', certificate: 'Certificate', welcome: 'Welcome', collection: 'Collections', inquiry: 'Inbox', taste: 'Discovery', tastemap: 'Taste Map', swipe: 'Swipe', hall: 'Gallery Hall', viewing: 'Viewing Room', context: 'Rankings in context', member: 'Member' };
 function pageTitle(name, param) {
   if (name === 'art') {
     const w = world.artworkById[param];
@@ -949,6 +953,7 @@ function renderDiscover(root) {
       <p class="muted">${t('Browse many styles at once. Tap a work to see it, or admire and treasure it right here.')}</p>
       <a class="link-arrow" href="#movements">${t('Art movements')} ${Icon('arrow', { size: 14 })}</a>
       ${swipeOn() ? `<a class="btn btn-primary discover-swipe" href="#swipe">${Icon('compass', { size: 18 })}<span>${t('Swipe through art')}</span></a>` : ''}
+      ${museumOn() ? `<a class="btn btn-secondary discover-hall" href="#hall">${Icon('grid', { size: 18 })}<span>${t('Walk the Gallery Hall')}</span></a>` : ''}
     </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
     ${body || EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
@@ -1012,6 +1017,7 @@ function artworkSheet(id) {
         ${COMMUNITY && w.member ? `<span class="auction-slot" data-auction-slot="${id}">${auctionSlotHTML(w)}</span>` : ''}
         ${isMine(w) && COMMUNITY ? PremiumButton('Edit', { act: 'edit-artwork', variant: 'secondary', icon: 'pen', attrs: `data-id="${id}"` }) : ''}
         ${isMine(w) ? PremiumButton('Delete', { act: 'delete-artwork', variant: 'ghost', attrs: `data-id="${id}" data-danger` }) : ''}
+        ${museumOn() && w.member && !w.sample && w.image ? `<a class="btn btn-secondary viewing-link" href="#viewing/${encodeURIComponent(id)}">${Icon('scan', { size: 16 })}<span>${t('Viewing Room')}</span></a>` : ''}
         ${IconButton('share', 'Share this artwork', { act: 'share-artwork', attrs: `data-id="${id}"` })}
         ${w.member && w.image ? IconButton('download', 'Share card for Instagram', { act: 'share-card', attrs: `data-id="${id}"` }) : ''}
       </div>
@@ -1627,6 +1633,46 @@ function renderContact(root) {
   root.innerHTML = contactPage({ email: contact.email, loading: COMMUNITY && !contact.loaded, community: COMMUNITY });
 }
 function renderNotFound(root) { root.innerHTML = notFoundPage(); }
+
+// ——— Museum mode (switch museum_mode, migration 0054) ———
+// The Gallery Hall walks through member works one at a time on a dark wall; the Viewing Room
+// shows one work full screen with the artist's own description. Looking only: nothing here
+// counts as an admiration or a vote, and rankings are untouched.
+const museumOn = () => featureOn('museum_mode');
+const hall = { index: 0 };
+const hallList = () => hallWorks(curated(world.artworks));
+function renderHall(root) {
+  if (!museumOn()) return renderNotFound(root);
+  const works = hallList();
+  const id = route().param;
+  if (id) hall.index = hallIndexOf(works, id);
+  hall.index = Math.min(hall.index, Math.max(0, works.length - 1));
+  const work = works[hall.index];
+  root.innerHTML = hallHTML({ work, artist: work && artistOf(work), index: hall.index, total: works.length });
+  const wall = $('.hall-wall', root);
+  if (!wall) return;
+  let start = null;
+  wall.addEventListener('touchstart', (e) => { const p = e.touches[0]; start = e.touches.length === 1 && p.clientX > 24 ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
+  wall.addEventListener('touchend', (e) => {
+    const p = e.changedTouches[0];
+    if (start && Math.abs(p.clientX - start.x) > 50 && Math.abs(p.clientX - start.x) > Math.abs(p.clientY - start.y)) hallGo(p.clientX < start.x ? 1 : -1);
+    start = null;
+  }, { passive: true });
+}
+function hallGo(dir) {
+  const works = hallList();
+  if (works.length < 2) return;
+  hall.index = hallStep(hall.index, works.length, dir);
+  const target = `hall/${encodeURIComponent(works[hall.index].id)}`;
+  history.replaceState(null, '', `#${target}`);
+  renderView();
+}
+function renderViewing(root) {
+  if (!museumOn()) return renderNotFound(root);
+  const w = world.artworkById[route().param];
+  if (!w || !w.member || w.sample || !w.image || !curated([w]).length) return renderNotFound(root);
+  root.innerHTML = viewingHTML({ work: w, artist: artistOf(w), story: w.description || '' });
+}
 
 // ——— Swipe discovery (switch swipe_discovery, migration 0039) ———
 // One work at a time, full screen: right admires, left passes, up treasures, tap opens it. The first
@@ -4669,6 +4715,7 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 // ——— Actions ———
 const ACTIONS = {
   'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
+  'hall-step': (el) => hallGo(Number(el.dataset.dir) || 1),
   'shop-more': () => { shop.limit += 24; renderView(); },
   // Auctions (0023), test mode only
   'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
@@ -6229,6 +6276,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') vote(0);
     if (e.key === 'ArrowRight') vote(1);
   }
+  if (view === 'hall' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); hallGo(e.key === 'ArrowLeft' ? -1 : 1); }
   if (view === 'swipe') {
     const kind = { ArrowLeft: 'pass', ArrowRight: 'like', ArrowUp: 'super' }[e.key];
     if (kind) { e.preventDefault(); swipeCommit(kind); }
