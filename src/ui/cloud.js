@@ -281,6 +281,10 @@ export async function createSupabaseCloud(url, key) {
       return path;
     },
 
+    // ——— Welcome screen (0057; switch welcome_screen) ———
+    async welcomeDue() { return user ? Boolean(check(await sb.rpc('welcome_due'))) : false; },
+    async markWelcomeSeen() { if (user) check(await sb.rpc('mark_welcome_seen')); },
+
     // ——— Member pages (0046; switch member_pages) ———
     async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },
     async myPageKey() { return user ? check(await sb.rpc('my_page_key')) : null; },
