@@ -29,7 +29,6 @@ const step = (name) => console.log(`✓ ${name}`);
   await page.waitForFunction(() => window.__mockdb);
   await page.evaluate(() => {
     const d = window.__mockdb.load();
-    const ids = Object.keys(d.artworks || {}).slice(0, 2);
     d.features = { curated_shows: true };
     d.curatedShows = [{ id: 'snd', title: 'Quiet Room', intro: '', published: true, created_at: new Date().toISOString(), artwork_ids: ['w0', 'w1'] }];
     window.__mockdb.save(d);
