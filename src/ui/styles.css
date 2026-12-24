@@ -2299,10 +2299,12 @@ a.post-count:hover { color: var(--text); }
 .show-end-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .show-frame { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
 .show-frame img { display: block; max-width: 100%; max-height: 62dvh; width: auto; height: auto; margin: 0 auto; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+/* Drawn sample works (SVG) have no size of their own: give them the wall's height. */
+.show-frame img:not(.is-photo) { height: 62dvh; aspect-ratio: 3 / 4; }
 .show-work .wall-label { text-align: center; }
 .show-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 20px 0 8px; }
 .show-count { font-size: 14px; color: var(--text-2); min-width: 64px; text-align: center; }
-@media (pointer: coarse) { .show-frame img { max-height: 42dvh; } .show-room { min-height: 0; padding-bottom: 96px; } .show-top { margin-bottom: 8px; } }
+@media (pointer: coarse) { .show-frame img { max-height: 42dvh; } .show-frame img:not(.is-photo) { height: 42dvh; } .show-room { min-height: 0; padding-bottom: 96px; } .show-top { margin-bottom: 8px; } }
 body:has(.show-room) .guide-launcher { display: none; }
 .show-admin-list, .show-pick-list, .show-result-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
 .show-admin-row, .show-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
