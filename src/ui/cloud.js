@@ -281,6 +281,13 @@ export async function createSupabaseCloud(url, key) {
       return path;
     },
 
+    // ——— Exhibitions (0056; switch curated_shows) ———
+    async curatedShows() { return check(await sb.rpc('curated_shows_list')) || []; },
+    async saveCuratedShow({ id = null, title, intro = '', artworkIds = [], published = false }) {
+      return check(await sb.rpc('admin_save_curated_show', { p_id: id, p_title: title, p_intro: intro, p_artwork_ids: artworkIds, p_published: published }));
+    },
+    async deleteCuratedShow(id) { check(await sb.rpc('admin_delete_curated_show', { p_id: id })); },
+
     // ——— Member pages (0046; switch member_pages) ———
     async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },
     async myPageKey() { return user ? check(await sb.rpc('my_page_key')) : null; },
