@@ -1706,7 +1706,7 @@ export default {
   "You have a live auction or a bid on one. You can delete your account once it ends.": "你有一场进行中的拍卖或对某场拍卖出过价。拍卖结束后即可删除账户。",
   "Cancel your paid plan first (Membership), so you’re not charged again.": "请先取消付费方案（会员），以免再次扣费。",
   "Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.": "你的收款账户需要在支付服务商处关闭。请联系我们，我们将为你关闭账户。",
-  "Plans can’t be bought or changed in the iPhone app.": "无法在 iPhone 应用中购买或更改方案。",
+  "Plans can’t be bought or changed in the app.": "无法在应用中购买或更改方案。",
   "Sign in with a password": "使用密码登录",
   "For accounts that were given a password. Members sign in with an emailed code.": "适用于已获得密码的账户。会员通过邮件验证码登录。",
   "Password": "密码",

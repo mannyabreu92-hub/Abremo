@@ -51,9 +51,52 @@ test('app icon: 1024×1024, no transparency (App Store rule)', () => {
   assert.equal(png[25], 2, 'colour type 2: RGB, no alpha channel');
 });
 
-test('the iPhone project never ships with the website', () => {
+test('the phone app projects never ship with the website', () => {
   const ignore = text('.vercelignore');
-  for (const p of ['ios/', 'native/', 'capacitor.config.json']) assert.ok(ignore.split('\n').includes(p), p);
+  for (const p of ['ios/', 'android/', 'native/', 'capacitor.config.json']) assert.ok(ignore.split('\n').includes(p), p);
+});
+
+// ——— Android app (Google Play) ———
+test('Android: same app id, recognized by the same user agent, abremi.app only, no push yet', () => {
+  const cfg = json('capacitor.config.json');
+  const chrome = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36';
+  assert.equal(isNativeApp(chrome), false);
+  assert.equal(isNativeApp(`${chrome} ${cfg.android.appendUserAgent}`), true, 'paid plans and Auctions are hidden there too');
+  assert.equal(cfg.android.allowMixedContent, false);
+  assert.equal(cfg.android.webContentsDebuggingEnabled, false);
+  assert.ok(!cfg.android.includePlugins.includes('@capacitor/push-notifications'), 'push needs its own Google setup first');
+  assert.equal(cfg.ios.includePlugins, undefined, 'the iPhone app keeps every plugin');
+  const gradle = text('android/app/build.gradle');
+  assert.match(gradle, /applicationId "app\.abremi"/);
+  assert.match(gradle, /versionName "1\.0"/);
+  assert.match(gradle, /System\.getenv\("BUILD_NUMBER"\)/, 'each upload gets a higher number');
+  assert.doesNotMatch(gradle, /storePassword\s+["']/, 'no key passwords in the repository');
+  const manifest = text('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /android\.permission\.INTERNET/);
+  assert.doesNotMatch(manifest, /CAMERA|LOCATION|RECORD_AUDIO|READ_CONTACTS/, 'no permissions Google would ask us to explain');
+  assert.equal(text('android/app/src/main/res/values/strings.xml').match(/<string name="app_name">([^<]+)</)[1], 'Abremi');
+  const vars = text('android/variables.gradle');
+  assert.ok(Number(vars.match(/targetSdkVersion = (\d+)/)[1]) >= 35, 'Google Play needs a recent target');
+});
+
+test('Android: icons and launch screen are Abremi\'s, on its dark background', () => {
+  for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    for (const f of ['ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground']) assert.ok(existsSync(`android/app/src/main/res/mipmap-${d}/${f}.png`), `${d}/${f}`);
+  }
+  assert.match(text('android/app/src/main/res/values/ic_launcher_background.xml'), /#060505/);
+  assert.match(text('android/app/src/main/res/values/styles.xml'), /windowSplashScreenBackground">@color\/abremi_background/);
+  assert.match(text('android/app/src/main/res/values/abremi_colors.xml'), /#110F0D/);
+});
+
+test('Android cloud build (Codemagic): manual only, signed with a key kept in Codemagic', () => {
+  const yml = text('codemagic.yaml');
+  const android = yml.slice(yml.indexOf('android-play:'));
+  assert.match(android, /android_signing:\s*\n\s*- abremi_upload/);
+  assert.match(android, /npx cap sync android/);
+  assert.match(android, /gradlew bundleRelease/);
+  assert.match(android, /bundle\/release\/\*\.aab/);
+  assert.doesNotMatch(android, /google_play:/, 'the first upload is done by hand in Play Console');
+  assert.ok(existsSync('docs/android.md'));
 });
 
 test('cloud build (Codemagic): manual only, signs app.abremi, no secrets in the repository', () => {

@@ -1706,7 +1706,7 @@ export default {
   "You have a live auction or a bid on one. You can delete your account once it ends.": "Tienes una subasta en curso o una puja en una. Podrás eliminar tu cuenta cuando termine.",
   "Cancel your paid plan first (Membership), so you’re not charged again.": "Primero cancela tu plan de pago (Membresía), para que no se te vuelva a cobrar.",
   "Your payout account has to be closed with the payment provider. Contact us and we’ll close your account for you.": "Tu cuenta de cobros debe cerrarse con el proveedor de pagos. Contáctanos y cerraremos tu cuenta por ti.",
-  "Plans can’t be bought or changed in the iPhone app.": "Los planes no se pueden comprar ni cambiar en la app para iPhone.",
+  "Plans can’t be bought or changed in the app.": "Los planes no se pueden comprar ni cambiar en la app.",
   "Sign in with a password": "Iniciar sesión con contraseña",
   "For accounts that were given a password. Members sign in with an emailed code.": "Para cuentas que recibieron una contraseña. Los miembros inician sesión con un código por correo.",
   "Password": "Contraseña",
