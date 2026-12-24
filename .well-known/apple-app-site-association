@@ -4,7 +4,23 @@
       {
         "appIDs": ["98UN68ZLF5.app.abremi"],
         "components": [
-          { "/": "/", "#": "signin*", "comment": "The sign-in email's button opens the iPhone app" }
+          { "/": "/api/*", "exclude": true, "comment": "Unsubscribe and other server links stay in the browser" },
+          { "/": "/.well-known/*", "exclude": true },
+          { "/": "/", "#": "signin*", "comment": "The sign-in email's button opens the iPhone app" },
+          { "/": "/", "comment": "Open Abremi, and in-app links from emails and pushes (abremi.app/#art/…, #profile/alerts…)" },
+          { "/": "/art/*", "comment": "Artworks (weekly email, shared links)" },
+          { "/": "/artist/*" },
+          { "/": "/collection/*" },
+          { "/": "/movement/*" },
+          { "/": "/master/*" },
+          { "/": "/??/master/*" },
+          { "/": "/featured" },
+          { "/": "/featured/*" },
+          { "/": "/??/featured" },
+          { "/": "/??/featured/*" },
+          { "/": "/foundations" },
+          { "/": "/??/foundations" },
+          { "/": "/museum" }
         ]
       }
     ]

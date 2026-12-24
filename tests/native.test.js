@@ -226,7 +226,7 @@ test('link preview (texts, social posts): an inviting title and an honest descri
 });
 
 // ——— The sign-in email's button opens the app (Universal Links, 1.1) ———
-import { onAppLink } from '../src/ui/native.js';
+import { onAppLink, appLinkTarget } from '../src/ui/native.js';
 
 test('app links: only abremi.app sign-in links reach the app, at launch or later', async () => {
   const listeners = {};
@@ -249,11 +249,37 @@ test('app links: only abremi.app sign-in links reach the app, at launch or later
   assert.deepEqual(opened, ['#signin?t=launchtoken123', '#signin?t=abcdefghijk']);
 });
 
-test('app links: the website names the app for sign-in links, and the app claims abremi.app', () => {
+test('app links: email and shared links open the right place in the app; server links never do', () => {
+  const cases = {
+    'https://abremi.app/#signin?t=abc': '#signin?t=abc',
+    'https://abremi.app/#art/w12': '#art/w12', // alert emails
+    'https://abremi.app/#profile/alerts': '#profile/alerts',
+    'https://abremi.app/art/u_abc-123': '#art/u_abc-123', // weekly email, shared links
+    'https://www.abremi.app/artist/m_x/': '#artist/m_x',
+    'https://abremi.app/es/master/jaime-colson': '#master/jaime-colson',
+    'https://abremi.app/fr/featured': '#featured',
+    'https://abremi.app/foundations': '#foundations',
+    'https://abremi.app/': '', // "Open Abremi": Home
+    'https://abremi.app/privacy': '/privacy',
+  };
+  for (const [url, want] of Object.entries(cases)) assert.equal(appLinkTarget(url), want, url);
+  for (const url of ['https://abremi.app/api/unsubscribe?t=x', 'https://abremi.app/.well-known/apple-app-site-association', 'http://abremi.app/#art/w1',
+    'https://evil.example/#art/w1', 'https://abremi.app.evil.example/art/w1', 'https://abremi.app/brand/email-header.png', 'https://abremi.app/art/a/b/c', 'nope'])
+    assert.equal(appLinkTarget(url), null, url);
+});
+
+test('app links: the website names the app for its links (not server links), and the app claims abremi.app', () => {
   const aasa = json('.well-known/apple-app-site-association');
   const d = aasa.applinks.details[0];
   assert.deepEqual(d.appIDs, ['98UN68ZLF5.app.abremi']);
-  assert.deepEqual(d.components.map((c) => [c['/'], c['#']]), [['/', 'signin*']], 'only the sign-in button, nothing else');
+  const comps = d.components;
+  assert.deepEqual(comps.slice(0, 2).map((c) => [c['/'], c.exclude]), [['/api/*', true], ['/.well-known/*', true]], 'unsubscribe and server links are excluded first');
+  assert.deepEqual([comps[2]['/'], comps[2]['#']], ['/', 'signin*'], 'the sign-in button');
+  // Every path the app claims is one appLinkTarget knows how to open.
+  for (const c of comps.filter((x) => !x.exclude)) {
+    const sample = `https://abremi.app${c['/'].replace('??', 'es').replace('*', 'x1')}${c['#'] ? `#${c['#'].replace('*', '')}` : ''}`;
+    assert.notEqual(appLinkTarget(sample), null, sample);
+  }
   const h = json('vercel.json').headers.find((x) => x.source === '/.well-known/apple-app-site-association');
   assert.equal(h.headers.find((x) => x.key === 'Content-Type').value, 'application/json');
   assert.match(text('ios/App/App/App.entitlements'), /com\.apple\.developer\.associated-domains<\/key>\s*<array>\s*<string>applinks:abremi\.app<\/string>/);
