@@ -1059,7 +1059,10 @@ function syncRoomSound(name = currentView()) {
 function drawRoomSoundButton() {
   const old = $('#room-sound');
   const html = roomSoundButtonHTML(roomSound.on);
-  if (old) old.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
+  if (old) { old.outerHTML = html; return; }
+  // In the room's own top bar, so it never covers a work or its label.
+  const bar = $('#view .show-top, #view .museum-room-head');
+  if (bar) bar.insertAdjacentHTML('beforeend', html); else document.body.insertAdjacentHTML('beforeend', html);
 }
 async function toggleRoomSound() {
   if (roomSound.on) { stopRoomSound(); roomSound.on = false; setSoundWanted(false); }
