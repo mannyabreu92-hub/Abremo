@@ -1178,6 +1178,20 @@ window.__abremiCloud = async () => {
           && (!before || Date.parse(p.created_at) < Date.parse(before)))
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, Math.min(limit, 50)).map((p) => postView(db, p));
     },
+    // Welcome screen (same rules as supabase/migrations/0057_welcome_screen.sql).
+    async welcomeDue() {
+      if (!user) return false;
+      await wait();
+      const db = load();
+      return Boolean(db.features?.welcome_screen) && !(db.welcomeSeen || []).includes(user.id)
+        && Date.now() - Date.parse(profileOf(db, user.id).created_at) < 7 * 864e5;
+    },
+    async markWelcomeSeen() {
+      needUser();
+      const db = load();
+      db.welcomeSeen = [...new Set([...(db.welcomeSeen || []), user.id])];
+      save(db);
+    },
     async myPageKey() { needUser(); return pageKeyOf(load(), user.id); },
     async memberPage(key) {
       await wait();
@@ -1541,7 +1555,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
+      return { signup_profile: false, welcome_screen: false, discovery_loop: false, taste_map: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {
