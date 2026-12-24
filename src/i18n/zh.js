@@ -1735,4 +1735,11 @@ export default {
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "适用于艺术裸体、人体习作及类似作品。这些作品会被模糊处理，直到成员点按“查看作品”，并且不会出现在首页、艺术对决和滑动浏览中。Abremi 不允许色情露骨内容。",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "你已将此作品标记为含有裸体。其他人点按“查看作品”前会看到模糊效果。",
   "Buy directly from the artist or make an offer.": "直接向艺术家购买，或出价议价。",
+  "All artworks": "全部作品",
+  "More by {name}": "{name} 的更多作品",
+  "Next work by this artist": "该艺术家的下一件作品",
+  "Previous work by this artist": "该艺术家的上一件作品",
+  "See all their works": "查看其全部作品",
+  "You are here": "当前位置",
+  "{n} of {total}": "第 {n} 件，共 {total} 件",
 };
