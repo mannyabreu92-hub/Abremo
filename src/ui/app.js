@@ -6269,11 +6269,18 @@ setInterval(() => {
     if (left <= 0 && !sheetRenderer) { renderView(); break; }
   }
 }, 1000);
+/** Opens an app link's target: a view ('#art/…'), a path page ('/privacy') or Home (''). */
+function openAppLink(target) {
+  if (target.startsWith('/')) { if (location.pathname !== target) location.assign(target); return; }
+  const hash = target || '#home';
+  if (pathView()) { location.assign(`/${hash}`); return; } // leave /privacy etc. for the view
+  if (location.hash !== hash) location.hash = hash.slice(1); else renderView();
+}
 initNative();
 onPushTap((link) => { location.hash = link; });
-// The sign-in email's button opened the app (version 1.1+): finish signing in here, not in Safari.
+// An abremi.app link opened the app (version 1.1+), e.g. from an email: show it here, not in Safari.
 onAppLink((hash) => {
-  if (!/^#signin\?/.test(hash)) return;
+  if (!/^#signin\?/.test(hash)) return openAppLink(hash);
   history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
   takeSignInLink();
   if (auth.stage !== 'link') return;

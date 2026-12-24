@@ -11,8 +11,10 @@ in all 5 languages, with tests, and with a preview before it goes live.
       (Already done: the Apple push key is in Vercel, migration 0045 has been run.)
       **Before that build**: developer.apple.com → Identifiers → app.abremi → tick
       **Associated Domains** → Save. Without it the 1.1 build fails to sign.
-      1.1 also brings: the sign-in email's button opens the app (not Safari), and the app keeps
-      its files between launches, so it opens faster.
+      1.1 also brings: links in Abremi emails open the app, not Safari. That covers the sign-in
+      button, alert and weekly email links, and shared artwork and artist links. Unsubscribe
+      links still open in the browser. The app also keeps its files between launches, so it
+      opens faster.
 
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
