@@ -26,6 +26,8 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm, nudityCheckHTML } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
+import { showsRowHTML, showsPageHTML, showRoomHTML, showsAdminHTML, showResultsHTML } from './views/curated-shows.js';
+import { showWorks, showStep, visibleShows, showProblem } from '../core/curated-shows.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
@@ -270,6 +272,7 @@ const VIEWS = {
   context: renderContext, // behind the switch context_rankings (0031)
   swipe: renderSwipe, // behind the switch swipe_discovery (0039)
   member: renderMemberPage, // behind the switch member_pages (0046)
+  shows: renderShows, show: renderShow, // behind the switch curated_shows (0056)
 };
 /** Real addresses (abremi.app/privacy …). Any other path but the home page is "Page not found". */
 const PATH_VIEWS = { '/privacy': 'privacy', '/terms': 'terms', '/contact': 'contact' };
@@ -289,12 +292,12 @@ function route() {
   return VIEWS[name] ? { name, param: decodeURIComponent(rest.join('/')) } : { name: 'home', param: '' };
 }
 const currentView = () => route().name;
-const NAV_SECTION = { swipe: 'discover', artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
+const NAV_SECTION = { shows: 'discover', show: 'discover', swipe: 'discover', artist: 'artists', art: 'shop', explore: 'shop', collection: 'profile', collections: 'profile', competition: 'battle', studio: 'profile',
   inbox: 'profile', inquiry: 'profile', orders: 'profile', drop: 'home', coach: 'profile', opportunities: 'artists', community: 'community', post: 'community',
   auctions: 'auctions', auction: 'auctions', plans: 'shop', welcome: 'profile', movements: 'shop', movement: 'shop', foundations: 'artists', master: 'artists', museum: 'artists', featured: 'artists', taste: 'home', tastemap: 'home', context: 'charts', member: 'community' };
 
 /** Each view's browser-tab title (also what a shared link shows before the page loads). */
-const VIEW_TITLES = { discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
+const VIEW_TITLES = { shows: 'Exhibitions', show: 'Exhibitions', discover: 'Discover', shop: 'Shop', auctions: 'Auctions', auction: 'Auctions', community: 'Community', post: 'Community',
   charts: 'Rankings', artists: 'Artists', explore: 'Explore', battle: 'Arena', competition: 'Arena', collections: 'Collections', profile: 'Profile',
   index: 'The Index', plans: 'Plans', join: 'For artists', opportunities: 'Opportunities', inbox: 'Inbox', orders: 'Orders', studio: 'Studio',
   scan: 'Scan', admin: 'Admin', movements: 'Art movements', foundations: 'Masters of Dominican art', museum: 'Museo Abreu', featured: 'Contemporary artists from the book', privacy: 'Privacy policy', terms: 'Terms of use', contact: 'Contact', notfound: 'Page not found',
@@ -306,6 +309,7 @@ function pageTitle(name, param) {
     if (w) return `${a ? t('{title} by {artist}', { title: w.title, artist: a.name }) : w.title} — Abremi`;
   }
   if (name === 'artist' && world.artistById[param]) return `${world.artistById[param].name} — Abremi`;
+  if (name === 'show' && shows.list?.find((x) => x.id === param)) return `${shows.list.find((x) => x.id === param).title} — Abremi`;
   if (name === 'member' && memberPages.get(param)?.data?.name) return `${memberPages.get(param).data.name} — Abremi`;
   if (name === 'master' && masterBySlug(param)) return `${masterBySlug(param).name} — Abremi`;
   if (name === 'featured' && param && featured.bySlug.get(param)) return `${featured.bySlug.get(param).name} — Abremi`;
@@ -920,6 +924,7 @@ function discoverRowHTML({ key, eyebrow = '', title, note = '', tag = '', works 
 
 function renderDiscover(root) {
   if (COMMUNITY) loadFounding();
+  if (showsOn()) freshShows();
   const order = ['oil', 'photography', 'digital', 'sculpture', 'street', 'mixed', 'illustration', 'ai', 'nft'];
   const cats = order.map((id) => ({ id, label: DISCOVER_LABELS[id] || categoryById[id].label })); // CategoryFilter translates labels
   const interests = interestsOf({ mine: world.artworks.filter(isMine), taste: state.taste });
@@ -951,9 +956,88 @@ function renderDiscover(root) {
       ${swipeOn() ? `<a class="btn btn-primary discover-swipe" href="#swipe">${Icon('compass', { size: 18 })}<span>${t('Swipe through art')}</span></a>` : ''}
     </header>
     ${CategoryFilter(cats, discover.category, { act: 'discover-cat', allLabel: t('All'), pills: true })}
+    ${showsOn() ? showsRowHTML(showItems().slice(0, 6)) : ''}
     ${body || EmptyState({ title: 'Nothing here yet', body: 'Try another medium.' })}
     ${rows.styles.length > styles.length ? `<div class="discover-more">${PremiumButton('More styles', { act: 'discover-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
+}
+
+// ——— Exhibitions (switch curated_shows, 0056) ———
+const shows = { list: null, at: 0, loading: false, step: new Map(), edit: null, ids: [], error: '' };
+const showsOn = () => COMMUNITY && featureOn('curated_shows') && !!cloud?.curatedShows;
+async function loadShows() {
+  if (!cloud?.curatedShows || shows.loading) return;
+  shows.loading = true;
+  try { shows.list = await cloud.curatedShows(); } catch { shows.list ||= []; }
+  shows.at = Date.now();
+  shows.loading = false;
+  if (['discover', 'shows', 'show', 'admin'].includes(currentView())) renderView();
+}
+const freshShows = () => { if (shows.list == null || Date.now() - shows.at > 60_000) setTimeout(loadShows, 0); };
+const curatedHidden = () => { const shown = new Set(curated(world.artworks).map((w) => w.id)); return (w) => !shown.has(w.id); };
+/** Published shows with something to see, each with its visible works. */
+function showItems() {
+  const hidden = curatedHidden();
+  return visibleShows(shows.list, world.artworkById, hidden).map((show) => ({ show, works: showWorks(show, world.artworkById, hidden) }));
+}
+const workLine = (w) => `${w.medium || t(categoryById[w.category]?.label || '')}${w.year ? `, ${w.year}` : ''}`;
+
+function renderShows(root) {
+  if (!showsOn()) return renderNotFound(root);
+  freshShows();
+  if (shows.list == null) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 3 })}</div>`; return; }
+  root.innerHTML = showsPageHTML(showItems());
+}
+
+function renderShow(root) {
+  if (!showsOn()) return renderNotFound(root);
+  freshShows();
+  if (shows.list == null) { root.innerHTML = `<div class="shell">${LoadingSkeleton({ cards: 1 })}</div>`; return; }
+  const id = route().param;
+  const item = showItems().find((x) => x.show.id === id);
+  if (!item) return renderNotFound(root);
+  const step = Math.min(shows.step.get(id) || 0, item.works.length + 1);
+  root.innerHTML = showRoomHTML({ ...item, step, artistOf, label: workLine });
+}
+
+/** Move through the show on screen: -1 back, 1 forward. */
+function showGo(dir) {
+  const id = route().param;
+  const item = showItems().find((x) => x.show.id === id);
+  if (!item) return;
+  const next = showStep(shows.step.get(id) || 0, dir, item.works.length);
+  if (next === (shows.step.get(id) || 0)) return;
+  shows.step.set(id, next);
+  renderView();
+  window.scrollTo({ top: 0 });
+}
+
+function showsAdminSection() {
+  if (!showsOn()) return '';
+  freshShows();
+  return `<section class="section section-tight" id="admin-shows">${SectionHeader({ eyebrow: t('Discover'), title: t('Exhibitions') })}
+      <p class="muted">${t('Put together a show from works already on Abremi. Members walk through it one work at a time. Shows never change rankings.')}</p>
+      ${showsAdminHTML({ list: shows.list, edit: shows.edit, ids: shows.ids, byId: world.artworkById, artistOf, error: shows.error })}</section>`;
+}
+/** The works matching the search box under the form (first 40). */
+function showSearch(q) {
+  const box = $('#show-results');
+  if (!box) return;
+  const words = q.trim().toLowerCase();
+  if (!words) { box.innerHTML = ''; return; }
+  const found = world.artworks.filter((w) => `${w.title} ${artistOf(w)?.name || ''}`.toLowerCase().includes(words)).slice(0, 40);
+  box.innerHTML = showResultsHTML(found, shows.ids, artistOf);
+}
+function showFormKeep(fn) {
+  const f = $('#show-form');
+  const draft = f ? { title: f.elements.title.value, intro: f.elements.intro.value, published: f.elements.published.checked, q: $('#show-search')?.value || '' } : null;
+  fn();
+  renderView();
+  const g = $('#show-form');
+  if (draft && g) {
+    g.elements.title.value = draft.title; g.elements.intro.value = draft.intro; g.elements.published.checked = draft.published;
+    $('#show-search').value = draft.q; showSearch(draft.q);
+  }
 }
 
 // ——— Artwork & artist modals ———
@@ -4263,7 +4347,8 @@ function renderAdmin(root) {
       ${workReportsHTML(adminData.workReports, { image: storageImage })}</section>` : ''}
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
-      ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
+      ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>
+    ${showsAdminSection()}`;
   keepFields(root, () => { root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, contentSection, planSearch: member.planSearch }); });
 }
 
@@ -4413,6 +4498,7 @@ function signedOut() {
   me = null;
   memberCache.clear(); // leaderboards fetched while signed in include your private standing
   isAdmin = false;
+  shows.list = null; shows.edit = null; shows.ids = [];
   adminData = null;
   state.applications = [];
   state.collections = (state.collections || []).filter((c) => !c.server); // account collections stay with the account
@@ -4465,6 +4551,7 @@ async function syncAccount({ importGuest = false } = {}) {
   const before = new Map((state.applications || []).map((a) => [a.id, a.status]));
   state.applications = apps;
   isAdmin = admin;
+  shows.list = null;
   const decided = apps.find((a) => before.get(a.id) === 'pending' && (a.status === 'approved' || a.status === 'declined'));
   if (decided) {
     const label = decided.role === 'critic' ? 'Critic' : 'Collector';
@@ -5773,6 +5860,53 @@ const ACTIONS = {
   },
   'movement-more': () => { moves.limit += 24; renderView(); },
   'movement-edit': (el) => { clearMovementForm(); moves.edit = moves.admin?.find((m) => m.slug === el.dataset.id) || null; moves.error = ''; renderView(); $('#movement-form')?.scrollIntoView({ block: 'center' }); },
+  'show-step': (el) => showGo(Number(el.dataset.dir) || 1),
+  'show-restart': () => { shows.step.set(route().param, 0); renderView(); window.scrollTo({ top: 0 }); },
+  'show-edit': (el) => {
+    const s = shows.list?.find((x) => x.id === el.dataset.id);
+    if (!s) return;
+    Object.assign(shows, { edit: s, ids: [...s.artwork_ids], error: '' });
+    renderView();
+    $('#show-form')?.scrollIntoView({ block: 'start' });
+  },
+  'show-new': () => { Object.assign(shows, { edit: null, ids: [], error: '' }); renderView(); },
+  'show-pick': (el) => showFormKeep(() => {
+    const id = el.dataset.id;
+    shows.ids = shows.ids.includes(id) ? shows.ids.filter((x) => x !== id) : shows.ids.length < 60 ? [...shows.ids, id] : shows.ids;
+  }),
+  'show-move': (el) => showFormKeep(() => {
+    const i = shows.ids.indexOf(el.dataset.id), j = i + (Number(el.dataset.dir) || 0);
+    if (i < 0 || j < 0 || j >= shows.ids.length) return;
+    const ids = [...shows.ids]; [ids[i], ids[j]] = [ids[j], ids[i]]; shows.ids = ids;
+  }),
+  'show-save': async (el) => {
+    const f = $('#show-form');
+    const draft = { title: f.elements.title.value, intro: f.elements.intro.value.replace(/\r/g, ''), ids: shows.ids, published: f.elements.published.checked };
+    const problem = showProblem(draft);
+    if (problem) return showFormKeep(() => { shows.error = problem; });
+    el.disabled = true;
+    try {
+      await cloud.saveCuratedShow({ id: shows.edit?.id || null, title: draft.title.trim(), intro: draft.intro.trim(), artworkIds: draft.ids, published: draft.published });
+      Object.assign(shows, { edit: null, ids: [], error: '' });
+      shows.list = await cloud.curatedShows();
+      shows.at = Date.now();
+      renderView();
+      toast(t('Exhibition saved.'));
+    } catch (e) {
+      el.disabled = false;
+      showFormKeep(() => { shows.error = e?.message || 'Could not save. Try again.'; });
+    }
+  },
+  'show-delete': async (el) => {
+    const s = shows.list?.find((x) => x.id === el.dataset.id);
+    if (!s || !confirm(t('Delete the exhibition “{title}”? This can’t be undone.', { title: s.title }))) return;
+    try {
+      await cloud.deleteCuratedShow(s.id);
+      if (shows.edit?.id === s.id) Object.assign(shows, { edit: null, ids: [], error: '' });
+      shows.list = await cloud.curatedShows();
+      renderView();
+    } catch (e) { toast(e?.message || 'Could not delete. Try again.'); }
+  },
   'movement-new': () => { clearMovementForm(); moves.edit = null; moves.error = ''; renderView(); },
   'movement-save': async (el) => {
     const f = $('#movement-form');
@@ -6190,6 +6324,7 @@ document.addEventListener('input', (e) => {
   const count = e.target.id ? document.getElementById(`${e.target.id}-count`) : null;
   if (count?.dataset.max) count.textContent = `${e.target.value.length} / ${count.dataset.max}`;
   if (e.target.id === 'apply-statement') $('#apply-count').textContent = `${e.target.value.trim().length} / 1500`;
+  if (e.target.id === 'show-search') showSearch(e.target.value);
 });
 
 // The Guide: count what people do with its suggestions (before the action runs), and grow the text box.
@@ -6225,6 +6360,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/' || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); return openSearch(); }
   if (sheetRenderer || !$('#search').hidden) return;
   const view = currentView();
+  if (view === 'show' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return showGo(e.key === 'ArrowLeft' ? -1 : 1); }
   if (view === 'battle') {
     if (e.key === 'ArrowLeft') vote(0);
     if (e.key === 'ArrowRight') vote(1);
@@ -6244,6 +6380,18 @@ document.addEventListener('focusin', (e) => {
 
 window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
 window.addEventListener('hashchange', navigate);
+// Exhibitions: swipe the wall left or right to move through the show.
+let showSwipe = null;
+document.addEventListener('touchstart', (e) => {
+  const p = e.touches[0];
+  showSwipe = e.touches.length === 1 && e.target.closest?.('.show-room .show-wall') && p.clientX > 24 ? { x: p.clientX, y: p.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!showSwipe) return;
+  const p = e.changedTouches[0], dx = p.clientX - showSwipe.x;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(p.clientY - showSwipe.y)) showGo(dx < 0 ? 1 : -1);
+  showSwipe = null;
+}, { passive: true });
 // Installed app: there is no browser Back, so a swipe in from the left edge goes back.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let swipeStart = null;
