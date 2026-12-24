@@ -1767,4 +1767,9 @@ export default {
   "Thank you for visiting.": "Obrigado pela visita.",
   "Works, in order": "Obras, em ordem",
   "{n} of {total}": "{n} de {total}",
+  "Sound off": "Som desligado",
+  "Sound on": "Som ligado",
+  "This browser can’t play sound here.": "Este navegador não consegue tocar som aqui.",
+  "Turn off the room sound": "Desligar o som da sala",
+  "Turn on a quiet room sound": "Ligar um som suave de sala",
 };

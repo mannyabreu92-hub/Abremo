@@ -1767,4 +1767,9 @@ export default {
   "Thank you for visiting.": "感谢参观。",
   "Works, in order": "作品（按顺序）",
   "{n} of {total}": "第 {n} 件，共 {total} 件",
+  "Sound off": "声音关闭",
+  "Sound on": "声音开启",
+  "This browser can’t play sound here.": "此浏览器无法在这里播放声音。",
+  "Turn off the room sound": "关闭展厅声音",
+  "Turn on a quiet room sound": "开启轻柔的展厅声音",
 };

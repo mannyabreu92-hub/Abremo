@@ -2312,3 +2312,13 @@ body:has(.show-room) .guide-launcher { display: none; }
 .show-result { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; }
 .show-result.is-on { border-color: var(--gold, #c9a45c); }
 .show-form-actions { display: flex; gap: 12px; }
+
+/* ——— Museum sound (switch museum_sound) ——— */
+.room-sound { position: fixed; left: 20px; bottom: 24px; z-index: 35; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px;
+  border: 1px solid var(--line); background: rgba(10, 9, 8, .82); color: var(--text-2); font-size: 13px; letter-spacing: .04em; cursor: pointer; }
+.room-sound:hover, .room-sound.is-on { color: var(--text); border-color: var(--gold, #c9a45c); }
+.room-sound-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3, #6b645a); }
+.room-sound.is-on .room-sound-dot { background: var(--gold, #c9a45c); }
+@media (pointer: coarse) { .room-sound { bottom: calc(84px + env(safe-area-inset-bottom)); left: 12px; } }
+@media (prefers-reduced-motion: no-preference) { .room-sound.is-on .room-sound-dot { animation: room-breathe 4s ease-in-out infinite; } }
+@keyframes room-breathe { 50% { opacity: .35; } }
