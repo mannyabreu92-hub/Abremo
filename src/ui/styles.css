@@ -2278,3 +2278,27 @@ a.post-count:hover { color: var(--text); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
 }
+
+/* ——— Museum mode: Gallery Hall and Viewing Room (switch museum_mode) ——— */
+.museum-room { display: grid; gap: 14px; padding: 16px clamp(16px, 4vw, 48px) 96px;
+  background: radial-gradient(ellipse 60% 50% at 50% 42%, #1a1714 0%, #0b0a09 70%); }
+.museum-room-head { display: flex; align-items: center; gap: 16px; }
+.museum-room-head .eyebrow { color: var(--gold); margin: 0; }
+.museum-count { margin: 0 0 0 auto; color: var(--text-2); font-size: 13px; letter-spacing: .08em; }
+.museum-room-head .museum-exit { margin-left: 8px; }
+.viewing .museum-room-head .museum-exit { margin-left: auto; }
+.hall-wall, .viewing-wall { margin: 0; display: grid; justify-items: center; align-content: center; gap: 18px; min-height: 0; }
+.hall-frame, .viewing-frame { padding: clamp(10px, 1.6vw, 18px); background: #15120f; border: 1px solid rgba(201,168,106,.25);
+  box-shadow: 0 30px 80px rgba(0,0,0,.6); max-width: min(860px, 100%); }
+.hall-frame img, .viewing-frame img { display: block; max-width: 100%; max-height: 50dvh; width: auto; height: auto; object-fit: contain; }
+.viewing-frame { max-width: min(1200px, 100%); }
+.viewing-frame img { max-height: 70dvh; }
+@media (max-width: 760px) { .hall-frame img { max-height: 34dvh; } .museum-room { gap: 10px; } .hall .hall-nav { flex-wrap: nowrap; gap: 10px; } .hall .hall-nav .btn-secondary { flex: 1; min-width: 0; padding: 0 10px; letter-spacing: .08em; font-size: 12px; } .hall-frame, .viewing-frame { padding: 8px; } }
+/* The room is for looking: the Ask Abremi button steps aside here. */
+body:has(.museum-room) .guide-launcher { display: none; }
+.hall-label { text-align: center; }
+.hall-nav { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.museum-hint { text-align: center; margin: 0; }
+.viewing-story { max-width: 640px; margin: 0 auto; line-height: 1.65; }
+.viewing-story p { margin: 6px 0 0; color: var(--text); font-size: 17px; }
+@media (pointer: coarse) { .museum-hint { display: none; } }
