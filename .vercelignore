@@ -1,5 +1,6 @@
-# The iPhone app project is built on a Mac with Xcode, never deployed to the website.
+# The phone app projects (iPhone and Android) are built on Codemagic, never deployed to the website.
 ios/
+android/
 native/
 capacitor.config.json
 codemagic.yaml

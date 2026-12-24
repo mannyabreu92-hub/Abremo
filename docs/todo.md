@@ -14,6 +14,14 @@ in all 5 languages, with tests, and with a preview before it goes live.
       1.1 also brings: the sign-in email's button opens the app (not Safari), and the app keeps
       its files between launches, so it opens faster.
 
+## Google Play (Android app)
+- [ ] **Play Console account** (Manny): play.google.com/console, $25 once, ID check. Steps in
+      `docs/android.md` step 1.
+- [ ] **12 testers for 14 days** (Manny): Google's rule for new accounts before going public.
+      Collect their Gmail addresses (`docs/android.md` step 2).
+- [ ] **Upload key, build, closed test, listing, go public**: `docs/android.md` steps 3 to 9.
+- [ ] **Push notifications on Android** (later): needs a Firebase project and a sender for it.
+
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.
