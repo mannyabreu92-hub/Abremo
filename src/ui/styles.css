@@ -2327,3 +2327,10 @@ a.post-count:hover { color: var(--text); }
 .lightning-track { flex: 1; height: 4px; border-radius: 2px; background: var(--line, rgba(127,127,127,.25)); overflow: hidden; }
 .lightning-track > span { display: block; height: 100%; background: currentColor; transition: width .3s ease; }
 .lightning-done { text-align: center; display: grid; justify-items: center; gap: 10px; padding: 28px 16px; }
+/* ——— Invite friends (switch invites) ——— */
+.invite-card { margin: 16px 0; }
+.invite-card .invite-link input { font-size: 14px; width: 100%; }
+.invite-card .detail-actions { margin-top: 12px; }
+.invite-count { font-weight: 500; margin: 12px 0 4px; }
+.invite-landing { text-align: center; display: grid; justify-items: center; gap: 12px; padding-block: clamp(40px, 10vw, 96px); max-width: 640px; }
+.invite-landing .detail-actions { justify-content: center; }
