@@ -1939,6 +1939,13 @@ a.post-count:hover { color: var(--text); }
 .taste-card-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
 .taste-skip { margin-top: 16px; text-align: center; }
 .taste-guest { margin-top: 20px; text-align: center; }
+.taste-voice { position: relative; max-width: 640px; margin: 20px auto 0; padding: 16px 44px 16px 18px; border: 1px solid var(--line); border-left: 2px solid var(--gold); background: var(--surface); display: grid; gap: 6px; }
+.taste-voice .eyebrow { margin: 0; }
+.taste-voice-line { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.taste-voice-line b { color: var(--gold); font-weight: 500; }
+.taste-voice .muted { margin: 0; font-size: 14px; }
+.taste-voice-keep { margin: 4px 0 0; }
+.taste-voice-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); }
 .taste-learning, .taste-map { display: grid; gap: 10px; max-width: 640px; }
 .taste-learning .meter, .taste-rows .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; display: block; }
 .taste-learning .meter i, .taste-rows .meter i { display: block; height: 100%; background: var(--gold); }

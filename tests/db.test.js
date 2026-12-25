@@ -2510,6 +2510,18 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
   });
 
+  // ——— 0047: the Taste Map talks back (one switch row; nothing else) ———
+  await t.test('0047: adds only the taste_voice switch, off; picks untouched; undo', () => {
+    assert.equal(psql(`select enabled from feature_flags where key = 'taste_voice'`), 'f');
+    const tables = psql(`select count(*) from information_schema.tables where table_schema = 'public'`);
+    psql(file('supabase/migrations/down/0047_down.sql'));
+    assert.equal(psql(`select count(*) from feature_flags where key = 'taste_voice'`), '0');
+    assert.equal(psql(`select count(*) from information_schema.tables where table_schema = 'public'`), tables, 'no tables added or removed');
+    psql(file('supabase/migrations/0047_taste_voice.sql'));
+    psql(file('supabase/migrations/0047_taste_voice.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'taste_voice'`), 'f', 'runs twice safely');
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2987,7 +2999,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3010,7 +3022,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '19');
+    assert.equal(psql('select count(*) from feature_flags'), '20');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

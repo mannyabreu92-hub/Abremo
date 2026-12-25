@@ -48,13 +48,33 @@ export function tasteMapHTML(map, { shared = false } = {}) {
   </div>`;
 }
 
-export function tastePage({ pair, cards, map, showMap, signedIn, guestCount, picks, share, busy }) {
+/** "Your eye, so far": one true sentence from the member's last picks, with the counts (switch
+ * taste_voice). `voice.label` is the medium or movement name, already readable. */
+export function voiceCardHTML(voice, { signedIn, testing }) {
+  if (!voice) return '';
+  const value = `<b>${esc(t(voice.label))}</b>`;
+  const line = voice.kind === 'shift'
+    ? t('{value}: chosen {now} times in your last 10 picks, up from {before} in the 10 before.', { value, now: voice.won, before: voice.before })
+    : voice.kind === 'pull'
+      ? t('{value}: you chose it {won} of the {offered} times it was offered in your last 10 picks.', { value, won: voice.won, offered: voice.offered })
+      : t('{value}: you passed on it all {offered} times it was offered in your last 10 picks.', { value, offered: voice.offered });
+  return `<aside class="taste-voice" aria-live="polite">
+    <button class="taste-voice-close" data-act="taste-voice-close" aria-label="${esc(t('Close'))}">${Icon('x', { size: 16 })}</button>
+    <p class="eyebrow">${t('Your eye, so far')}</p>
+    <p class="taste-voice-line">${line}</p>
+    ${testing ? `<p class="muted">${t('The next pair is a test: one is {value}, one isn’t.', { value: esc(t(voice.label)) })}</p>` : ''}
+    ${signedIn ? '' : `<p class="taste-voice-keep">${PremiumButton(t('Keep your Taste Map'), { act: 'sign-in', variant: 'secondary', size: 'sm' })}</p>`}
+  </aside>`;
+}
+
+export function tastePage({ pair, cards, map, showMap, signedIn, guestCount, picks, share, busy, voice = null, testing = false }) {
   return `<div class="shell taste">
     <header class="page-head">
       <p class="eyebrow">${t('Discovery')}</p>
       <h1 class="display-lg">${t('Which one speaks to you?')}</h1>
       <p class="muted">${t('Pick one. Each pick teaches your Taste Map. Your picks are yours alone: they never change rankings, battles or the Index.')}</p>
     </header>
+    ${voiceCardHTML(voice, { signedIn, testing })}
     ${pair ? `<div class="taste-pair${busy ? ' is-leaving' : ''}" aria-live="polite">
         ${cards[0]}
         <span class="taste-or" aria-hidden="true">${t('or')}</span>
