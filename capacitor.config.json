@@ -16,6 +16,18 @@
     "scrollEnabled": true,
     "limitsNavigationsToAppBoundDomains": true
   },
+  "android": {
+    "appendUserAgent": "AbremiApp/1",
+    "backgroundColor": "#110F0D",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/share",
+      "@capacitor/splash-screen",
+      "@capacitor/status-bar"
+    ]
+  },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 600,

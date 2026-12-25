@@ -56,7 +56,7 @@ const USER = 'u-nia@example.com';
   await open(app, '#plans');
   await app.waitForSelector('.plans-page');
   assert.equal(await app.locator('[data-act=plan-checkout], [data-act=plan-manage]').count(), 0);
-  assert.match(await app.locator('.plans-page').textContent(), /Plans can’t be bought or changed in the iPhone app/);
+  assert.match(await app.locator('.plans-page').textContent(), /Plans can’t be bought or changed in the app/);
   step('Plans: no checkout in the app (Safari keeps it)');
 
   for (const p of [app, safari]) await setDb(p, 'd.features = { ...(d.features || {}), paid_tiers: true };');
@@ -68,7 +68,7 @@ const USER = 'u-nia@example.com';
   const tiers = await app.locator('.tiers-page').textContent();
   assert.doesNotMatch(tiers, /\$|\/ month|Prices are in US dollars/, 'no prices in the app');
   assert.equal(await app.locator('[data-act=plan-checkout], [data-act=plan-manage]').count(), 0);
-  assert.match(tiers, /Plans can’t be bought or changed in the iPhone app/);
+  assert.match(tiers, /Plans can’t be bought or changed in the app/);
   step('paid tiers: described without prices or checkout in the app');
 
   // ——— Share uses the iPhone share sheet ———
@@ -86,7 +86,7 @@ const USER = 'u-nia@example.com';
   await app.evaluate(() => localStorage.setItem('abremi:lang', 'es'));
   await open(app, '#plans');
   await app.waitForSelector('.tier-grid');
-  assert.match(await app.locator('.tiers-page').textContent(), /no se pueden comprar ni cambiar en la app para iPhone/);
+  assert.match(await app.locator('.tiers-page').textContent(), /no se pueden comprar ni cambiar en la app/);
   step('translated (Spanish)');
 
   assert.deepEqual(errors, []);

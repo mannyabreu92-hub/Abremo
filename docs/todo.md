@@ -77,6 +77,14 @@ used for taste (medium and movement only). The biggest lever is still more real 
 6. [ ] **Skip for now** (need thousands of users or paid tiers on): split tests, big analytics
        dashboards (Day 1/7/30, DAU/MAU, segments), subscription tuning.
 
+## Google Play (Android app)
+- [ ] **Play Console account** (Manny): play.google.com/console, $25 once, ID check. Steps in
+      `docs/android.md` step 1.
+- [ ] **12 testers for 14 days** (Manny): Google's rule for new accounts before going public.
+      Collect their Gmail addresses (`docs/android.md` step 2).
+- [ ] **Upload key, build, closed test, listing, go public**: `docs/android.md` steps 3 to 9.
+- [ ] **Push notifications on Android** (later): needs a Firebase project and a sender for it.
+
 ## Next
 - [ ] **Member-to-member messaging**: collectors can message each other. Same safety as
       artist messages: blocking, reporting, 3-day wait for new accounts.

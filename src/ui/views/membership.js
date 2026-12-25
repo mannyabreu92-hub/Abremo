@@ -38,7 +38,7 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
       <p class="muted">${t('Every plan sees and is seen the same way. Plans add tools for your practice; they never change how work is ranked.')}</p></header>
     ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
     ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
-    ${native && community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Plans can’t be bought or changed in the iPhone app.')}</p>` : ''}
+    ${native && community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Plans can’t be bought or changed in the app.')}</p>` : ''}
     ${status}
     <div class="plan-grid plan-grid-4">${PLANS.map((p) => `<div class="plan${p.code === current ? ' is-on' : ''}">
       <p class="plan-name">${esc(p.name)}</p>

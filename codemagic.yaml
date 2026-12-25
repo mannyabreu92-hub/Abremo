@@ -1,6 +1,6 @@
-# Builds the Abremi iPhone app on a cloud Mac (Codemagic) and uploads it to TestFlight.
+# Builds the Abremi apps on Codemagic: the iPhone app (uploaded to TestFlight) and the Android app (a file for Google Play).
 # Started by hand only (Codemagic › Abremo › Start new build), so it never uses build minutes by itself.
-# Setup steps: docs/ios.md ("Build in the cloud with Codemagic").
+# Setup steps: docs/ios.md ("Build in the cloud with Codemagic") and docs/android.md.
 # Apple keys live in Codemagic's team settings (integration "Abremi ASC"), never in this repository.
 workflows:
   ios-testflight:
@@ -39,3 +39,27 @@ workflows:
         # Uploaded builds go to TestFlight's internal testers (you) without Apple's beta review.
         # Turn this on only to send builds to external testers (it needs TestFlight › Test Information filled in).
         submit_to_testflight: false
+
+  # Builds the Android app (an .aab file for Google Play). Started by hand only, like the iPhone build.
+  # Setup steps: docs/android.md. The upload key lives in Codemagic (Team settings › Code signing
+  # identities › Android keystores, reference name "abremi_upload"), never in this repository.
+  android-play:
+    name: Android app → Google Play file (.aab)
+    max_build_duration: 45
+    instance_type: linux_x2
+    environment:
+      android_signing:
+        - abremi_upload
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Copy the offline page and settings into the Android project
+        script: npx cap sync android
+      - name: Build the app bundle
+        script: cd android && ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    # Google Play's first upload has to be done by hand in Play Console (docs/android.md, step 6).
+    # After that, uploads to the internal test track can be turned on here with a service account.
