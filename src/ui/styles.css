@@ -2439,3 +2439,19 @@ body > .room-sound { position: fixed; left: 20px; bottom: 24px; z-index: 35; bac
 .show-top:has(.room-sound) .show-top-title { margin-right: auto; }
 @media (pointer: coarse) { .room-sound { margin-left: 0; }
   .show-room:has(.room-sound) .show-frame img { max-height: 34dvh; } .show-room:has(.room-sound) .show-frame img:not(.is-photo) { height: 34dvh; } }
+/* ——— Apply to be featured (switch featured_applications) ——— */
+.feat-card { margin: 20px 0; padding: 18px 20px; border: 1px solid var(--line); max-width: 560px; }
+.feat-card .eyebrow { margin-bottom: 6px; }
+.feat-title { font-family: var(--serif, serif); font-size: 20px; font-weight: 400; margin: 0 0 6px; }
+.feat-card .muted { margin: 0 0 12px; }
+.feat-note { font-style: italic; margin: 0 0 8px; color: var(--text-2); }
+.feat-sheet .stack { display: grid; gap: 16px; margin-top: 16px; }
+.feat-sheet textarea, .feat-sheet input[type="url"] { width: 100%; }
+.feat-sheet fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.feat-queue { display: grid; gap: 16px; }
+.feat-app { border: 1px solid var(--line); padding: 16px 18px; display: grid; gap: 10px; }
+.feat-app header { display: grid; gap: 2px; }
+.feat-app-name { font-size: 18px; color: var(--text); }
+.feat-app-statement { white-space: pre-line; margin: 0; }
+.feat-app-links { margin: 0; padding-left: 18px; word-break: break-all; }
+.feat-app-actions { display: flex; gap: 10px; flex-wrap: wrap; }

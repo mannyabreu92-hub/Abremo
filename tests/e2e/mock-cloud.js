@@ -1725,7 +1725,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, museum_sound: false, welcome_screen: false, curated_shows: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
+      return { signup_profile: false, featured_applications: false, museum_sound: false, welcome_screen: false, curated_shows: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {
@@ -2218,6 +2218,73 @@ window.__abremiCloud = async () => {
       if (on) db.founding.push({ artist_id: artistId, since: new Date().toISOString() });
       save(db);
       return on;
+    },
+    // ——— Apply to be featured (mirrors 0059) ———
+    async myFeaturedApplication() {
+      await wait();
+      const db = load();
+      if (!user || !db.features?.featured_applications) return null;
+      const aid = `m_${user.id}`;
+      const app = (db.featuredApps || []).filter((a) => a.user_id === user.id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+      return {
+        application: app && { id: app.id, status: app.status, statement: app.statement, links: app.links, note: app.status === 'declined' ? app.decision_note : null, created_at: app.created_at, decided_at: app.decided_at },
+        featured: (db.founding || []).some((f) => f.artist_id === aid),
+        has_work: db.uploads.some((u) => u.artist_id === aid && !u.hidden && (!u.release_at || Date.parse(u.release_at) <= Date.now())),
+        retry_after: app?.status === 'declined' ? new Date(Date.parse(app.decided_at) + 30 * 864e5).toISOString() : null,
+      };
+    },
+    async applyToBeFeatured(statement, links) {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.featured_applications) throw new Error('Applications are closed right now');
+      const aid = `m_${user.id}`;
+      if (!db.uploads.some((u) => u.artist_id === aid && !u.hidden)) throw new Error('Publish a work first to apply');
+      if ((db.founding || []).some((f) => f.artist_id === aid)) throw new Error('You’re already a Founding artist');
+      db.featuredApps ||= [];
+      const last = db.featuredApps.filter((a) => a.user_id === user.id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+      if (last?.status === 'pending') throw new Error('Your application is already being reviewed');
+      if (last?.status === 'declined' && Date.now() - Date.parse(last.decided_at) < 30 * 864e5) throw new Error('You can apply again 30 days after a decision');
+      const text = String(statement || '').trim();
+      if (text.length < 40 || text.length > 1000) throw new Error('Write between 40 and 1000 characters');
+      const clean = (links || []).map((l) => String(l).trim()).filter(Boolean);
+      if (clean.length > 3) throw new Error('Add up to 3 links');
+      if (clean.some((l) => !/^https:\/\/[^\s<>"]+$/.test(l))) throw new Error('Links must start with https://');
+      const id = crypto.randomUUID();
+      db.featuredApps.push({ id, user_id: user.id, artist_id: aid, statement: text, links: clean, status: 'pending', created_at: new Date().toISOString() });
+      save(db);
+      return id;
+    },
+    async withdrawFeaturedApplication() {
+      needUser(); await wait();
+      const db = load();
+      const app = (db.featuredApps || []).find((a) => a.user_id === user.id && a.status === 'pending');
+      if (!app) throw new Error('No application to withdraw');
+      Object.assign(app, { status: 'withdrawn', decided_at: new Date().toISOString() });
+      save(db);
+    },
+    async adminFeaturedApplications() {
+      needUser(); await wait();
+      const db = load();
+      needAdmin(db);
+      return (db.featuredApps || []).filter((a) => a.status === 'pending').map((a) => {
+        const p = profileOf(db, a.user_id);
+        return { id: a.id, artist_id: a.artist_id, name: p.name, country: p.country, statement: a.statement, links: a.links, created_at: a.created_at, member_since: p.created_at,
+          works: db.uploads.filter((u) => u.artist_id === a.artist_id && !u.hidden).length,
+          previous_declines: db.featuredApps.filter((d) => d.user_id === a.user_id && d.status === 'declined').length };
+      });
+    },
+    async decideFeaturedApplication(id, approve, note) {
+      needUser(); await wait();
+      const db = load();
+      needAdmin(db);
+      const app = (db.featuredApps || []).find((a) => a.id === id && a.status === 'pending');
+      if (!app) throw new Error('That application is no longer pending');
+      Object.assign(app, { status: approve ? 'approved' : 'declined', decision_note: (note || '').trim() || null, decided_at: new Date().toISOString() });
+      if (approve && !(db.founding ||= []).some((f) => f.artist_id === app.artist_id)) db.founding.push({ artist_id: app.artist_id, since: new Date().toISOString() });
+      (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: app.user_id, kind: 'featured_application',
+        title: approve ? 'You’re now a Founding artist on Abremi' : `Your application to be featured wasn’t accepted this time${app.decision_note ? `: ${app.decision_note}` : ''}`,
+        link: `artist/${app.artist_id}`, created_at: new Date().toISOString(), read_at: null });
+      save(db);
     },
     async artistsActiveSince() {
       await wait();

@@ -38,6 +38,7 @@ import { ROOM_VIEWS, soundWanted, setSoundWanted, startRoomSound, stopRoomSound 
 import { showsRowHTML, showsPageHTML, showRoomHTML, showsAdminHTML, showResultsHTML } from './views/curated-shows.js';
 import { showWorks, showStep, visibleShows, showProblem } from '../core/curated-shows.js';
 import { welcomeScreenHTML } from './views/welcome-screen.js';
+import { featuredCardHTML, featuredApplySheetHTML, featuredQueueHTML, applyProblem, safeLinks } from './views/featured-apply.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberResultsHTML, messageSheetHTML, messagesPage, chatPage, chatNotFoundHTML } from './views/messages.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
@@ -2277,6 +2278,33 @@ async function loadFounding(force = false) {
 }
 const isFounding = (id) => founding.ids.includes(id);
 
+// ——— Apply to be featured (switch featured_applications, 0059) ———
+const feat = { mine: null, at: 0, loading: false, form: null, error: '', sending: false, queue: null, queueError: '', queueAt: 0 };
+const featOn = () => COMMUNITY && featureOn('featured_applications') && !!cloud?.myFeaturedApplication;
+function loadFeat(force = false) {
+  if (!featOn() || !me || feat.loading || (!force && Date.now() - feat.at < 60_000)) return;
+  feat.loading = true;
+  cloud.myFeaturedApplication().then((d) => { feat.mine = d; }).catch(() => {})
+    .finally(() => { feat.loading = false; feat.at = Date.now(); if (currentView() === 'artist' && !sheetRenderer) renderView(); });
+}
+function loadFeatQueue(force = false) {
+  if (!featOn() || !isAdmin || (!force && feat.queue && Date.now() - feat.queueAt < 15_000)) return;
+  feat.queueAt = Date.now();
+  cloud.adminFeaturedApplications().then((q) => { feat.queue = q || []; feat.queueError = ''; })
+    .catch((e) => { feat.queue = feat.queue || []; feat.queueError = e?.message || 'Could not load applications.'; })
+    .finally(() => { if (currentView() === 'admin' && !sheetRenderer) renderView(); });
+}
+function featForm() {
+  const val = (id) => document.getElementById(id)?.value ?? '';
+  return { statement: val('feat-statement'), links: [1, 2, 3].map((i) => val(`feat-link-${i}`)), honest: !!document.getElementById('feat-honest')?.checked };
+}
+const featSheet = () => featuredApplySheetHTML({ ...(feat.form || {}), error: feat.error, sending: feat.sending });
+document.addEventListener('input', (e) => { // live character count in the apply sheet
+  if (e.target?.id !== 'feat-statement') return;
+  const out = document.querySelector('.feat-count');
+  if (out) out.textContent = t('{n} of {max} characters (at least {min})', { n: e.target.value.trim().length, max: 1000, min: 40 });
+});
+
 // ——— Verified artists (identity confirmed by a moderator; never ranked) ———
 const verified = { map: {}, at: 0 };
 async function loadVerified(force = false) {
@@ -2370,7 +2398,7 @@ function foundingHTML({ fallback = false } = {}) {
   if (!chosen && fallback) artists = world.artists.filter((a) => a.member && !a.isMe).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)).slice(0, 8);
   if (!artists.length) return '';
   return `<section class="section founding">
-    ${SectionHeader({ eyebrow: chosen ? 'Chosen by Abremi' : 'Members', title: 'Founding artists', action: `<a class="link-arrow" href="#join">${t('Become one')} ${Icon('arrow', { size: 16 })}</a>` })}
+    ${SectionHeader({ eyebrow: chosen ? 'Chosen by Abremi' : 'Members', title: 'Founding artists', action: `<a class="link-arrow" href="${featOn() && me ? `#artist/${myArtistId()}` : '#join'}">${t('Become one')} ${Icon('arrow', { size: 16 })}</a>` })}
     <p class="muted founding-note">${chosen ? t('The first artists to show their work on Abremi. Chosen by our team, not ranked: their place in the rankings comes from admirations and treasures, like everyone’s.') : t('The first real artists to show their work on Abremi. Not ranked: their place in the rankings comes from admirations and treasures, like everyone’s.')}</p>
     <div class="artist-grid">${artists.map((a) => ArtistCard(a, { cover: coverOf(a.id), following: !!state.follows[a.id], rank: world.globalArtistRanks[a.id], signals: signalChips(a.id) })).join('')}</div>
   </section>`;
@@ -3613,6 +3641,7 @@ function renderArtistPage(root) {
         ${isAdmin && a.member ? `<button class="link-arrow founding-toggle" data-act="toggle-founding" data-id="${id}" data-v="${isFounding(id) ? '' : '1'}">${Icon('spark', { size: 14 })} ${isFounding(id) ? 'Remove from Founding artists' : 'Make a Founding artist'}</button>` : ''}
         <p class="muted">${esc(t('{medium} artist', { medium: t(categoryById[a.category]?.label || 'Contemporary') }))} • ${a.city ? `${esc(a.city)}, ` : ''}${esc(countryName(a.country))}${sinceLabel(a) ? ` • ${sinceLabel(a)}` : ''}</p>
         ${a.bio ? `<p class="artist-bio">${esc(a.bio)}</p>` : ''}
+        ${a.isMe && a.member && featOn() ? (loadFeat(), featuredCardHTML(feat.mine)) : ''}
         ${a.isMe && a.member ? `<button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Edit your artist profile</button>` : ''}
         <div class="signal-row">${signalChips(id)}${COMMUNITY ? artistAchievementsHTML(id) : badges.map((b) => `<span class="badge" title="${esc(BADGES[b].desc)}">${BADGES[b].emoji} ${BADGES[b].label}</span>`).join('')}</div>
         <dl class="stat-row artist-stats">
@@ -4672,7 +4701,10 @@ function renderAdmin(root) {
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
       ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>
-    ${showsAdminSection()}`;
+    ${showsAdminSection()}
+    ${featOn() ? (loadFeatQueue(), `<section class="section section-tight" id="admin-featured">${SectionHeader({ eyebrow: 'Founding artists', title: 'Applications to be featured' })}
+      <p class="muted">Approving makes the artist a Founding artist (badge and Artists page). It never changes rankings. Declining lets them apply again in 30 days.</p>
+      ${featuredQueueHTML(feat.queue, { error: feat.queueError })}</section>`) : ''}`;
   keepFields(root, () => { root.innerHTML = v.adminPage(adminData, { roleLabel: (r) => ROLE_GUIDE[r]?.label || r, competitionSection, contentSection, planSearch: member.planSearch }); });
 }
 
@@ -5637,6 +5669,43 @@ const ACTIONS = {
     location.hash = `certificate/${encodeURIComponent(code)}`;
   },
   'certificate-print': () => window.print(),
+  'feat-apply': () => {
+    if (!me) return;
+    feat.error = ''; feat.sending = false;
+    openSheet(featSheet);
+  },
+  'feat-send': async () => {
+    if (feat.sending) return;
+    feat.form = featForm();
+    feat.error = applyProblem(feat.form);
+    if (feat.error) return refreshSheet();
+    feat.sending = true; refreshSheet();
+    try {
+      await cloud.applyToBeFeatured(feat.form.statement.trim(), safeLinks(feat.form.links));
+      feat.form = null; feat.sending = false;
+      closeSheet();
+      toast(t('Application sent. We’ll let you know in your notifications.'), { force: true });
+      loadFeat(true);
+    } catch (e) {
+      feat.sending = false; feat.error = e?.message || 'Couldn’t send your application.'; refreshSheet();
+    }
+  },
+  'feat-withdraw': async () => {
+    if (!confirm(t('Withdraw your application?'))) return;
+    try { await cloud.withdrawFeaturedApplication(); toast(t('Application withdrawn.'), { force: true }); loadFeat(true); }
+    catch (e) { toast(t(e?.message || 'Something went wrong.'), { force: true }); }
+  },
+  'feat-decide': async (el) => {
+    const approve = el.dataset.v === '1';
+    const note = document.getElementById(`feat-note-${el.dataset.id}`)?.value || '';
+    el.disabled = true;
+    try {
+      await cloud.decideFeaturedApplication(el.dataset.id, approve, note);
+      toast(approve ? 'Approved: they’re now a Founding artist.' : 'Declined. They can apply again in 30 days.', { force: true });
+      await loadFounding(true);
+      loadFeatQueue(true);
+    } catch (e) { el.disabled = false; feat.queueError = e?.message || 'Something went wrong.'; renderView(); }
+  },
   'toggle-founding': async (el) => {
     const on = el.dataset.v === '1';
     el.disabled = true;
