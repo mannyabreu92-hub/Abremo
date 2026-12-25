@@ -389,6 +389,11 @@ export async function createSupabaseCloud(url, key) {
     async voteCompetition(id, entryId) {
       check(await sb.rpc('cast_competition_vote', { p_competition: id, p_entry: entryId }));
     },
+    /** Follows create news (0050): sends today's rank milestone alerts if no one has yet. */
+    async notifyRankMoves() {
+      if (!user) return 0;
+      return check(await sb.rpc('notify_rank_moves'));
+    },
     async notifications() {
       if (!user) return [];
       return check(await sb.from('notifications').select('id, kind, title, link, created_at, read_at').order('created_at', { ascending: false }).limit(50));

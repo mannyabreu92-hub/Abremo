@@ -1779,4 +1779,8 @@ export default {
   "You’d stop being a verified {role}. Only a moderator can give it back.": "Vous ne seriez plus {role} vérifié. Seul un modérateur peut vous le rendre.",
   "You’ll be listed as an Artist, and your votes count ×{a}.": "Vous apparaîtrez comme Artiste, et vos votes compteront ×{a}.",
   "You’re an artist now. Add your first work.": "Vous êtes maintenant artiste. Ajoutez votre première œuvre.",
+  "Just posted": "Tout juste publié",
+  "New from our artists": "Nouveautés de nos artistes",
+  "The newest work from Abremi artists, newest first. Not ranked.": "Les œuvres les plus récentes des artistes d’Abremi, des plus récentes aux plus anciennes. Sans classement.",
+  "New works, scheduled drops, and when they climb into the top 10, 25 or 100. Several works at once arrive as one alert.": "Nouvelles œuvres, sorties programmées, et leur entrée dans le top 10, 25 ou 100. Plusieurs œuvres à la fois arrivent en une seule alerte.",
 };

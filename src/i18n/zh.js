@@ -1779,4 +1779,8 @@ export default {
   "You’d stop being a verified {role}. Only a moderator can give it back.": "你将不再是经过验证的{role}。只有管理员才能恢复。",
   "You’ll be listed as an Artist, and your votes count ×{a}.": "你将显示为艺术家，你的投票权重为×{a}。",
   "You’re an artist now. Add your first work.": "你现在是艺术家了。添加你的第一件作品吧。",
+  "Just posted": "最新发布",
+  "New from our artists": "艺术家新作",
+  "The newest work from Abremi artists, newest first. Not ranked.": "Abremi 艺术家的最新作品，按时间从新到旧排列，不参与排名。",
+  "New works, scheduled drops, and when they climb into the top 10, 25 or 100. Several works at once arrive as one alert.": "新作品、定时发布，以及他们进入前 10、25 或 100 名时。同时发布的多件作品会合并为一条提醒。",
 };

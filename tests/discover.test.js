@@ -102,3 +102,18 @@ test('featured and subscriber rows are separate, and a paid plan never changes a
   assert.deepEqual(plain.subscribers, []);
   assert.deepEqual(plain.featured, []);
 });
+
+test('newFromArtists: real members’ newest works, at most two per artist, never popularity', async () => {
+  const { newFromArtists } = await import('../src/core/discover.js');
+  const artists = [{ id: 'a' }, { id: 'b' }, { id: 'me', isMe: true }, { id: 's', sample: true }];
+  const w = (id, artistId, createdAt, extra = {}) => ({ id, artistId, createdAt, member: true, category: 'oil', ...extra });
+  const artworks = [
+    w('a1', 'a', 10), w('a2', 'a', 20), w('a3', 'a', 30, { score: 999 }), w('b1', 'b', 15, { category: 'digital' }),
+    w('mine', 'me', 40), w('samp', 's', 50), w('orig', 'a', 60, { original: true }), w('old', 'b', 0),
+    { id: 'nm', artistId: 'b', createdAt: 70, member: false },
+  ];
+  assert.deepEqual(newFromArtists({ artworks, artists }).map((x) => x.id), ['a3', 'a2', 'b1'], 'newest first, two per artist; no own, sample, Original or non-member works');
+  assert.deepEqual(newFromArtists({ artworks, artists, category: 'digital' }).map((x) => x.id), ['b1']);
+  assert.deepEqual(newFromArtists({ artworks, artists, limit: 1 }).map((x) => x.id), ['a3']);
+  assert.deepEqual(newFromArtists({ artworks: [], artists }), []);
+});
