@@ -2311,3 +2311,7 @@ a.post-count:hover { color: var(--text); }
 .member-result-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; background: var(--abremi-surface-elevated); color: var(--gold); display: grid; place-items: center; font-size: 14px; }
 .admin-chat-report { margin-bottom: 12px; }
 .admin-chat-report .messages { max-height: 280px; overflow: auto; }
+/* Post your art (switch post_your_art) */
+.post-art-cta { margin: 0 0 16px; }
+.post-art-changes { margin: 12px 0; padding-left: 20px; display: grid; gap: 8px; }
+.own-work { margin: 8px 0; }
