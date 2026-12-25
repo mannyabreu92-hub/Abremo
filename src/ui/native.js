@@ -86,18 +86,41 @@ export function onPushTap(/** @type {(link: string) => void} */ open, cap = /** 
 }
 
 // ——— Links that open the app (Universal Links, app version 1.1+) ———
-// abremi.app/.well-known/apple-app-site-association sends the sign-in email's button
-// (abremi.app/#signin?t=…) to the iPhone app instead of Safari. The App plugin reports it.
+// abremi.app/.well-known/apple-app-site-association sends abremi.app links tapped in other apps
+// (Mail above all) to the iPhone app instead of Safari: the sign-in button, the links in alert
+// and weekly emails (abremi.app/#…, abremi.app/art/…) and shared pages. Unsubscribe links
+// (/api/…) stay in the browser. The App plugin reports the link; appLinkTarget says where it goes.
 const APP = 'App';
+/** Share pages (abremi.app/[lang/]kind[/id]) and the app view each one opens. */
+const SHARE_KINDS = new Set(['art', 'artist', 'collection', 'movement', 'master', 'featured', 'foundations', 'museum']);
+/** Pages that live at a path in the app too. */
+const PATH_PAGES = new Set(['/privacy', '/terms', '/contact']);
 
-/** Calls open(hash) with the '#…' part of an abremi.app link that opened the app (at launch or later). */
-export function onAppLink(/** @type {(hash: string) => void} */ open, cap = /** @type {any} */ (globalThis).Capacitor) {
+/**
+ * Where an abremi.app link opens inside the app: '#…' (a view), '/privacy'-style paths, or ''
+ * (Home). null for anything that isn't an https abremi.app link the app should take.
+ * @param {string} url
+ */
+export function appLinkTarget(url) {
+  let u;
+  try { u = new URL(String(url || '')); } catch { return null; }
+  if (u.protocol !== 'https:' || (u.hostname !== 'abremi.app' && u.hostname !== 'www.abremi.app')) return null;
+  const path = u.pathname.replace(/\/+$/, '') || '/';
+  if (path.startsWith('/api/') || path.startsWith('/.well-known/')) return null;
+  if (path === '/' || path === '/index.html') return u.hash.length > 1 ? u.hash : '';
+  if (PATH_PAGES.has(path)) return path;
+  const parts = path.slice(1).split('/');
+  if (/^[a-z]{2}$/.test(parts[0]) && parts.length > 1) parts.shift(); // /es/master/… → master/…
+  if (SHARE_KINDS.has(parts[0]) && parts.length <= 2 && parts.every((x) => x && x.length <= 120)) return `#${parts.join('/')}`;
+  return null;
+}
+
+/** Calls open(target) for an abremi.app link that opened the app (at launch or later). See appLinkTarget. */
+export function onAppLink(/** @type {(target: string) => void} */ open, cap = /** @type {any} */ (globalThis).Capacitor) {
   if (!isNativeApp() || !cap?.addListener || (cap.isPluginAvailable && !cap.isPluginAvailable(APP))) return;
   const take = (/** @type {any} */ d) => {
-    try {
-      const u = new URL(String(d?.url || ''));
-      if (u.protocol === 'https:' && (u.hostname === 'abremi.app' || u.hostname === 'www.abremi.app') && u.hash.length > 1) open(u.hash);
-    } catch { /* not a link */ }
+    const target = d?.url ? appLinkTarget(d.url) : null;
+    if (target != null) open(target);
   };
   cap.addListener(APP, 'appUrlOpen', take);
   cap.nativePromise?.(APP, 'getLaunchUrl', {}).then(take, () => {});
