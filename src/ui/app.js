@@ -3978,7 +3978,7 @@ function aboutSheet() {
 function openSearch() {
   const s = $('#search');
   lastFocus = document.activeElement;
-  $('#search-body').innerHTML = `${SearchBar()}<div id="search-results" class="search-results">${searchResultsHTML('')}</div>`;
+  $('#search-body').innerHTML = `<div class="search-top">${SearchBar()}<button type="button" class="search-cancel" data-act="close-search">${t('Cancel')}</button></div><div id="search-results" class="search-results">${searchResultsHTML('')}</div>`;
   s.hidden = false;
   document.body.classList.add('modal-open');
   requestAnimationFrame(() => { s.classList.add('open'); $('#search-input').focus(); });
