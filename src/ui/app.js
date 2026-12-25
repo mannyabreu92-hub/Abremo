@@ -2689,6 +2689,16 @@ function guideInlineRef(ref) {
   return '';
 }
 
+// Phones: the Ask Abremi button steps aside while a text box is in use, so it never covers what
+// you're typing or the Send button. See .guide-launcher.
+const TYPING_FIELDS = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), textarea, select, [contenteditable="true"]';
+function syncTyping() {
+  const el = document.activeElement;
+  document.body.classList.toggle('is-typing', Boolean(el?.matches?.(TYPING_FIELDS) && !el.closest('#guide')));
+}
+document.addEventListener('focusin', syncTyping);
+document.addEventListener('focusout', () => setTimeout(syncTyping, 0));
+
 function renderGuide() {
   const panel = $('#guide');
   const launcher = $('#guide-launcher');

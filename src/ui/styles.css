@@ -1430,6 +1430,12 @@ div.rank-row:hover { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .guide-typing i { animation: none; opacity: .7; } .guide-launcher { transition: none; } }
 @media (max-width: 760px) {
   .guide-launcher { right: 14px; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 14px); height: 44px; }
+  /* Phones: a small round button (the words stay for screen readers), out of the way while typing,
+     with room under the footer so it never sits on the language menu at the bottom of a page. */
+  .guide-launcher { width: 44px; padding: 0; justify-content: center; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .guide-launcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.is-typing .guide-launcher { opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; }
+  .footer { padding-bottom: 64px; }
   .guide { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
 }
 
