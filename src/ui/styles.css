@@ -2315,3 +2315,15 @@ a.post-count:hover { color: var(--text); }
 .post-art-cta { margin: 0 0 16px; }
 .post-art-changes { margin: 12px 0; padding-left: 20px; display: grid; gap: 8px; }
 .own-work { margin: 8px 0; }
+/* ——— Ways to play Art Battle (switch battle_games) ——— */
+.battle-games { display: grid; justify-items: center; gap: 8px; margin: 0 0 12px; }
+.battle-game-tabs { flex-wrap: wrap; justify-content: center; }
+.battle-today { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold, currentColor); margin-left: 4px; }
+.battle-game-blurb { font-size: 14px; color: var(--text-2); text-align: center; max-width: 52ch; margin: 0; }
+.battle-card.is-blind .art-artist { font-size: 13px; }
+.arena.is-looking .battle-frame, .arena.is-looking .vote-btn { pointer-events: none; }
+.arena.is-looking .vote-btn { opacity: .45; }
+.lightning-bar { display: flex; align-items: center; gap: 12px; max-width: 420px; margin: 0 auto 14px; font-size: 13px; color: var(--text-2); }
+.lightning-track { flex: 1; height: 4px; border-radius: 2px; background: var(--line, rgba(127,127,127,.25)); overflow: hidden; }
+.lightning-track > span { display: block; height: 100%; background: currentColor; transition: width .3s ease; }
+.lightning-done { text-align: center; display: grid; justify-items: center; gap: 10px; padding: 28px 16px; }

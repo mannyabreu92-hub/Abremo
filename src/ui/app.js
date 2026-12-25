@@ -27,6 +27,7 @@ import { emptyCommunity, snapshotToCommunity, mineToState, guestContributions, s
 import { artistProfileForm, validateArtistProfile, artworkEditForm, collectionEditForm, nudityCheckHTML } from './views/forms.js';
 import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
+import { gamePickerHTML, todayGame, newLightning, lightningPick, lightningBarHTML, lightningSummaryHTML, MIN_LOOK_MS } from './views/battle-games.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberResultsHTML, messageSheetHTML, messagesPage, chatPage, chatNotFoundHTML } from './views/messages.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
@@ -126,6 +127,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const discover = { category: '', styles: 6 };
 let battlePair = null;
 let battleOutcome = null; // { winner: index, res, crowd }
+/** Ways to play (switch battle_games). round: the Lightning round in progress. */
+const game = { mode: 'classic', /** @type {any} */ round: null };
 const charts = { tab: 'global', expanded: '', country: '', category: '', memberCountry: '', memberSeason: '', memberMedium: '' };
 const explore = { category: '', style: '', country: '', sort: 'trending', limit: 24 };
 // A phone shows twelve artists at a time (two to a row); wider screens show twenty-four.
@@ -1182,11 +1185,29 @@ function collectionIds(kind) {
 function newBattle() {
   battlePair = pickBattlePair(curated(catalog()), rng);
   battleOutcome = null;
+  if (game.round && !game.round.done) armLook();
+}
+
+// ——— Ways to play (switch battle_games): the same vote, shown differently ———
+const gameMode = () => (featureOn('battle_games') ? game.mode : 'classic');
+/** Lightning: a pair can be picked only after a short look. */
+function armLook() {
+  if (!game.round) return;
+  game.round.readyAt = Date.now() + MIN_LOOK_MS;
+  const round = game.round;
+  setTimeout(() => { if (game.round === round) $('.arena')?.classList.remove('is-looking'); }, MIN_LOOK_MS);
+}
+function setGame(mode) {
+  game.mode = mode;
+  game.round = mode === 'lightning' ? newLightning() : null;
+  newBattle();
+  lastBattle = null;
 }
 
 function battleArenaHTML(compact = false) {
   // A pair picked before Originals switched on points at retired sample artists: pick again.
   if (!battlePair || battlePair.some((w) => !artistOf(w))) newBattle();
+  const mode = compact ? 'classic' : gameMode();
   const cards = battlePair.map((w, i) => {
     let result = null;
     if (battleOutcome) {
@@ -1198,9 +1219,10 @@ function battleArenaHTML(compact = false) {
         note: t('Predicted {pct}%', { pct: won ? battleOutcome.crowd : 100 - battleOutcome.crowd }),
       };
     }
-    return ArtBattleCard(w, { artist: artistOf(w), index: i, elo: world.eloOf(w), result });
+    return ArtBattleCard(w, { artist: artistOf(w), index: i, elo: world.eloOf(w), result, blind: mode === 'blind' });
   });
-  return BattleArena(cards, { compact });
+  const html = BattleArena(cards, { compact });
+  return mode === 'lightning' && game.round && !battleOutcome && Date.now() < game.round.readyAt ? html.replace('class="arena', 'class="arena is-looking') : html;
 }
 
 /** What your last battle vote did: the ratings before and after, and the odds the ratings gave beforehand. */
@@ -1249,21 +1271,28 @@ function renderBattle(root) {
     return;
   }
   if (!battlePair) newBattle();
+  const mode = gameMode();
+  if (mode === 'lightning' && !game.round) { game.round = newLightning(); armLook(); }
+  const round = mode === 'lightning' ? game.round : null;
+  const play = round?.done
+    ? lightningSummaryHTML(round, { signedIn: Boolean(me), demo: !COMMUNITY })
+    : `${round ? lightningBarHTML(round) : ''}${battleArenaHTML()}
+    <div class="battle-result" aria-live="polite">${battleResultHTML(lastBattle)}</div>`;
   const history = (state.battles.history || []).slice(0, 6).filter((h) => world.artworkById[h.w] && world.artworkById[h.l]);
   root.innerHTML = `<div class="shell battle">
     <header class="battle-head">
       <h1 class="display-md">${Icon('trophy', { size: 26 })} ${t('Art Battle')}</h1>
-      <p class="lede">${t('Vote for your favourite masterpiece.')}</p>
+      <p class="lede">${mode === 'live' ? t('Which would you live with?') : t('Vote for your favourite masterpiece.')}</p>
       <button class="link-arrow how-fair" data-act="how-fair">${Icon('info', { size: 14 })} ${t('How fair voting works')}</button>
       ${arenaTabs('battles')}
+      ${featureOn('battle_games') ? gamePickerHTML(mode, todayGame()) : ''}
       <dl class="inline-stats">
         <div><dt>${t('Your votes')}</dt><dd>${state.battles.voted}</dd></div>
         <div><dt>${t('Crowd streak')}</dt><dd>${state.battles.streak}</dd></div>
         <div><dt>${t('Vote weight')}</dt><dd>K ${kFactor(state.user.role)}</dd></div>
       </dl>
     </header>
-    ${battleArenaHTML()}
-    <div class="battle-result" aria-live="polite">${battleResultHTML(lastBattle)}</div>
+    ${play}
     <p class="fine center">${t('Winners gain rating; losers drop only {pct}% as much. Keys: ← and →.', { pct: LOSS_FACTOR * 100 })}</p>
     ${history.length ? `<section class="section section-tight battle-history">
       ${SectionHeader({ eyebrow: 'Your votes', title: 'Recent battles' })}
@@ -2941,9 +2970,13 @@ function vote(i) {
   if (battleOutcome || !battlePair) return;
   const winner = battlePair[i], loser = battlePair[1 - i];
   if (COMMUNITY && me && isMine(winner)) return toast('You can’t vote for your own work. Pick the other one, or skip.', { force: true });
+  // Lightning (on the Battle page only): too quick a pick is not taken; take a real look first.
+  const round = currentView() === 'battle' && gameMode() === 'lightning' ? game.round : null;
+  if (round && (round.done || Date.now() < round.readyAt)) return;
   const wr = world.eloOf(winner), lr = world.eloOf(loser);
   const res = battleResult(wr, lr, state.user.role);
   const crowd = Math.round(expectedScore(wr, lr) * 100);
+  if (round) lightningPick(round, { favourite: crowd >= 50 });
   const ratings = !COMMUNITY ? state.elo : me ? state.community.elo : null; // guests' votes are not recorded
   if (ratings) {
     ratings[winner.id] = res.winner;
@@ -3003,7 +3036,7 @@ function vote(i) {
       a.outerHTML = battleArenaHTML(a.classList.contains('arena-compact'));
       if (currentView() === 'battle') renderView();
     }
-  }, 1500);
+  }, round ? 700 : 1500);
 }
 
 // ——— Rankings ———
@@ -5842,6 +5875,11 @@ const ACTIONS = {
   },
   'studio-days': (el) => { studio.days = Number(el.dataset.v) || 30; studio.data = undefined; renderView(); },
   'open-link': (el) => { closePopovers(); if (el.dataset.id) location.hash = el.dataset.id; },
+  'battle-game': (el) => {
+    if (!featureOn('battle_games')) return;
+    setGame(el.dataset.v);
+    if (currentView() === 'battle') renderView(); else location.hash = 'battle';
+  },
   'arena-tab': (el) => {
     arena.tab = el.dataset.v;
     if (arena.tab !== 'battles') loadArena(true);
