@@ -1204,6 +1204,91 @@ window.__abremiCloud = async () => {
       save(db);
       return this.memberPage(pageKeyOf(db, user.id));
     },
+    // ——— Find members and message them (same rules as supabase/migrations/0048_member_messages.sql) ———
+    async searchMembers(query) {
+      await wait();
+      const db = load(); const q = String(query || '').trim().toLowerCase();
+      if (!user || !(db.features?.member_messages && db.features?.member_pages) || q.length < 2) return [];
+      return Object.values(db.profiles).filter((p) => p.id !== user.id && p.public_page !== false && (p.name || '').toLowerCase().includes(q) && !blockedWith(db, p.id))
+        .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name)).slice(0, 10)
+        .map((p) => ({ key: pageKeyOf(db, p.id), name: p.name, role: p.role, avatar_path: p.avatar_path || null }));
+    },
+    async messageMember(key, body) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.features?.member_messages && db.features?.member_pages)) throw new Error('Messages aren’t available yet');
+      const p = Object.values(db.profiles).find((x) => pageKeyOf(db, x.id) === key);
+      if (!p || p.public_page === false) throw new Error('Member not found');
+      if (p.id === user.id) throw new Error('You can’t message yourself');
+      if (blockedWith(db, p.id)) throw new Error('You can’t message this member');
+      const text = String(body || '').trim();
+      if (!text || text.length > 2000) throw new Error('Write a message (up to 2,000 characters)');
+      db.memberThreads ||= [];
+      let th = db.memberThreads.find((x) => x.members.includes(user.id) && x.members.includes(p.id));
+      if (!th) {
+        if (Date.parse(profileOf(db, user.id).created_at) > Date.now() - 3 * 864e5) throw new Error('New accounts can start conversations after 3 days');
+        if (db.memberThreads.filter((x) => x.started_by === user.id && Date.parse(x.created_at) > Date.now() - 864e5).length >= 10) throw new Error('You can start 10 conversations a day');
+        th = { id: crypto.randomUUID(), members: [user.id, p.id], started_by: user.id, unread: {}, created_at: new Date().toISOString(), last_message_at: new Date().toISOString(), messages: [] };
+        db.memberThreads.push(th);
+      }
+      save(db);
+      await this.sendMemberMessage(th.id, text);
+      return th.id;
+    },
+    async sendMemberMessage(threadId, body) {
+      needUser(); await wait();
+      const db = load();
+      const th = (db.memberThreads || []).find((x) => x.id === threadId && x.members.includes(user.id));
+      if (!th) throw new Error('Conversation not found');
+      const other = th.members.find((m) => m !== user.id);
+      if (blockedWith(db, other)) throw new Error('You can’t message this member');
+      const text = String(body || '').trim();
+      if (!text || text.length > 2000) throw new Error('Write a message (up to 2,000 characters)');
+      const wasUnread = Boolean(th.unread[other]);
+      th.messages.push({ from: user.id, body: text, at: new Date(tick()).toISOString() });
+      th.last_message_at = new Date().toISOString();
+      th.unread = { [other]: true };
+      if (!wasUnread) (db.notifications ||= []).push({ id: crypto.randomUUID(), user_id: other, kind: 'message', title: `${profileOf(db, user.id).name || 'A member'} sent you a message`, link: `chat/${th.id}`, created_at: new Date().toISOString(), read_at: null });
+      save(db);
+    },
+    async memberThreads() {
+      if (!user) return [];
+      await wait();
+      const db = load();
+      if (!(db.features?.member_messages && db.features?.member_pages)) return [];
+      return (db.memberThreads || []).filter((x) => x.members.includes(user.id)).sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)).map((th) => {
+        const o = profileOf(db, th.members.find((m) => m !== user.id));
+        return { id: th.id, name: o.name || 'A member', key: pageKeyOf(db, o.id), role: o.role, avatar_path: o.avatar_path || null, unread: Boolean(th.unread[user.id]),
+          blocked: blockedWith(db, o.id), last_message: (th.messages.at(-1)?.body || '').slice(0, 140), last_message_at: th.last_message_at };
+      });
+    },
+    async memberThread(threadId) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.features?.member_messages && db.features?.member_pages)) return null;
+      const th = (db.memberThreads || []).find((x) => x.id === threadId && x.members.includes(user.id));
+      if (!th) return null;
+      const o = profileOf(db, th.members.find((m) => m !== user.id));
+      delete th.unread[user.id]; save(db);
+      return { id: th.id, name: o.name || 'A member', key: pageKeyOf(db, o.id), role: o.role, avatar_path: o.avatar_path || null, blocked: blockedWith(db, o.id),
+        reported: (db.memberThreadReports || []).some((r) => r.thread_id === th.id && r.reporter === user.id),
+        messages: th.messages.map((m) => ({ body: m.body, mine: m.from === user.id, at: m.at })) };
+    },
+    async blockThreadMember(threadId, on) {
+      needUser();
+      const th = (load().memberThreads || []).find((x) => x.id === threadId && x.members.includes(user.id));
+      if (!th) throw new Error('Conversation not found');
+      await this.blockMember(th.members.find((m) => m !== user.id), on);
+    },
+    async reportMemberThread(threadId, reason) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.memberThreads || []).some((x) => x.id === threadId && x.members.includes(user.id))) throw new Error('Conversation not found');
+      if (String(reason || '').trim().length < 3) throw new Error('Say briefly what’s wrong');
+      db.memberThreadReports = (db.memberThreadReports || []).filter((r) => !(r.thread_id === threadId && r.reporter === user.id));
+      db.memberThreadReports.push({ id: crypto.randomUUID(), thread_id: threadId, reporter: user.id, reason: String(reason).trim().slice(0, 500), status: 'open', at: new Date().toISOString() });
+      save(db);
+    },
     async socialPost(id) {
       await wait();
       const db = load();
@@ -1541,7 +1626,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, discovery_loop: false, taste_map: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
+      return { signup_profile: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {

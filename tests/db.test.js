@@ -2522,6 +2522,100 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'taste_voice'`), 'f', 'runs twice safely');
   });
 
+  // ——— 0048: find members and message them ———
+  await t.test('0048: members find public members and message them privately; safety rules; moderators; undo', () => {
+    const A = '00000000-0000-0000-0000-000000000481', B = '00000000-0000-0000-0000-000000000482', C = '00000000-0000-0000-0000-000000000483', N = '00000000-0000-0000-0000-000000000484';
+    psql(`insert into auth.users (id, email) values ('${A}', 'ana@example.com'), ('${B}', 'beto@example.com'), ('${C}', 'cris@example.com'), ('${N}', 'new@example.com');
+      update profiles set name = 'Qiana Lumo', created_at = now() - interval '10 days' where id = '${A}';
+      update profiles set name = 'Qbeto Cruz', created_at = now() - interval '10 days' where id = '${B}';
+      update profiles set name = 'Qcris Mar', created_at = now() - interval '10 days' where id = '${C}';
+      update profiles set name = 'Nuevo', created_at = now() where id = '${N}'`);
+    const keyB = psql(`select page_key from profiles where id = '${B}'`);
+    const keyA = psql(`select page_key from profiles where id = '${A}'`);
+    // Switches off: nothing.
+    assert.equal(as(A, `select search_members('Qbeto')::text`), '[]');
+    fails(A, `select message_member('${keyB}', 'Hola')`, /aren’t available yet/);
+    psql(`update feature_flags set enabled = true where key = 'member_messages'`);
+    assert.equal(as(A, `select search_members('Qbeto')::text`), '[]', 'needs member_pages too');
+    psql(`update feature_flags set enabled = true where key = 'member_pages'`);
+    // Search: by name, public pages only, never ids or emails, not yourself, signed in only.
+    const found = JSON.parse(as(A, `select search_members('qbet')`));
+    assert.deepEqual(found.map((r) => r.name), ['Qbeto Cruz']);
+    assert.equal(found[0].key, keyB);
+    assert.ok(!JSON.stringify(found).includes(B) && !JSON.stringify(found).includes('@'), 'no account id or email');
+    assert.equal(as(A, `select search_members('Qiana')::text`), '[]', 'not yourself');
+    assert.equal(as('anon', `select count(*) from pg_proc where proname = 'search_members' and has_function_privilege('anon', oid, 'execute')`), '0', 'guests can’t search members');
+    assert.equal(as(A, `select search_members('b')::text`), '[]', 'at least 2 letters');
+    assert.equal(as(A, `select jsonb_array_length(search_members('%'))`), '0', 'wildcards are plain text');
+    // Messaging.
+    const th = as(A, `select message_member('${keyB}', '  Hola Beto  ')`);
+    assert.match(th, /^[0-9a-f-]{36}$/);
+    assert.equal(as(A, `select message_member('${keyB}', 'Second')`), th, 'one conversation per pair');
+    assert.equal(psql(`select count(*) from notifications where user_id = '${B}' and kind = 'message'`), '1', 'one alert per unread conversation');
+    const inboxB = JSON.parse(as(B, `select my_member_threads()`));
+    assert.equal(inboxB.length, 1);
+    assert.equal(inboxB[0].name, 'Qiana Lumo');
+    assert.equal(inboxB[0].unread, true);
+    assert.equal(inboxB[0].last_message, 'Second');
+    assert.ok(!JSON.stringify(inboxB).includes(A), 'no account ids');
+    const conv = JSON.parse(as(B, `select member_thread('${th}')`));
+    assert.deepEqual(conv.messages.map((m) => [m.body, m.mine]), [['Hola Beto', false], ['Second', false]]);
+    assert.equal(JSON.parse(as(B, `select my_member_threads()`))[0].unread, false, 'reading marks it read');
+    as(B, `select send_member_message('${th}', 'Hola Ana')`);
+    assert.equal(JSON.parse(as(A, `select my_member_threads()`))[0].unread, true);
+    // Only the two people can read it, and no direct table access.
+    assert.equal(as(C, `select member_thread('${th}') is null`), 't');
+    fails(C, `select send_member_message('${th}', 'hi')`, /not found/);
+    fails(C, `select * from member_thread_messages`, /permission denied/);
+    fails(C, `select * from member_threads`, /permission denied/);
+    // Rules.
+    fails(A, `select message_member('${keyA}', 'me')`, /yourself/);
+    fails(N, `select message_member('${keyB}', 'Hi there')`, /after 3 days/);
+    fails(A, `select message_member('${keyB}', '   ')`, /Write a message/);
+    fails(A, `select message_member('${keyB}', repeat('x', 2001))`, /Write a message/);
+    // Private pages can't be found or newly messaged.
+    psql(`update profiles set public_page = false where id = '${C}'`);
+    const keyC = psql(`select page_key from profiles where id = '${C}'`);
+    assert.equal(as(A, `select search_members('Qcris')::text`), '[]');
+    fails(A, `select message_member('${keyC}', 'Hi')`, /not found/);
+    psql(`update profiles set public_page = null where id = '${C}'`);
+    // Blocking stops it both ways and hides each from the other's search.
+    as(B, `select block_thread_member('${th}', true)`);
+    fails(A, `select send_member_message('${th}', 'still there?')`, /can’t message/);
+    fails(B, `select send_member_message('${th}', 'bye')`, /can’t message/);
+    assert.equal(as(A, `select search_members('Qbeto')::text`), '[]');
+    assert.equal(JSON.parse(as(A, `select member_thread('${th}')`)).blocked, true);
+    as(B, `select block_thread_member('${th}', false)`);
+    // Reports: moderators only.
+    fails(A, `select report_member_thread('${th}', 'x')`, /what’s wrong/);
+    as(A, `select report_member_thread('${th}', 'Rude messages')`);
+    fails(A, `select admin_member_thread_reports()`, /Moderators only/);
+    psql(`insert into admins (user_id) values ('${C}')`);
+    const reports = JSON.parse(as(C, `select admin_member_thread_reports()`));
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].reason, 'Rude messages');
+    assert.equal(reports[0].messages.length, 3);
+    as(C, `select resolve_member_thread_report('${reports[0].id}', 'dismissed')`);
+    fails(A, `select resolve_member_thread_report('${reports[0].id}', 'dismissed')`, /Moderators only/);
+    assert.equal(as(C, `select admin_member_thread_reports()::text`), '[]');
+    // Daily limit on new conversations.
+    psql(`insert into auth.users (id, email) select gen_random_uuid(), 'mm' || g || '@example.com' from generate_series(1, 9) g;
+          insert into member_threads (user_a, user_b, started_by)
+          select least('${A}'::uuid, u.id), greatest('${A}'::uuid, u.id), '${A}' from auth.users u where u.email ~ '^mm[0-9]@example.com$'`);
+    psql(`delete from admins where user_id = '${C}'`);
+    fails(A, `select message_member('${keyC}', 'Hola Cris')`, /10 conversations a day/);
+    // Undo, and re-apply safely.
+    psql(`update feature_flags set enabled = false where key in ('member_messages', 'member_pages')`);
+    psql(file('supabase/migrations/down/0048_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name like 'member_thread%'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'member_messages'`), '0');
+    psql(file('supabase/migrations/0048_member_messages.sql'));
+    psql(file('supabase/migrations/0048_member_messages.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'member_messages'`), 'f', 'runs twice safely');
+    psql(`delete from auth.users where email like '%@example.com'
+            and (id in ('${A}', '${B}', '${C}', '${N}') or email ~ '^mm[0-9]@example.com$')`);
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2999,7 +3093,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_messages', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3022,7 +3116,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '20');
+    assert.equal(psql('select count(*) from feature_flags'), '21');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

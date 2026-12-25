@@ -288,6 +288,17 @@ export async function createSupabaseCloud(url, key) {
       return check(await sb.rpc('set_member_page', { p_bio: bio, p_avatar_path: avatarPath, p_cover_path: coverPath, p_public: isPublic }));
     },
 
+    // ——— Find members and message them (0048; switch member_messages) ———
+    async searchMembers(query) { return user ? check(await sb.rpc('search_members', { p_query: query })) || [] : []; },
+    async messageMember(key, body) { return check(await sb.rpc('message_member', { p_key: key, p_body: body })); },
+    async sendMemberMessage(threadId, body) { check(await sb.rpc('send_member_message', { p_thread: threadId, p_body: body })); },
+    async memberThreads() { return user ? check(await sb.rpc('my_member_threads')) || [] : []; },
+    async memberThread(threadId) { return check(await sb.rpc('member_thread', { p_thread: threadId })); },
+    async blockThreadMember(threadId, on) { check(await sb.rpc('block_thread_member', { p_thread: threadId, p_block: on })); },
+    async reportMemberThread(threadId, reason) { check(await sb.rpc('report_member_thread', { p_thread: threadId, p_reason: reason })); },
+    async adminMemberThreadReports() { return check(await sb.rpc('admin_member_thread_reports')) || []; },
+    async resolveMemberThreadReport(id, status) { check(await sb.rpc('resolve_member_thread_report', { p_id: id, p_status: status })); },
+
     async updateArtistProfile({ bio, statement, website, instagram, city, avatarPath }) {
       return check(await sb.rpc('update_artist_profile', {
         p_bio: bio, p_statement: statement, p_website: website, p_instagram: instagram, p_city: city, p_avatar_path: avatarPath || null,
