@@ -35,6 +35,7 @@ import { artworkTopHTML, moreByHTML } from './views/artwork-details.js';
 import { siblings, moreByArtist } from '../core/artwork-details.js';
 import { showsRowHTML, showsPageHTML, showRoomHTML, showsAdminHTML, showResultsHTML } from './views/curated-shows.js';
 import { showWorks, showStep, visibleShows, showProblem } from '../core/curated-shows.js';
+import { welcomeScreenHTML } from './views/welcome-screen.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberResultsHTML, messageSheetHTML, messagesPage, chatPage, chatNotFoundHTML } from './views/messages.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
@@ -257,6 +258,7 @@ function openSheet(renderer, { wide = false, drawer = false } = {}) {
   });
 }
 
+const welcome = { pending: false, checking: false }; // the welcome screen (0057), waiting for a panel to close
 function closeSheet() {
   const sheet = $('#sheet');
   if (sheet.hidden) return;
@@ -266,6 +268,7 @@ function closeSheet() {
   document.body.classList.remove('modal-open');
   setTimeout(() => { if (!sheetRenderer) sheet.hidden = true; }, 240);
   lastFocus?.focus?.({ preventScroll: true });
+  if (welcome.pending) setTimeout(maybeWelcome, 300);
 }
 
 function refresh() {
@@ -2686,6 +2689,25 @@ function maybeProfileSetup() {
   openSheet(() => profileSetupSheet(setup));
 }
 
+// ——— Welcome screen (switch welcome_screen, 0057): once, after a new member's first sign-in ———
+function welcomeSheet() {
+  const liked = Object.values(state.interactions).some((k) => k === 'like' || k === 'super');
+  const name = state.user.name && !/^(Member|Collector)\b/.test(state.user.name) ? state.user.name : '';
+  return welcomeScreenHTML({ name, done: { admire: liked, vote: state.battles.voted > 0, follow: Object.values(state.follows).some(Boolean) } });
+}
+/** Shows the welcome screen if the server says it's due (asked once per sign-in). Waits for any open panel to close. */
+async function maybeWelcome() {
+  if (!COMMUNITY || !me || !featureOn('welcome_screen') || !cloud?.welcomeDue || welcome.checking) return;
+  if (sheetRenderer) { welcome.pending = true; return; }
+  welcome.checking = true;
+  welcome.pending = false;
+  const due = await cloud.welcomeDue().catch(() => false);
+  welcome.checking = false;
+  if (!due || !me || sheetRenderer) return;
+  openSheet(welcomeSheet);
+  cloud.markWelcomeSeen().catch(() => {}); // seen once it's on screen, however it's closed
+}
+
 /** Makes the signed-in member an artist (saved on the account), then opens the checklist, or with
  * { upload: true } ("Post your art") the upload form. Returns false if the role couldn't change. */
 async function becomeArtist({ upload = false } = {}) {
@@ -4753,6 +4775,7 @@ async function signedIn(user) {
   renderView();
   await afterSignInIntent();
   maybeProfileSetup();
+  maybeWelcome();
 }
 
 async function signOut() {
@@ -5033,6 +5056,7 @@ async function connectCommunity() {
   if (!sheetRenderer) renderView();
   else refresh();
   maybeProfileSetup();
+  maybeWelcome();
   setInterval(quietRefresh, 90_000);
   document.addEventListener('visibilitychange', quietRefresh);
   // Live updates: the database bumps a public pulse when anything changes; refetch the totals.
@@ -6304,6 +6328,8 @@ const ACTIONS = {
       renderView();
     } catch (e) { toast(e?.message || 'Could not delete. Try again.'); }
   },
+  'welcome-go': (el) => { closeSheet(); location.hash = el.getAttribute('href').slice(1); },
+  'welcome-close': () => closeSheet(),
   'movement-new': () => { clearMovementForm(); moves.edit = null; moves.error = ''; renderView(); },
   'movement-save': async (el) => {
     const f = $('#movement-form');

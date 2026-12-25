@@ -2813,6 +2813,28 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from admins where user_id = '${X1}'`);
   });
 
+  // ——— 0057: welcome screen ———
+  await t.test('0057: welcome screen: new accounts only, once, only while the switch is on; undo', () => {
+    const N = '00000000-0000-0000-0000-000000000571', O = '00000000-0000-0000-0000-000000000572';
+    psql(`insert into auth.users (id, email) values ('${N}', 'new@example.com'), ('${O}', 'old@example.com');
+      update profiles set created_at = now() - interval '30 days' where id = '${O}'`);
+    assert.equal(as(N, `select welcome_due()`), 'f', 'switch off: never');
+    psql(`update feature_flags set enabled = true where key = 'welcome_screen'`);
+    assert.equal(as(N, `select welcome_due()`), 't', 'a new account sees it');
+    assert.equal(as(O, `select welcome_due()`), 'f', 'existing members never do');
+    fails('anon', `select welcome_due()`, /permission denied/);
+    fails('anon', `select mark_welcome_seen()`, /permission denied/);
+    fails(N, `select * from welcome_seen`, /permission denied/);
+    as(N, `select mark_welcome_seen()`);
+    as(N, `select mark_welcome_seen()`);
+    assert.equal(as(N, `select welcome_due()`), 'f', 'once only');
+    psql(file('supabase/migrations/down/0057_down.sql'));
+    assert.equal(psql(`select to_regclass('public.welcome_seen') is null and not exists (select 1 from feature_flags where key = 'welcome_screen')`), 't');
+    psql(file('supabase/migrations/0057_welcome_screen.sql'));
+    psql(file('supabase/migrations/0057_welcome_screen.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'welcome_screen'`), 'f', 'runs twice safely, back off');
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -3290,7 +3312,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artwork_details', 'auto_competitions', 'battle_games', 'collection_share', 'context_rankings', 'curated_shows', 'discovery_loop', 'emerging_rankings', 'follow_news', 'invite_friends', 'member_messages', 'member_pages', 'museum_mode', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'shop_filters', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artwork_details', 'auto_competitions', 'battle_games', 'collection_share', 'context_rankings', 'curated_shows', 'discovery_loop', 'emerging_rankings', 'follow_news', 'invite_friends', 'member_messages', 'member_pages', 'museum_mode', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'shop_filters', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'welcome_screen', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3313,7 +3335,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '29');
+    assert.equal(psql('select count(*) from feature_flags'), '30');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

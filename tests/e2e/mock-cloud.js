@@ -1239,6 +1239,20 @@ window.__abremiCloud = async () => {
       db.curatedShows = (db.curatedShows || []).filter((s) => s.id !== id);
       save(db);
     },
+    // Welcome screen (same rules as supabase/migrations/0057_welcome_screen.sql).
+    async welcomeDue() {
+      if (!user) return false;
+      await wait();
+      const db = load();
+      return Boolean(db.features?.welcome_screen) && !(db.welcomeSeen || []).includes(user.id)
+        && Date.now() - Date.parse(profileOf(db, user.id).created_at) < 7 * 864e5;
+    },
+    async markWelcomeSeen() {
+      needUser();
+      const db = load();
+      db.welcomeSeen = [...new Set([...(db.welcomeSeen || []), user.id])];
+      save(db);
+    },
     async myPageKey() { needUser(); return pageKeyOf(load(), user.id); },
     // ——— 0052: invite friends (same rules as the migration) ———
     async myFriendLink() {
@@ -1711,7 +1725,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, curated_shows: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
+      return { signup_profile: false, welcome_screen: false, curated_shows: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {

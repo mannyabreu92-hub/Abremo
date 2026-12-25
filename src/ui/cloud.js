@@ -290,6 +290,9 @@ export async function createSupabaseCloud(url, key) {
       return check(await sb.rpc('admin_save_curated_show', { p_id: id, p_title: title, p_intro: intro, p_artwork_ids: artworkIds, p_published: published }));
     },
     async deleteCuratedShow(id) { check(await sb.rpc('admin_delete_curated_show', { p_id: id })); },
+    // ——— Welcome screen (0057; switch welcome_screen) ———
+    async welcomeDue() { return user ? Boolean(check(await sb.rpc('welcome_due'))) : false; },
+    async markWelcomeSeen() { if (user) check(await sb.rpc('mark_welcome_seen')); },
 
     // ——— Member pages (0046; switch member_pages) ———
     async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },
