@@ -1849,5 +1849,11 @@ export default {
   "Viewing Room": "Sala de contemplación",
   "Walk the Gallery Hall": "Recorrer la Galería",
   "Works by our members will hang here.": "Aquí se colgarán las obras de nuestros miembros.",
+  "All artworks": "Todas las obras",
+  "More by {name}": "Más de {name}",
+  "Next work by this artist": "Siguiente obra de este artista",
+  "Previous work by this artist": "Obra anterior de este artista",
+  "See all their works": "Ver todas sus obras",
+  "You are here": "Estás aquí",
   "{n} of {total}": "{n} de {total}",
 };

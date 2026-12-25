@@ -31,6 +31,8 @@ import { gamePickerHTML, todayGame, newLightning, lightningPick, lightningBarHTM
 import { inviteCardHTML, inviteLandingHTML, inviteLink, inviteMessage, INVITE_CODE_RE } from './views/invites.js';
 import { filterButtonHTML, filterChipsHTML, filterSheetHTML } from './views/shop-filters.js';
 import { filterWorks, emptyFilters, toggle as toggleFilter } from '../core/shop-filters.js';
+import { artworkTopHTML, moreByHTML } from './views/artwork-details.js';
+import { siblings, moreByArtist } from '../core/artwork-details.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberResultsHTML, messageSheetHTML, messagesPage, chatPage, chatNotFoundHTML } from './views/messages.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
@@ -993,7 +995,9 @@ function artworkSheet(id) {
   const avg = counts.reviews.count ? (counts.reviews.ratingSum / counts.reviews.count).toFixed(1) : '—';
   const myReview = state.reviews.find((x) => x.artworkId === id);
   const following = !!state.follows[a.id];
-  return `<div class="detail-grid">
+  const details = featureOn('artwork_details');
+  const sib = details ? siblings(curated(world.artworks), w) : null;
+  return `${details ? artworkTopHTML({ categoryId: w.category, categoryLabel: categoryById[w.category].label, artist: a, ...sib }) : ''}<div class="detail-grid">
     <figure class="detail-figure">
       <div class="detail-art">${ArtImage(w, { eager: true })}</div>
       ${nudityNoteHTML(w)}
@@ -1056,7 +1060,26 @@ function artworkSheet(id) {
       </div>
       ${COMMUNITY && w.member ? commentsSection(`art:${id}`) : ''}
     </div>
-  </div>`;
+  </div>${details ? moreByHTML(a, moreByArtist(curated(world.artworks), w).map((x) => ArtworkCard(x, { artist: a, reaction: reactionOf(x.id) }))) : ''}`;
+}
+
+// ——— Artwork page upgrade (switch artwork_details) ———
+/** Show another of the artist's works where this one is: the artwork page, or the open panel. */
+function artStep(id) {
+  if (!id || !world.artworkById[id]) return;
+  trackArtwork('artwork_view', id);
+  if (currentView() === 'art' && !sheetRenderer) { location.hash = `art/${encodeURIComponent(id)}`; return; }
+  openSheet(() => artworkSheet(id), { wide: true });
+  $('#sheet .modal-panel')?.scrollTo?.({ top: 0 });
+}
+/** Previous (-1) or next (1) from the artwork on screen, if there is one. */
+function artStepBy(dir) {
+  // The open panel's work, else the page's (from the address, which is right even mid-render).
+  const id = (sheetRenderer && sheetArtworkId) || (currentView() === 'art' ? route().param : null);
+  const w = id && world.artworkById[id];
+  if (!w) return;
+  const sib = siblings(curated(world.artworks), w);
+  artStep((dir < 0 ? sib.prev : sib.next)?.id);
 }
 
 /** Member works can be marked sold or not for sale by their artist; sample works are never for sale. */
@@ -4964,6 +4987,9 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 const ACTIONS = {
   'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
   'hall-step': (el) => hallGo(Number(el.dataset.dir) || 1),
+  'art-step': (el) => artStep(el.dataset.id),
+  'crumb-all': () => { explore.category = ''; explore.style = ''; explore.country = ''; closeSheet(); location.hash = 'explore'; },
+  'crumb-cat': (el) => { explore.category = el.dataset.cat || ''; explore.style = ''; explore.country = ''; closeSheet(); if (location.hash === '#explore') renderView(); else location.hash = 'explore'; },
   'shop-more': () => { shop.limit += 24; renderView(); },
   'shop-filters-open': () => {
     shop.draft = structuredClone(shop.filters); shop.draftSort = shop.sort;
@@ -6606,6 +6632,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.id === 'guide-input') { e.preventDefault(); return guideSend(e.target.value); }
   if (typing) return;
   if (e.key === '/' || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); return openSearch(); }
+  // Artwork page upgrade: the arrow keys go through the artist's works.
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && featureOn('artwork_details') && $('#search').hidden
+    && ((sheetRenderer && sheetArtworkId) || (!sheetRenderer && currentView() === 'art'))) { e.preventDefault(); return artStepBy(e.key === 'ArrowLeft' ? -1 : 1); }
   if (sheetRenderer || !$('#search').hidden) return;
   const view = currentView();
   if (view === 'battle') {
@@ -6628,6 +6657,18 @@ document.addEventListener('focusin', (e) => {
 
 window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
 window.addEventListener('hashchange', navigate);
+// Artwork page upgrade: swipe the picture left or right for the artist's next or previous work.
+let artSwipe = null;
+document.addEventListener('touchstart', (e) => {
+  const p = e.touches[0];
+  artSwipe = e.touches.length === 1 && featureOn('artwork_details') && e.target.closest?.('.detail-art') && p.clientX > 24 ? { x: p.clientX, y: p.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!artSwipe) return;
+  const p = e.changedTouches[0], dx = p.clientX - artSwipe.x;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(p.clientY - artSwipe.y)) artStepBy(dx < 0 ? 1 : -1);
+  artSwipe = null;
+}, { passive: true });
 // Installed app: there is no browser Back, so a swipe in from the left edge goes back.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let swipeStart = null;

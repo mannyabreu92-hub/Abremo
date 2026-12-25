@@ -1849,5 +1849,11 @@ export default {
   "Viewing Room": "观赏室",
   "Walk the Gallery Hall": "参观展厅",
   "Works by our members will hang here.": "我们会员的作品将在这里展出。",
+  "All artworks": "全部作品",
+  "More by {name}": "{name} 的更多作品",
+  "Next work by this artist": "该艺术家的下一件作品",
+  "Previous work by this artist": "该艺术家的上一件作品",
+  "See all their works": "查看其全部作品",
+  "You are here": "当前位置",
   "{n} of {total}": "第 {n} 件，共 {total} 件",
 };

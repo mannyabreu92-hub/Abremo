@@ -2371,3 +2371,13 @@ body:has(.museum-room) .guide-launcher { display: none; }
 .viewing-story { max-width: 640px; margin: 0 auto; line-height: 1.65; }
 .viewing-story p { margin: 6px 0 0; color: var(--text); font-size: 17px; }
 @media (pointer: coarse) { .museum-hint { display: none; } }
+/* ——— Artwork page upgrade (switch artwork_details) ——— */
+.art-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; flex-wrap: wrap; }
+.art-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); min-width: 0; }
+.art-crumbs .link-quiet { padding: 4px 0; color: var(--text-2); }
+.art-crumbs .link-quiet:hover { color: var(--text); }
+.art-crumbs > :last-child { color: var(--text); }
+.art-step-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.art-step-count { font-size: 13px; color: var(--text-2); min-width: 56px; text-align: center; }
+.modal-panel .art-top { padding-right: 52px; }
+.more-by { margin-top: clamp(28px, 4vw, 48px); padding-top: 24px; border-top: 1px solid var(--line); }
