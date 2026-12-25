@@ -836,6 +836,23 @@ export async function createSupabaseCloud(url, key) {
     async setFounding(artistId, on) {
       return check(await sb.rpc('admin_set_founding', { p_artist: artistId, p_on: on }));
     },
+    // ——— Apply to be featured (0059, switch featured_applications) ———
+    /** { application, featured, has_work, retry_after } for the signed-in artist; null with the switch off. */
+    async myFeaturedApplication() {
+      return user ? check(await sb.rpc('my_featured_application')) : null;
+    },
+    async applyToBeFeatured(statement, links) {
+      return check(await sb.rpc('apply_to_be_featured', { p_statement: statement, p_links: links }));
+    },
+    async withdrawFeaturedApplication() {
+      return check(await sb.rpc('withdraw_featured_application'));
+    },
+    async adminFeaturedApplications() {
+      return check(await sb.rpc('admin_featured_applications'));
+    },
+    async decideFeaturedApplication(id, approve, note) {
+      return check(await sb.rpc('admin_decide_featured_application', { p_id: id, p_approve: approve, p_note: note || null }));
+    },
     /** Artists whose identity a moderator confirmed: [{ artist_id, managed, since }]. */
     /** Years member artists' careers began: [{ artist_id, year }]. */
     async artistsActiveSince() {
