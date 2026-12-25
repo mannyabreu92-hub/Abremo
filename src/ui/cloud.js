@@ -284,6 +284,12 @@ export async function createSupabaseCloud(url, key) {
     // ——— Invite friends (0052; switch invite_friends): your link's code and a count of who joined (never who) ———
     async myFriendLink() { return check(await sb.rpc('my_friend_link')); },
     async claimFriendLink(code) { return user ? check(await sb.rpc('claim_friend_link', { p_code: code })) : false; },
+    // ——— Exhibitions (0056; switch curated_shows) ———
+    async curatedShows() { return check(await sb.rpc('curated_shows_list')) || []; },
+    async saveCuratedShow({ id = null, title, intro = '', artworkIds = [], published = false }) {
+      return check(await sb.rpc('admin_save_curated_show', { p_id: id, p_title: title, p_intro: intro, p_artwork_ids: artworkIds, p_published: published }));
+    },
+    async deleteCuratedShow(id) { check(await sb.rpc('admin_delete_curated_show', { p_id: id })); },
 
     // ——— Member pages (0046; switch member_pages) ———
     async memberPage(key) { return check(await sb.rpc('member_page', { p_key: key })); },

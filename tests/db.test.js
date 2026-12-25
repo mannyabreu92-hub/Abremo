@@ -1200,7 +1200,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
       'commission_rates', // 0036: the commission rate per tier, for the pricing page
       'instant_unsubscribe', // 0037: the link in every instant email (needs the private token)
-      'member_page']; // 0046: a member's public page (by its key; never the account id)
+      'member_page', // 0046: a member's public page (by its key; never the account id)
+      'curated_shows_list']; // 0056: published exhibitions (switch on), drafts for moderators
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2776,6 +2777,42 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select enabled from feature_flags where key = 'artwork_details'`), 'f', 'runs twice safely, still off');
   });
 
+  // ——— 0056: curated exhibitions (curated_shows) ———
+  await t.test('0056: exhibitions: moderators only write; published shows only while the switch is on; drafts private; undo', () => {
+    const X1 = '00000000-0000-0000-0000-000000000561', X2 = '00000000-0000-0000-0000-000000000562';
+    psql(`insert into auth.users (id, email) values ('${X1}', 'x1@example.com'), ('${X2}', 'x2@example.com'); insert into admins (user_id) values ('${X1}')`);
+    assert.equal(psql(`select enabled from feature_flags where key = 'curated_shows'`), 'f');
+    fails(X2, `select admin_save_curated_show(null, 'Mine', '', array['a'], true)`, /Moderators only/);
+    fails('anon', `select admin_save_curated_show(null, 'Mine', '', array['a'], true)`, /permission denied/);
+    fails(X2, `select * from curated_shows`, /permission denied/);
+    fails(X1, `select admin_save_curated_show(null, '   ', '', array['a'], false)`, /title/);
+    fails(X1, `select admin_save_curated_show(null, 'Doubles', '', array['a', 'a'], false)`, /only once/);
+    fails(X1, `select admin_save_curated_show(null, 'Empty', '', array[]::text[], true)`, /at least one work/);
+    const id = as(X1, `select admin_save_curated_show(null, '  Blue Hours ', 'Works about dusk.', array['${w2.id}', '${w1.id}'], true)`);
+    const draft = as(X1, `select admin_save_curated_show(null, 'Coming soon', '', array['${w1.id}'], false)`);
+    assert.equal(as('anon', `select curated_shows_list()`), '[]', 'switch off: guests see nothing');
+    assert.equal(JSON.parse(as(X1, `select curated_shows_list()`)).length, 2, 'moderators prepare shows before the switch is on');
+    psql(`update feature_flags set enabled = true where key = 'curated_shows'`);
+    const seen = JSON.parse(as('anon', `select curated_shows_list()`));
+    assert.deepEqual(seen.map((e) => e.title), ['Blue Hours'], 'only published shows; drafts stay private');
+    assert.deepEqual(seen[0].artwork_ids, [w2.id, w1.id], 'works in the chosen order');
+    assert.equal(seen[0].intro, 'Works about dusk.');
+    assert.ok(!JSON.stringify(seen).includes(X1), 'who made it stays private');
+    as(X1, `select admin_save_curated_show('${id}', 'Blue Hours', 'Works about dusk.', array['${w1.id}'], true)`);
+    assert.deepEqual(JSON.parse(as(X2, `select curated_shows_list()`))[0].artwork_ids, [w1.id], 'editing replaces the works');
+    fails(X2, `select admin_delete_curated_show('${id}')`, /Moderators only/);
+    as(X1, `select admin_delete_curated_show('${draft}')`);
+    assert.equal(psql(`select count(*) from curated_shows`), '1');
+    assert.equal(psql(`select count(*) from audit_events where action like 'curated_show.%'`), '4', 'every change is logged');
+    psql(file('supabase/migrations/down/0056_down.sql'));
+    assert.equal(psql(`select to_regclass('public.curated_shows') is null and not exists (select 1 from feature_flags where key = 'curated_shows')`), 't');
+    assert.equal(psql(`select to_regclass('public.exhibitions') is not null`), 't', 'the artist passport list (0011) is untouched');
+    psql(file('supabase/migrations/0056_curated_shows.sql'));
+    psql(file('supabase/migrations/0056_curated_shows.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'curated_shows'`), 'f', 'runs twice safely, back off');
+    psql(`delete from admins where user_id = '${X1}'`);
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -3253,7 +3290,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artwork_details', 'auto_competitions', 'battle_games', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'follow_news', 'invite_friends', 'member_messages', 'member_pages', 'museum_mode', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'shop_filters', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artwork_details', 'auto_competitions', 'battle_games', 'collection_share', 'context_rankings', 'curated_shows', 'discovery_loop', 'emerging_rankings', 'follow_news', 'invite_friends', 'member_messages', 'member_pages', 'museum_mode', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'shop_filters', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'taste_voice', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3276,7 +3313,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '28');
+    assert.equal(psql('select count(*) from feature_flags'), '29');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

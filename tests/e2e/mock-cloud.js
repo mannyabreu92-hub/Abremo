@@ -1205,6 +1205,40 @@ window.__abremiCloud = async () => {
           && (!before || Date.parse(p.created_at) < Date.parse(before)))
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, Math.min(limit, 50)).map((p) => postView(db, p));
     },
+    // Exhibitions (same rules as supabase/migrations/0056_curated_shows.sql).
+    async curatedShows() {
+      await wait();
+      const db = load();
+      const admin = Boolean(user && (db.admins || []).includes(user.id));
+      return (db.curatedShows || []).filter((s) => admin || (s.published && db.features?.curated_shows))
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        .map(({ id, title, intro, published, created_at, artwork_ids }) => ({ id, title, intro, published, created_at, artwork_ids: [...artwork_ids] }));
+    },
+    async saveCuratedShow({ id = null, title, intro = '', artworkIds = [], published = false }) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.admins || []).includes(user.id)) throw new Error('Moderators only');
+      const name = String(title || '').trim();
+      if (!name || name.length > 80) throw new Error('Give the exhibition a title (up to 80 characters)');
+      if (intro.length > 800) throw new Error('The introduction can be up to 800 characters');
+      if (artworkIds.length > 60) throw new Error('An exhibition can have up to 60 works');
+      if (new Set(artworkIds).size !== artworkIds.length) throw new Error('Each work can be in an exhibition only once');
+      if (published && !artworkIds.length) throw new Error('Add at least one work before publishing');
+      db.curatedShows ||= [];
+      let show = id && db.curatedShows.find((s) => s.id === id);
+      if (id && !show) throw new Error('Exhibition not found');
+      if (!show) { show = { id: crypto.randomUUID(), created_at: new Date().toISOString() }; db.curatedShows.push(show); }
+      Object.assign(show, { title: name, intro: intro.trim(), published: Boolean(published), artwork_ids: [...artworkIds] });
+      save(db);
+      return show.id;
+    },
+    async deleteCuratedShow(id) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.admins || []).includes(user.id)) throw new Error('Moderators only');
+      db.curatedShows = (db.curatedShows || []).filter((s) => s.id !== id);
+      save(db);
+    },
     async myPageKey() { needUser(); return pageKeyOf(load(), user.id); },
     // ——— 0052: invite friends (same rules as the migration) ———
     async myFriendLink() {
@@ -1677,7 +1711,7 @@ window.__abremiCloud = async () => {
     // ——— 0029: feature switches (all off unless a test turns one on) ———
     async featureFlags() {
       const db = load();
-      return { signup_profile: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
+      return { signup_profile: false, curated_shows: false, artwork_details: false, museum_mode: false, shop_filters: false, invite_friends: false, battle_games: false, discovery_loop: false, taste_map: false, member_messages: false, taste_voice: false, context_rankings: false, collection_share: false, artist_insights: false, studio_originals: false, follow_news: false, post_your_art: false, ...(db.features || {}) };
     },
     // ——— 0030: discovery loop and Taste Map (same rules as the migration) ———
     async recordTasteChoice(winner, loser) {
