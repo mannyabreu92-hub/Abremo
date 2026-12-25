@@ -297,3 +297,56 @@ Answer as below; Apple works out the rating.
 3. Sign in once more with the review account to make sure the password still works.
 4. The Terms page shows "Zero tolerance for objectionable content and abuse".
 5. Check Admin's report queues at least once a day. Apple's guideline 1.2 requires acting on reports within 24 hours, and the Terms promise it.
+
+---
+
+## 7. Version 1.1 (send only after 1.0 is approved and released)
+
+### Before the build
+1. developer.apple.com → **Identifiers** → **app.abremi** → tick **Push Notifications** and
+   **Associated Domains** → **Save**. Without these the 1.1 build fails to sign.
+2. The Apple push key is already in Vercel and migration 0045 has been run (nothing to do).
+
+### Build and send
+1. Codemagic → Abremo → **Start new build** → workflow `ios-testflight` → branch `main`.
+   The version is already 1.1 in the project; Codemagic numbers the build itself.
+2. When the build shows up in TestFlight, open it on your iPhone and check: sign in with the
+   email link (the button should open the app, not Safari), and allow notifications when asked.
+3. App Store Connect → Abremi → **+ Version or Platform** → **iOS** → `1.1`.
+4. Paste "What's New in This Version" below into each language. The rest of the listing carries over.
+5. Pick the new build → **Add for Review** → **Submit for Review**.
+
+### When 1.1 is live
+- Admin → New features → turn on **push_notifications**.
+
+### What's New in This Version
+
+**English (U.S.)**
+> • Alerts on your iPhone: turn on push notifications in Profile → Alerts to hear about new work, messages and rankings right away.
+> • The button in the sign-in email now opens the app instead of Safari.
+> • The app opens faster.
+> • Small fixes and improvements.
+
+**Spanish (Mexico)**
+> • Avisos en tu iPhone: activa las notificaciones en Perfil → Avisos para enterarte al momento de obras nuevas, mensajes y clasificaciones.
+> • El botón del correo de inicio de sesión ahora abre la app en lugar de Safari.
+> • La app abre más rápido.
+> • Pequeños arreglos y mejoras.
+
+**French**
+> • Alertes sur votre iPhone : activez les notifications dans Profil → Alertes pour être prévenu tout de suite des nouvelles œuvres, des messages et des classements.
+> • Le bouton de l’e-mail de connexion ouvre maintenant l’app au lieu de Safari.
+> • L’app s’ouvre plus vite.
+> • Petites corrections et améliorations.
+
+**Portuguese (Brazil)**
+> • Alertas no seu iPhone: ative as notificações em Perfil → Alertas para saber na hora de obras novas, mensagens e rankings.
+> • O botão do e-mail de login agora abre o app em vez do Safari.
+> • O app abre mais rápido.
+> • Pequenas correções e melhorias.
+
+**Chinese (Simplified)**
+> • iPhone 提醒：在“个人资料 → 提醒”中开启推送通知，第一时间了解新作品、消息和排名。
+> • 登录邮件中的按钮现在会直接打开 App，而不是 Safari。
+> • App 打开更快。
+> • 细节修复与改进。

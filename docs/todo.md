@@ -6,7 +6,8 @@ in all 5 languages, with tests, and with a preview before it goes live.
 ## Waiting on Apple
 - [ ] **App Store 1.0 review** (submitted Dec 17, 2026). When approved: tap **Release**,
       change the review account's password, turn off **Password sign-in** in Admin.
-- [ ] **Version 1.1 with push notifications**: raise the version to 1.1, start a Codemagic build,
+- [ ] **Version 1.1 with push notifications**: the version is already raised to 1.1 (step-by-step and
+      "What's New" text in 5 languages: docs/app-store-listing.md, section 7). Start a Codemagic build,
       submit it. When it is live, turn on **push_notifications** in Admin.
       (Already done: the Apple push key is in Vercel, migration 0045 has been run.)
       **Before that build**: developer.apple.com → Identifiers → app.abremi → tick
