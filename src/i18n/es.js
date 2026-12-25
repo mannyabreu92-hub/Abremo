@@ -1897,4 +1897,9 @@ export default {
   "Three easy things to try first:": "Tres cosas fáciles para empezar:",
   "Two works, one choice. Pick the one you like more.": "Dos obras, una elección. Elige la que más te guste.",
   "Vote in a battle": "Vota en una batalla",
+  "Sound off": "Sonido apagado",
+  "Sound on": "Sonido encendido",
+  "This browser can’t play sound here.": "Este navegador no puede reproducir sonido aquí.",
+  "Turn off the room sound": "Apagar el sonido de la sala",
+  "Turn on a quiet room sound": "Encender un sonido suave de sala",
 };

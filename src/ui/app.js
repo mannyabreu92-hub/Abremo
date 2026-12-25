@@ -33,6 +33,8 @@ import { filterButtonHTML, filterChipsHTML, filterSheetHTML } from './views/shop
 import { filterWorks, emptyFilters, toggle as toggleFilter } from '../core/shop-filters.js';
 import { artworkTopHTML, moreByHTML } from './views/artwork-details.js';
 import { siblings, moreByArtist } from '../core/artwork-details.js';
+import { roomSoundButtonHTML } from './views/room-sound.js';
+import { ROOM_VIEWS, soundWanted, setSoundWanted, startRoomSound, stopRoomSound } from './room-sound.js';
 import { showsRowHTML, showsPageHTML, showRoomHTML, showsAdminHTML, showResultsHTML } from './views/curated-shows.js';
 import { showWorks, showStep, visibleShows, showProblem } from '../core/curated-shows.js';
 import { welcomeScreenHTML } from './views/welcome-screen.js';
@@ -373,6 +375,7 @@ function renderView() {
     menuInbox.textContent = unread ? `Inbox (${unread})` : 'Inbox';
   }
   VIEWS[name]($('#view'));
+  syncRoomSound(name);
   document.title = pageTitle(name, route().param);
   renderTrail(name, route().param);
   const footer = $('#site-footer');
@@ -1066,6 +1069,37 @@ function showFormKeep(fn) {
     $('#show-search').value = draft.q; showSearch(draft.q);
   }
 }
+
+// ——— Museum sound (switch museum_sound, 0058): optional quiet room tone in museum rooms ———
+const roomSound = { on: false };
+/** Shows the Sound button in a room (and keeps the sound going if the member turned it on); stops it elsewhere. */
+function syncRoomSound(name = currentView()) {
+  const inRoom = featureOn('museum_sound') && ROOM_VIEWS.has(name) && !!$('#view .show-room, #view .museum-room');
+  let btn = $('#room-sound');
+  if (!inRoom) { btn?.remove(); if (roomSound.on) { stopRoomSound(); roomSound.on = false; } return; }
+  if (soundWanted() && !roomSound.on) {
+    roomSound.on = true; // optimistic; corrected below if the browser needs a tap first
+    startRoomSound().then((ok) => { if (!ok) { roomSound.on = false; } drawRoomSoundButton(); });
+  }
+  drawRoomSoundButton();
+}
+function drawRoomSoundButton() {
+  const old = $('#room-sound');
+  const html = roomSoundButtonHTML(roomSound.on);
+  if (old) { old.outerHTML = html; return; }
+  // In the room's own top bar, so it never covers a work or its label.
+  const bar = $('#view .show-top, #view .museum-room-head');
+  if (bar) bar.insertAdjacentHTML('beforeend', html); else document.body.insertAdjacentHTML('beforeend', html);
+}
+async function toggleRoomSound() {
+  if (roomSound.on) { stopRoomSound(); roomSound.on = false; setSoundWanted(false); }
+  else { roomSound.on = await startRoomSound(); setSoundWanted(roomSound.on); if (!roomSound.on) toast(t('This browser can’t play sound here.')); }
+  drawRoomSoundButton();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (roomSound.on) stopRoomSound(); }
+  else if (roomSound.on) startRoomSound();
+});
 
 // ——— Artwork & artist modals ———
 function artworkSheet(id) {
@@ -6281,6 +6315,7 @@ const ACTIONS = {
   },
   'movement-more': () => { moves.limit += 24; renderView(); },
   'movement-edit': (el) => { clearMovementForm(); moves.edit = moves.admin?.find((m) => m.slug === el.dataset.id) || null; moves.error = ''; renderView(); $('#movement-form')?.scrollIntoView({ block: 'center' }); },
+  'room-sound': () => toggleRoomSound(),
   'show-step': (el) => showGo(Number(el.dataset.dir) || 1),
   'show-restart': () => { shows.step.set(route().param, 0); renderView(); window.scrollTo({ top: 0 }); },
   'show-edit': (el) => {

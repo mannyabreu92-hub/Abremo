@@ -1897,4 +1897,9 @@ export default {
   "Three easy things to try first:": "先试试这三件简单的事：",
   "Two works, one choice. Pick the one you like more.": "两件作品，选一件。选出你更喜欢的。",
   "Vote in a battle": "参与一场对决投票",
+  "Sound off": "声音关闭",
+  "Sound on": "声音开启",
+  "This browser can’t play sound here.": "此浏览器无法在这里播放声音。",
+  "Turn off the room sound": "关闭展厅声音",
+  "Turn on a quiet room sound": "开启轻柔的展厅声音",
 };
