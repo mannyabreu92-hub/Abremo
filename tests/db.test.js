@@ -1588,7 +1588,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     noRowsFor(E, `with u as (delete from founding_artists returning 1) select count(*) from u`);
     assert.match(as(P[1], `select string_agg(action, ',') from admin_audit_log()`), /artist\.founding_added/);
     assert.equal(psql(`select coalesce(string_agg(p.proname, ','), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname not in ('founding_artists_list', 'admin_set_founding') and p.prosrc ~* 'founding_artists'`), '', 'nothing else reads the founding list');
+      where n.nspname = 'public' and p.proname not in ('founding_artists_list', 'admin_set_founding',
+        'my_featured_application', 'apply_to_be_featured', 'admin_decide_featured_application') and p.prosrc ~* 'founding_artists'`), '', 'nothing else reads the founding list (0059 applications only add to it)');
     as(P[1], `select admin_set_founding('m_${E}', false)`);
     assert.deepEqual(list(), []);
     as(P[1], `select admin_set_founding('m_${E}', true)`);
@@ -2510,6 +2511,77 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
   });
 
+  // ——— 0059: apply to be featured ———
+  await t.test('0059: artists apply to be featured; moderators approve into Founding artists; rules and privacy hold', () => {
+    const F = '00000000-0000-0000-0000-000000000f59';
+    const ADMIN = P[1];
+    const TEXT = 'I paint the coast of Puerto Plata at dawn, in oil, and have shown in two group exhibitions this year.';
+    psql(`insert into auth.users (id, email) values ('${F}', 'featured@example.com') on conflict do nothing`);
+    psql(`set session_replication_role = replica; update profiles set role = 'artist' where id = '${F}'`);
+    const mine = () => JSON.parse(as(F, 'select my_featured_application()'));
+    // Switch off: nothing works, nothing shows.
+    assert.equal(psql(`select enabled from feature_flags where key = 'featured_applications'`), 'f');
+    assert.equal(as(F, 'select my_featured_application()'), '');
+    fails(F, `select apply_to_be_featured('${TEXT}')`, /closed/);
+    psql(`update feature_flags set enabled = true where key = 'featured_applications'`);
+    // Needs a published work first.
+    fails(F, `select apply_to_be_featured('${TEXT}')`, /Publish a work first/);
+    assert.equal(mine().has_work, false);
+    put(F, `${F}/f.webp`); put(F, `${F}/f-thumb.webp`);
+    publish(F, { image: `${F}/f.webp`, thumb: `${F}/f-thumb.webp`, title: 'Dawn Coast' });
+    assert.equal(mine().has_work, true);
+    // Validation.
+    fails(F, `select apply_to_be_featured('Too short')`, /40 and 1000/);
+    fails(F, `select apply_to_be_featured('${TEXT}', array['http://insecure.example'])`, /https/);
+    fails(F, `select apply_to_be_featured('${TEXT}', array['https://a.example/1','https://a.example/2','https://a.example/3','https://a.example/4'])`, /up to 3/);
+    fails('anon', `select apply_to_be_featured('${TEXT}')`, /permission denied/);
+    // Apply once; no second pending one.
+    as(F, `select apply_to_be_featured('${TEXT}', array['https://example.org/portfolio', '  '])`);
+    assert.equal(mine().application.status, 'pending');
+    assert.deepEqual(mine().application.links, ['https://example.org/portfolio']);
+    fails(F, `select apply_to_be_featured('${TEXT}')`, /already being reviewed/);
+    // Nobody reads the table directly; only moderators see the queue.
+    fails(F, 'select count(*) from featured_applications', /permission denied/);
+    fails(F, 'select admin_featured_applications()', /Admins only/);
+    fails(F, `select admin_decide_featured_application(gen_random_uuid(), true)`, /Admins only/);
+    const queue = JSON.parse(as(ADMIN, 'select admin_featured_applications()'));
+    const item = queue.find((x) => x.artist_id === `m_${F}`);
+    assert.ok(item, 'in the queue');
+    assert.equal(item.works, 1);
+    assert.ok(!JSON.stringify(queue).includes('featured@example.com'), 'no email in the queue');
+    // Withdraw, apply again, decline with a note: wait 30 days.
+    as(F, 'select withdraw_featured_application()');
+    assert.equal(mine().application.status, 'withdrawn');
+    as(F, `select apply_to_be_featured('${TEXT}')`);
+    let id = JSON.parse(as(ADMIN, 'select admin_featured_applications()')).find((x) => x.artist_id === `m_${F}`).id;
+    as(ADMIN, `select admin_decide_featured_application('${id}', false, 'Add a few more works first')`);
+    assert.equal(mine().application.status, 'declined');
+    assert.equal(mine().application.note, 'Add a few more works first');
+    assert.ok(mine().retry_after);
+    fails(F, `select apply_to_be_featured('${TEXT}')`, /30 days/);
+    fails(ADMIN, `select admin_decide_featured_application('${id}', true)`, /no longer pending/);
+    assert.match(psql(`select title from notifications where user_id = '${F}' and kind = 'featured_application' order by created_at desc limit 1`), /wasn’t accepted.*Add a few more works first/);
+    // 30 days later: apply and get approved, which features them without changing any score.
+    psql(`update featured_applications set decided_at = now() - interval '31 days' where user_id = '${F}'`);
+    as(F, `select apply_to_be_featured('${TEXT}')`);
+    id = JSON.parse(as(ADMIN, 'select admin_featured_applications()')).find((x) => x.artist_id === `m_${F}`).id;
+    const before = psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(member_leaderboards()::text)`);
+    as(ADMIN, `select admin_decide_featured_application('${id}', true)`);
+    assert.equal(psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(member_leaderboards()::text)`), before, 'featuring changes no score');
+    assert.ok(JSON.parse(as('anon', 'select founding_artists_list()')).some((f) => f.artist_id === `m_${F}`));
+    assert.equal(mine().featured, true);
+    fails(F, `select apply_to_be_featured('${TEXT}')`, /already a Founding artist/);
+    assert.equal(psql(`select count(*) from audit_events where action like 'featured_application.%' and target_id = 'm_${F}'`), '2');
+    // Undo and re-apply: approved artists stay featured; the table and switch go away.
+    psql(file('supabase/migrations/down/0059_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'featured_applications'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key = 'featured_applications'`), '0');
+    assert.equal(psql(`select count(*) from founding_artists where artist_id = 'm_${F}'`), '1');
+    psql(file('supabase/migrations/0059_featured_applications.sql'));
+    psql(file('supabase/migrations/0059_featured_applications.sql'));
+    assert.equal(psql(`select enabled from feature_flags where key = 'featured_applications'`), 'f', 'runs twice safely, still off');
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -2987,7 +3059,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'featured_applications', 'member_pages', 'nudity_filter', 'paid_tiers', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3010,7 +3082,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '19');
+    assert.equal(psql('select count(*) from feature_flags'), '20');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
