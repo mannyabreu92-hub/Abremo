@@ -10,6 +10,7 @@ import { BADGES, BADGE_RULES, userBadges } from '../core/badges.js';
 import { rankMap, movement, rollSnapshot, hourKey } from '../core/rankings.js';
 import { extractFeatures, classifyStyle, guessMedium, similarArtists } from '../core/recognition.js';
 import { createWorld } from '../core/world.js';
+import { createProfileWriteTracker } from './profile-writes.js';
 import { mulberry32, hashString } from '../core/random.js';
 import { artSVG } from './art.js';
 import { loadState, saveState, resetState } from './store.js';
@@ -72,6 +73,7 @@ let state = loadState();
 let cloud = null; // backend adapter, once connected
 let me = null; // signed-in account { id, email }
 let pendingWrites = 0;
+const profileWrites = createProfileWriteTracker(); // a slower account load never undoes the member's own change
 let pwa = null; // install + offline support, set up after the first render's helpers exist
 let isAdmin = false; // can review Critic & Collector applications (checked by the server)
 const auth = { stage: 'email', email: '', invite: '', tokenHash: '', busy: false, error: '' };
@@ -4450,6 +4452,7 @@ function signedOut() {
 
 /** Load the member's profile and own rows; optionally add what they did as a guest first. */
 async function syncAccount({ importGuest = false } = {}) {
+  const loadStarted = profileWrites.mark();
   const profile = await cloud.profile();
   let mine = await cloud.mine();
   let imported = 0;
@@ -4466,7 +4469,15 @@ async function syncAccount({ importGuest = false } = {}) {
   }
   Object.assign(state, mineToState(mine));
   const roleBefore = state.account?.id === me.id ? state.user.role : null;
-  state.user = { ...state.user, name: profile.name, country: profile.country, role: profile.role, publicLeaderboards: profile.public_leaderboards !== false };
+  // Fields the member changed while this load was running keep their new value.
+  const fresh = (f) => profileWrites.fresh(f, loadStarted);
+  state.user = {
+    ...state.user,
+    ...(fresh('name') ? { name: profile.name } : {}),
+    ...(fresh('country') ? { country: profile.country } : {}),
+    ...(fresh('role') ? { role: profile.role } : {}),
+    ...(fresh('public_leaderboards') ? { publicLeaderboards: profile.public_leaderboards !== false } : {}),
+  };
   memberCache.clear();
   // Critic & Collector applications (older databases without the feature simply return none).
   await syncCollections();
@@ -4481,7 +4492,7 @@ async function syncAccount({ importGuest = false } = {}) {
     toast(decided.status === 'approved'
       ? `Your ${label} application was approved. Your votes now count ×${ROLE_WEIGHTS[decided.role]}.`
       : `Your ${label} application was declined${decided.decision_note ? `: ${decided.decision_note}` : '.'}`, { force: true, duration: 6000 });
-  } else if (roleBefore && roleBefore !== profile.role && (roleBefore === 'critic' || roleBefore === 'collector')) {
+  } else if (fresh('role') && roleBefore && roleBefore !== profile.role && (roleBefore === 'critic' || roleBefore === 'collector')) {
     toast(`Your ${roleBefore === 'critic' ? 'Critic' : 'Collector'} status was removed by a moderator.`, { force: true, duration: 6000 });
   }
   state.account = { id: me.id, email: me.email };
@@ -4608,7 +4619,7 @@ async function resync() {
 async function connectCommunity() {
   if (!COMMUNITY) return;
   try {
-    cloud = withPlanWalls(window.__abremiCloud ? await window.__abremiCloud() : await createSupabaseCloud(SUPABASE_URL, SUPABASE_ANON_KEY));
+    cloud = withPlanWalls(profileWrites.wrap(window.__abremiCloud ? await window.__abremiCloud() : await createSupabaseCloud(SUPABASE_URL, SUPABASE_ANON_KEY)));
     const hadTokens = /access_token|error_description/.test(location.hash);
     const errorText = hadTokens ? new URLSearchParams(location.hash.slice(1)).get('error_description') : null;
     const user = await cloud.init();
