@@ -86,6 +86,13 @@ test('iPhone app: Auctions are hidden while in test mode; Rankings takes the tab
   assert.match(css, /\.is-native-app \.tabbar a\.tab-app-only \{ display: grid; \}/);
 });
 
+test('iPhone app: the full-screen Abremi Guide keeps its close button below the clock and battery', () => {
+  const css = text('src/ui/styles.css');
+  const rule = css.match(/\n {2}\.guide \{ inset: 0;[^}]*\}/)?.[0] || '';
+  assert.match(rule, /padding-top: env\(safe-area-inset-top\)/, 'room at the top for the status bar');
+  assert.match(rule, /padding-bottom: env\(safe-area-inset-bottom\)/, 'room at the bottom for the home bar');
+});
+
 test('the hidden views are exactly the auction ones', () => {
   assert.deepEqual([...NATIVE_HIDDEN_VIEWS].sort(), ['auction', 'auctions']);
 });
