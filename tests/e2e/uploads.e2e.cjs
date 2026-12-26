@@ -74,6 +74,16 @@ async function fillStudio(page, { title, category = 'photography', style = 'Mini
   assert.match(await page.locator('.work-row').first().textContent(), /Night Bloom/);
   step(`published: resized to 1600×1000 WebP (${Math.round(up.image_bytes / 1024)} KB) with a thumbnail`);
 
+  await page.goto(BASE + '#shop');
+  const shopCard = page.locator('.shop .art-card', { hasText: 'Night Bloom' });
+  await shopCard.waitFor();
+  assert.equal((await shopCard.locator('.mine-tag').textContent()).trim(), 'Your work');
+  assert.match(await shopCard.locator('.art-price').textContent(), /650/);
+  await shopCard.locator('.art-frame').click();
+  await page.waitForSelector('.detail-actions');
+  assert.equal(await page.locator('.detail-actions [data-act=buy]').count(), 0, 'no Inquire button on your own work');
+  step('the artist sees their own painting in the Shop, tagged "Your work", with no Inquire button for themselves');
+
   await page.goto(BASE + '#explore');
   await page.selectOption('#explore-sort', 'new');
   await page.waitForFunction(() => document.querySelector('.art-grid .art-title')?.textContent.includes('Night Bloom'));

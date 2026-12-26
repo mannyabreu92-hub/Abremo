@@ -1004,7 +1004,7 @@ function artworkSheet(id) {
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
         <button class="btn btn-icon${r === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${id}" aria-pressed="${r === 'super'}" aria-label="${t('Treasure')}">${Icon('treasure', { size: 18 })}</button>
         ${w.original ? PremiumButton('Inquire', { act: 'original-inquire', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
-        ${w.sample || !forSale(w) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
+        ${w.sample || !forSale(w) || (w.member && isMine(w)) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
         ${canBuy(w) ? PremiumButton(w.editionSize ? `${t('Buy a print')} · ${money(w.price)}` : `${t('Buy')} · ${money(w.price)}`, { act: 'checkout-buy', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && forSale(w) ? PremiumButton('Make an offer', { act: 'offer-open', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && !forSale(w) ? PremiumButton(loop.watches.has(id) ? 'On your waitlist' : 'Notify me if available', { act: 'watch-toggle', variant: 'secondary', icon: 'bell', attrs: `data-id="${id}" aria-pressed="${loop.watches.has(id)}"` }) : ''}
@@ -1919,7 +1919,8 @@ function quickLinksHTML(items) {
 
 function renderShop(root) {
   if (COMMUNITY && (auctionsState.list.live == null || Date.now() - auctionsState.at.live > 60_000)) setTimeout(() => loadAuctions('live'), 0);
-  const all = world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null
+  // Your own listed works show too, tagged "Your work", so an artist can see theirs next to everyone else's.
+  const all = world.artworks.filter((w) => w.member && forSale(w) && listedPrice(w) != null
     && (!shop.category || w.category === shop.category)).sort(shopSorts()[shop.sort].fn);
   const shown = all.slice(0, shop.limit);
   const app = isNativeApp(); // the iPhone app hides auctions while they are in test mode
@@ -1935,7 +1936,7 @@ function renderShop(root) {
       <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
     ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
     <p class="muted">${tn(all.length, '{n} work for sale', '{n} works for sale')}</p>
-    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w) })))
+    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w), mine: isMine(w) })))
       : EmptyState({ icon: 'collection', title: 'Nothing for sale yet', body: 'When artists list original work with a price, it appears here.', action: `<a class="btn btn-secondary" href="#join"><span>${t('Sell your art on Abremi')}</span></a>` })}
     ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'shop-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
