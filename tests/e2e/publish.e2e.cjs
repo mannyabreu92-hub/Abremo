@@ -53,9 +53,10 @@ const step = (name) => console.log(`✓ ${name}`);
   await publish();
   let w = await upload('Harbour');
   assert.equal(w.price, 900);
+  await page.waitForFunction(() => /in the Shop at \$900/.test(document.querySelector('#toast').textContent));
   assert.equal(w.availability || 'available', 'available');
   assert.equal(await page.locator('#upload [name=title]').inputValue(), '', 'the form is cleared after publishing');
-  step('Sell it: published at a listed price');
+  step('Sell it: published at a listed price, and told it’s in the Shop at $900');
 
   // Sell it, price on request: no price needed.
   await fill('Quiet Room');
@@ -64,7 +65,8 @@ const step = (name) => console.log(`✓ ${name}`);
   w = await upload('Quiet Room');
   assert.equal(w.price, null);
   assert.equal(w.availability, 'on_request');
-  step('Sell it, Price on request: published without a price');
+  await page.waitForFunction(() => /Price on request don’t appear in the Shop/.test(document.querySelector('#toast').textContent));
+  step('Sell it, Price on request: published without a price, and told how to list it in the Shop');
 
   // Just show it: the price field goes away and the work is not for sale.
   await fill('Morning Study');
@@ -74,6 +76,7 @@ const step = (name) => console.log(`✓ ${name}`);
   w = await upload('Morning Study');
   assert.equal(w.price, null);
   assert.equal(w.availability, 'not_for_sale');
+  await page.waitForFunction(() => /on Discover and your page\. To list it in the Shop/.test(document.querySelector('#toast').textContent));
   await page.goto(BASE + `#art/${w.id}`);
   await page.waitForSelector('.artwork-page');
   const page1 = await page.locator('.artwork-page').textContent();

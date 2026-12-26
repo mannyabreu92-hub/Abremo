@@ -1750,4 +1750,8 @@ export default {
   "You’d stop being a verified {role}. Only a moderator can give it back.": "你将不再是经过验证的{role}。只有管理员才能恢复。",
   "You’ll be listed as an Artist, and your votes count ×{a}.": "你将显示为艺术家，你的投票权重为×{a}。",
   "You’re an artist now. Add your first work.": "你现在是艺术家了。添加你的第一件作品吧。",
+  "Published and live for everyone. It’s in the Shop at {price}.": "已发布，所有人都能看到。它已在商店上架，售价 {price}。",
+  "See it in the Shop": "在商店中查看",
+  "Published and live for everyone. Works with Price on request don’t appear in the Shop: edit the work and add a price to list it there.": "已发布，所有人都能看到。“价格面议”的作品不会出现在商店中：编辑作品并添加价格即可在商店上架。",
+  "Published and live for everyone. It’s on Discover and your page. To list it in the Shop, edit the work and add a price.": "已发布，所有人都能看到。它会出现在“发现”和你的主页上。如需在商店上架，请编辑作品并添加价格。",
 };

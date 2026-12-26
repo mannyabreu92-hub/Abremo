@@ -142,7 +142,7 @@ export const lotNumber = (n) => String(n).padStart(3, '0');
  * ctx: { artist, reaction: 'like'|'super'|'pass'|undefined, rank, score, meta }
  */
 export function ArtworkCard(art, ctx = {}) {
-  const { artist, reaction, rank, score, eager, details } = ctx;
+  const { artist, reaction, rank, score, eager, details, mine } = ctx;
   const price = ctx.price !== undefined ? ctx.price : (details && art.price && !art.sample ? art.price : null);
   const cat = categoryById[art.category];
   const liked = reaction === 'like' || reaction === 'super';
@@ -151,6 +151,7 @@ export function ArtworkCard(art, ctx = {}) {
     <button class="art-frame" data-act="artwork" data-id="${art.id}" aria-label="${esc(t('View {title}', { title: art.title }))}">
       ${ArtImage(art, { eager })}
       ${rank ? `<span class="rank-tag">${t('No. {n}', { n: lotNumber(rank) })}</span>` : ''}
+      ${mine ? `<span class="mine-tag">${t('Your work')}</span>` : ''}
     </button>
     <div class="art-quick">
       <button class="quick-btn${liked ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${art.id}" aria-pressed="${liked}" aria-label="${esc(t('Admire {title}', { title: art.title }))}">${Icon('admire', { size: 18 })}</button>

@@ -11,6 +11,7 @@ import { rankMap, movement, rollSnapshot, hourKey } from '../core/rankings.js';
 import { extractFeatures, classifyStyle, guessMedium, similarArtists } from '../core/recognition.js';
 import { createWorld } from '../core/world.js';
 import { createProfileWriteTracker } from './profile-writes.js';
+import { publishedNote } from './publish-note.js';
 import { mulberry32, hashString } from '../core/random.js';
 import { artSVG } from './art.js';
 import { loadState, saveState, resetState } from './store.js';
@@ -1005,7 +1006,7 @@ function artworkSheet(id) {
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
         <button class="btn btn-icon${r === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${id}" aria-pressed="${r === 'super'}" aria-label="${t('Treasure')}">${Icon('treasure', { size: 18 })}</button>
         ${w.original ? PremiumButton('Inquire', { act: 'original-inquire', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
-        ${w.sample || !forSale(w) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
+        ${w.sample || !forSale(w) || (w.member && isMine(w)) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
         ${canBuy(w) ? PremiumButton(w.editionSize ? `${t('Buy a print')} · ${money(w.price)}` : `${t('Buy')} · ${money(w.price)}`, { act: 'checkout-buy', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && forSale(w) ? PremiumButton('Make an offer', { act: 'offer-open', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && !forSale(w) ? PremiumButton(loop.watches.has(id) ? 'On your waitlist' : 'Notify me if available', { act: 'watch-toggle', variant: 'secondary', icon: 'bell', attrs: `data-id="${id}" aria-pressed="${loop.watches.has(id)}"` }) : ''}
@@ -1920,7 +1921,8 @@ function quickLinksHTML(items) {
 
 function renderShop(root) {
   if (COMMUNITY && (auctionsState.list.live == null || Date.now() - auctionsState.at.live > 60_000)) setTimeout(() => loadAuctions('live'), 0);
-  const all = world.artworks.filter((w) => w.member && !isMine(w) && forSale(w) && listedPrice(w) != null
+  // Your own listed works show too, tagged "Your work", so an artist can see theirs next to everyone else's.
+  const all = world.artworks.filter((w) => w.member && forSale(w) && listedPrice(w) != null
     && (!shop.category || w.category === shop.category)).sort(shopSorts()[shop.sort].fn);
   const shown = all.slice(0, shop.limit);
   const app = isNativeApp(); // the iPhone app hides auctions while they are in test mode
@@ -1936,7 +1938,7 @@ function renderShop(root) {
       <div class="auction-grid">${ending.map((a) => auctionCard(a, { image: storageImage })).join('')}</div></section>` : ''}
     ${CategoryFilter(CATEGORIES, shop.category, { act: 'shop-cat', allLabel: t('All mediums') })}
     <p class="muted">${tn(all.length, '{n} work for sale', '{n} works for sale')}</p>
-    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w) })))
+    ${shown.length ? ArtworkGrid(shown.map((w) => card(w, { details: true, price: listedPrice(w), mine: isMine(w) })))
       : EmptyState({ icon: 'collection', title: 'Nothing for sale yet', body: 'When artists list original work with a price, it appears here.', action: `<a class="btn btn-secondary" href="#join"><span>${t('Sell your art on Abremi')}</span></a>` })}
     ${all.length > shown.length ? `<div class="section-foot center">${PremiumButton(t('Show more · {n} remaining', { n: all.length - shown.length }), { act: 'shop-more', variant: 'secondary' })}</div>` : ''}
   </div>`;
@@ -3875,7 +3877,9 @@ async function onUpload(e) {
         await loadNudity();
       }
       await refreshCommunity();
-      toast(t('Published. Your work is live for everyone.'), { force: true });
+      // Say where the work went: only a listed price puts it in the Shop.
+      const note = publishedNote({ intent, availability, price: meta.price }, money);
+      toast(note.text, { force: true, duration: 6000, ...(note.action ? { action: note.action, act: note.act } : {}) });
       if (intent === 'auction' && published?.id) auctionFor = published.id;
     } else {
       // Demo mode keeps the work on this device, so keep it small enough for local storage.
@@ -4734,6 +4738,7 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 const ACTIONS = {
   'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
   'shop-more': () => { shop.limit += 24; renderView(); },
+  'see-in-shop': () => { shop.category = ''; shop.sort = 'new'; shop.limit = 24; location.hash = 'shop'; },
   // Auctions (0023), test mode only
   'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
   'auction-new': (el) => {
@@ -6311,6 +6316,9 @@ document.addEventListener('focusin', (e) => {
 
 window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
 window.addEventListener('hashchange', navigate);
+// A message with a button holds off routine messages so it can be read, but only on the page it was
+// shown on: after moving on, feedback for what the member does next (e.g. admiring their own work) shows.
+window.addEventListener('hashchange', () => { toast.holdUntil = 0; });
 // Installed app: there is no browser Back, so a swipe in from the left edge goes back.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let swipeStart = null;

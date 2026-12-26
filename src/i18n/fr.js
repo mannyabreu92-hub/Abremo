@@ -1750,4 +1750,8 @@ export default {
   "You’d stop being a verified {role}. Only a moderator can give it back.": "Vous ne seriez plus {role} vérifié. Seul un modérateur peut vous le rendre.",
   "You’ll be listed as an Artist, and your votes count ×{a}.": "Vous apparaîtrez comme Artiste, et vos votes compteront ×{a}.",
   "You’re an artist now. Add your first work.": "Vous êtes maintenant artiste. Ajoutez votre première œuvre.",
+  "Published and live for everyone. It’s in the Shop at {price}.": "Publiée et visible par tous. Elle est dans la Boutique à {price}.",
+  "See it in the Shop": "La voir dans la Boutique",
+  "Published and live for everyone. Works with Price on request don’t appear in the Shop: edit the work and add a price to list it there.": "Publiée et visible par tous. Les œuvres à Prix sur demande n’apparaissent pas dans la Boutique : modifiez l’œuvre et ajoutez un prix pour l’y proposer.",
+  "Published and live for everyone. It’s on Discover and your page. To list it in the Shop, edit the work and add a price.": "Publiée et visible par tous. Elle est dans Découvrir et sur votre page. Pour la mettre dans la Boutique, modifiez l’œuvre et ajoutez un prix.",
 };
