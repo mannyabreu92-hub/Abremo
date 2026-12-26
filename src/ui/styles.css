@@ -1430,7 +1430,15 @@ div.rank-row:hover { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .guide-typing i { animation: none; opacity: .7; } .guide-launcher { transition: none; } }
 @media (max-width: 760px) {
   .guide-launcher { right: 14px; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 14px); height: 44px; }
-  .guide { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+  /* Phones: a small round button (the words stay for screen readers), out of the way while typing,
+     with room under the footer so it never sits on the language menu at the bottom of a page. */
+  .guide-launcher { width: 44px; padding: 0; justify-content: center; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .guide-launcher span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body.is-typing .guide-launcher { opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; }
+  .footer { padding-bottom: 64px; }
+  /* Full screen on phones. In the iPhone app the page runs under the clock and battery, so leave
+     that space at the top too, or the close button ends up hidden behind them. */
+  .guide { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 }
 
 /* Drop teasers before release: a veil painted from the teaser's colours (no image is sent) */
@@ -2277,6 +2285,20 @@ a.post-count:hover { color: var(--text); }
   .rank-tag { background: rgba(6, 5, 5, 0.86); }
   .quick-btn, .icon-btn.glass { background: rgba(6, 5, 5, 0.78); }
   .modal-backdrop { background: rgba(4, 5, 6, 0.86); }
+  .popover { background: rgb(18, 19, 21); }
+  .search-bar kbd { display: none; }
+}
+
+/* ——— Phones: the bell's list fits the screen, and search has a visible way out ———
+   The alerts list sat under the bell, 340px wide, so on a phone it ran off the left edge; and the
+   phone has no Esc key, so search gets a Cancel button (the Esc hint stays for keyboards). */
+.search-top { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.search-top .search-bar { flex: 1; min-width: 0; border-bottom: 0; margin-bottom: 0; }
+.search-cancel { flex: none; padding: 10px 12px; font-size: 15px; color: var(--gold); min-height: 44px; }
+@media (hover: hover) and (pointer: fine) { .search-cancel { display: none; } }
+@media (max-width: 760px) {
+  #notifications { position: fixed; top: calc(var(--nav-h) + env(safe-area-inset-top) + 6px); left: 12px; right: 12px; width: auto;
+    max-height: calc(100dvh - var(--nav-h) - env(safe-area-inset-top) - 96px); }
 }
 
 /* Post your art (switch post_your_art) */
