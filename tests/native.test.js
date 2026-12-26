@@ -287,3 +287,13 @@ test('search: Google can read the site name and logo (structured data), and new 
   assert.ok(existsSync(new URL('../brand/app-icon-1024.png', import.meta.url)));
   assert.match(text('src/ui/app.js'), /nav-signin">\$\{t\('Join free'\)\}/);
 });
+
+test('version 1.1: the project says 1.1 (Debug and Release); What\'s New is ready in 5 languages', () => {
+  const pbx = text('ios/App/App.xcodeproj/project.pbxproj');
+  assert.equal((pbx.match(/MARKETING_VERSION = 1\.1;/g) || []).length, 2);
+  assert.doesNotMatch(pbx, /MARKETING_VERSION = 1\.0;/);
+  const listing = text('docs/app-store-listing.md');
+  const notes = listing.slice(listing.indexOf("### What's New in This Version"));
+  for (const lang of ['English (U.S.)', 'Spanish (Mexico)', 'French', 'Portuguese (Brazil)', 'Chinese (Simplified)']) assert.ok(notes.includes(`**${lang}**`), lang);
+  assert.doesNotMatch(notes, /\b(buy|purchase|checkout|comprar|acheter)\b/i, 'no claim that buying works');
+});
