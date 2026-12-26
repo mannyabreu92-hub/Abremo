@@ -51,3 +51,8 @@ test('the after-publish message is translated, with the price filled in', () => 
     assert.equal(sell.action, 'Ver en la Tienda');
   } finally { useDictionary('en'); }
 });
+
+test('a message with a button stops holding off other messages once the member moves to another page', () => {
+  const app = readFileSync(new URL('../src/ui/app.js', import.meta.url), 'utf8');
+  assert.match(app, /window\.addEventListener\('hashchange', \(\) => \{ toast\.holdUntil = 0; \}\);/);
+});

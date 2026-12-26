@@ -6270,6 +6270,9 @@ document.addEventListener('focusin', (e) => {
 
 window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
 window.addEventListener('hashchange', navigate);
+// A message with a button holds off routine messages so it can be read, but only on the page it was
+// shown on: after moving on, feedback for what the member does next (e.g. admiring their own work) shows.
+window.addEventListener('hashchange', () => { toast.holdUntil = 0; });
 // Installed app: there is no browser Back, so a swipe in from the left edge goes back.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let swipeStart = null;
