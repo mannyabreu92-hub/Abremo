@@ -30,6 +30,7 @@ import { howRankedSheet, fairVotingSheet } from './views/explainers.js';
 import { rankHistoryHTML } from './views/rank-history.js';
 import { inquirySheet, inboxPage, threadPage, dropsSection, dropPage, createDropForm } from './views/radar.js';
 import { memberPageHTML, memberNotFoundHTML, memberPageForm, MEMBER_BIO_MAX, PAGE_KEY_RE } from './views/member.js';
+import { postArtButtonHTML, postArtSheetHTML, ownWorkCheckHTML } from './views/post-art.js';
 import { postCard, composerHTML, feedPage, commentsHTML, reportSheet, contentReportsHTML, discoverHTML } from './views/social.js';
 import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/discover.js';
 import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
@@ -1414,7 +1415,7 @@ function renderCommunity(root) {
   const myWorks = world.artworks.filter(isMine).map((w) => ({ id: w.id, title: w.title }));
   keepFields(root, () => {
     root.innerHTML = feedPage({ scope, list: social.list, more: social.more, signedIn: Boolean(me), demo: !COMMUNITY,
-      composer: composerHTML({ artist: state.user.role === 'artist', works: myWorks }), card: (p) => postHTML(p),
+      composer: composerHTML({ artist: state.user.role === 'artist', works: myWorks }) + (postArtOn() && state.user.role !== 'artist' ? postArtButtonHTML() : ''), card: (p) => postHTML(p),
       discover: scope === 'discover' ? discoverSection() : '' });
   });
   wireComposer(root);
@@ -2386,6 +2387,7 @@ function renderJoin(root) {
 // Someone who starts from "Join as an artist" is set up as an artist once they've signed in, then
 // shown the checklist. The intent is a per-device convenience; the role itself is saved on the account.
 const JOIN_INTENT_KEY = 'abremi:join-artist';
+const POST_INTENT_KEY = 'abremi:post-art';
 const joinIntent = {
   set() { try { localStorage.setItem(JOIN_INTENT_KEY, String(Date.now())); } catch { /* private mode */ } },
   take() {
@@ -2434,26 +2436,63 @@ function maybeProfileSetup() {
   openSheet(() => profileSetupSheet(setup));
 }
 
-/** Makes the signed-in member an artist (saved on the account), then opens the checklist. */
-async function becomeArtist() {
+/** Makes the signed-in member an artist (saved on the account), then opens the checklist, or with
+ * { upload: true } ("Post your art") the upload form. Returns false if the role couldn't change. */
+async function becomeArtist({ upload = false } = {}) {
   if (state.user.role !== 'artist') {
     const before = state.user.role;
     state.user.role = 'artist';
     commit();
     try { await cloud.updateProfile({ role: 'artist' }); }
-    catch (e) { state.user.role = before; commit(); toast(e?.message || 'Could not change your role.'); renderView(); return; }
-    toast('Welcome, artist. Here’s how to set up your page.', { force: true });
+    catch (e) { state.user.role = before; commit(); toast(e?.message || 'Could not change your role.'); renderView(); return false; }
+    toast(upload ? t('You’re an artist now. Add your first work.') : 'Welcome, artist. Here’s how to set up your page.', { force: true });
   }
-  if (location.hash === '#welcome') { renderView(); return; }
+  const to = upload ? 'profile/upload' : 'welcome';
+  if (location.hash === `#${to}`) { renderView(); return true; }
   const shown = new Promise((done) => window.addEventListener('hashchange', () => setTimeout(done, 0), { once: true }));
-  location.hash = 'welcome';
+  location.hash = to;
   await shown;
+  return true;
+}
+
+// ——— Post your art (switch post_your_art, 0049) ———
+// A button for every member. Posting uses the Artist role, so a Fan is asked once and a Collector or
+// Critic is first told what switching changes (see src/ui/views/post-art.js). Guests sign in first;
+// the question is then asked again with their real role.
+const postArtOn = () => featureOn('post_your_art');
+const postIntent = {
+  set() { try { localStorage.setItem(POST_INTENT_KEY, String(Date.now())); } catch { /* private mode */ } },
+  take() {
+    try {
+      const at = Number(localStorage.getItem(POST_INTENT_KEY));
+      localStorage.removeItem(POST_INTENT_KEY);
+      return at > Date.now() - 864e5;
+    } catch { return false; }
+  },
+};
+const postArt = { busy: false };
+function openPostArt() {
+  if (me && state.user.role === 'artist') { location.hash = 'profile/upload'; return; }
+  postArt.busy = false;
+  openSheet(() => postArtSheetHTML({ role: me ? state.user.role : 'fan', signedIn: Boolean(me), busy: postArt.busy }));
+}
+async function confirmPostArt() {
+  if (postArt.busy) return;
+  if (!me) { postIntent.set(); closeSheet(); openSignIn(); return; }
+  postArt.busy = true;
+  closeSheet();
+  await becomeArtist({ upload: true });
+  postArt.busy = false;
 }
 
 /** Finishes "Join as an artist" after sign-in; resolves once the welcome page is showing, so the
  * profile step that may follow isn't closed by the page change. */
 async function afterSignInIntent() {
   if (me && joinIntent.take()) await becomeArtist();
+  else if (me && postIntent.take() && postArtOn()) {
+    // A fan already said yes before signing in; anyone else sees the question with their real role.
+    if (state.user.role === 'fan') await becomeArtist({ upload: true }); else openPostArt();
+  }
 }
 
 /** A 1080×1350 card (Instagram portrait) of a member's work with its title, artist and the Abremi mark. */
@@ -3578,7 +3617,7 @@ function renderProfile(root) {
   root.innerHTML = `<div class="shell profile">
     ${quickLinksHTML([...(me && featureOn('member_pages') && cloud?.myPageKey ? [['#member/me', 'user', 'Your page']] : []), ['#collections', 'treasure', 'Collections'], ['#orders', 'collection', 'Orders'], ...(me ? [['#inbox', 'mail', 'Inbox']] : []),
       ...(state.user.role === 'artist' ? [['#studio', 'chart', 'Studio'], ['#auctions', 'clock', 'Auctions']] : []), ['#plans', 'crown', 'Plans']])}
-    ${state.user.role === 'artist' ? `<a class="btn btn-primary publish-cta" href="#profile/upload">${Icon('plus', { size: 16 })} ${t('Publish a work')}</a>` : ''}
+    ${state.user.role === 'artist' ? `<a class="btn btn-primary publish-cta" href="#profile/upload">${Icon('plus', { size: 16 })} ${t('Publish a work')}</a>` : postArtOn() ? postArtButtonHTML() : ''}
     ${checklistCardHTML()}
     ${accountCard()}
     ${alertsCardHTML()}
@@ -3761,6 +3800,7 @@ function studioHTML(myWorks, canAnalyze) {
         </div>
         ${COMMUNITY ? `<label class="field"><span>${t('Description (optional)')}</span><textarea name="description" rows="3" maxlength="2000" placeholder="${t('The story behind the work.')}"></textarea></label>` : ''}
         ${nudityOn() ? nudityCheckHTML('nudity', false) : ''}
+        ${postArtOn() ? ownWorkCheckHTML() : ''}
         <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
         <button class="btn btn-primary btn-block" id="upload-submit">${COMMUNITY ? t('Publish to Abremi') : t('Publish work')}</button>
         <p class="fine">${where} ${t('Photos are resized and their hidden data (such as location) is removed before upload.')}</p>
@@ -3804,6 +3844,7 @@ async function onUpload(e) {
     year: Number(fd.get('year')) || CURRENT_YEAR,
   };
   if (!file || !file.size) return setUploadStatus(t('Choose a photo of your work first.'), 'error');
+  if (postArtOn() && fd.get('ownwork') !== '1') return setUploadStatus(t('Tick the box to confirm you made this work yourself.'), 'error');
   if (intent === 'auction' && meta.price == null) return setUploadStatus(t('Set a starting bid for the auction.'), 'error');
   const errors = validateUpload({ ...meta, availability, fileType: file.type, fileSize: file.size });
   if (errors.length) return setUploadStatus(/^Set a price,/.test(errors[0]) ? t('Set a price, tick Price on request, or choose Just show it.') : t(errors[0]), 'error');
@@ -3889,10 +3930,11 @@ async function onUpload(e) {
 }
 
 // ——— Upload several works at once ———
-const batch = { items: [], defaults: { materials: '', dimensions: '', year: '', category: 'mixed', style: 'Expressionism', price: '' }, running: false };
+const batch = { items: [], defaults: { materials: '', dimensions: '', year: '', category: 'mixed', style: 'Expressionism', price: '' }, running: false, own: false };
 const batchSheetHTML = () => {
   const v = lazyView('batch');
-  return v ? v.batchSheet({ ...batch, categories: CATEGORIES, styles: STYLES, availability: AVAILABILITY, year: CURRENT_YEAR }) : LoadingSkeleton({ cards: 2, variant: 'list' });
+  return v ? v.batchSheet({ ...batch, categories: CATEGORIES, styles: STYLES, availability: AVAILABILITY, year: CURRENT_YEAR,
+    ownWork: postArtOn() ? ownWorkCheckHTML('batch-own', batch.own, 'id="batch-own"') : '' }) : LoadingSkeleton({ cards: 2, variant: 'list' });
 };
 function batchReset() {
   for (const it of batch.items) URL.revokeObjectURL(it.preview);
@@ -3915,6 +3957,7 @@ async function batchPublish() {
   if (batch.running) return;
   if (COMMUNITY && !me) return openSignIn();
   const todo = batch.items.filter((i) => i.status !== 'done');
+  if (postArtOn() && !batch.own) { toast(t('Tick the box to confirm you made this work yourself.'), { force: true }); return; }
   let bad = 0;
   for (const it of todo) {
     const meta = { title: String(it.title || '').trim(), category: it.category, style: it.style, price: priceOrNull(it.price), year: Number(it.year) || CURRENT_YEAR };
@@ -5265,6 +5308,8 @@ const ACTIONS = {
     openSignIn();
   },
   'set-role-artist': () => (me ? becomeArtist() : ACTIONS['join-artist']()),
+  'post-art': () => openPostArt(),
+  'post-art-confirm': () => confirmPostArt(),
   'checklist-hide': () => {
     try { localStorage.setItem(CHECKLIST_HIDDEN_KEY, '1'); } catch { /* nothing to remember */ }
     toast('Hidden. Your steps are always at Profile → Getting started.', { force: true });
@@ -6210,6 +6255,7 @@ function batchField(e) {
 document.addEventListener('change', (e) => {
   batchField(e);
   if (e.target.id === 'batch-files' && e.target.files?.length) batchAddFiles(e.target.files);
+  if (e.target.id === 'batch-own') batch.own = e.target.checked;
 });
 document.addEventListener('input', (e) => {
   batchField(e);

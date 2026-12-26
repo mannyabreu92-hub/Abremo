@@ -7,9 +7,12 @@ import { esc, Icon, PremiumButton } from '../components.js';
 export const BATCH_MAX = 20; // the database allows 20 new works a day per artist
 
 /**
- * @param {{ items: any[], defaults: any, categories: any[], styles: string[], availability: Record<string,string>, running: boolean, year: number }} s
+ * @param {{ items: any[], defaults: any, categories: any[], styles: string[], availability: Record<string,string>, running: boolean, year: number, ownWork?: string }} s
  */
-export function batchSheet({ items, defaults, categories, styles, availability, running, year }) {
+/** The "I made this myself" box (Post your art switch), hidden while publishing. */
+const pendingOwn = (html, running) => (html && !running ? html : '');
+
+export function batchSheet({ items, defaults, categories, styles, availability, running, year, ownWork = '' }) {
   const opt = (list, value) => list.map(([v, label]) => `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const cats = categories.map((c) => [c.id, c.label]);
   const styl = styles.map((x) => [x, x]);
@@ -69,6 +72,7 @@ export function batchSheet({ items, defaults, categories, styles, availability, 
       ${running ? '' : PremiumButton('Apply to all works', { act: 'batch-apply', variant: 'secondary', size: 'sm' })}
     </section>
     <ol class="batch-list">${items.map(row).join('')}</ol>
+    ${pendingOwn(ownWork, running)}
     <div class="batch-foot">
       <p class="muted" role="status" aria-live="polite">${done ? `${done} of ${items.length} published. ` : ''}${pending.length ? `${pending.length} to publish.` : 'All published.'}</p>
       ${pending.length ? PremiumButton(running ? 'Publishing…' : `Publish ${pending.length} work${pending.length === 1 ? '' : 's'}`, { act: 'batch-publish', attrs: running ? 'disabled' : '' }) : PremiumButton('Done', { act: 'batch-close' })}
