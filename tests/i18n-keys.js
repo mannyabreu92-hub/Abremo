@@ -85,7 +85,7 @@ export function collectKeys() {
   const keys = new Set();
   const add = (list) => { for (const k of list) if (k && /[A-Za-z]/.test(k)) keys.add(k); };
   // Every explicit t() in the code base is a key; helper text only in the translated screens.
-  for (const f of ['src/ui/app.js', 'src/ui/components.js', 'src/ui/views/account.js', 'src/ui/views/radar.js', ...VIEW_FILES]) add(tKeys(read(f)));
+  for (const f of ['src/ui/app.js', 'src/ui/components.js', 'src/ui/publish-note.js', 'src/ui/views/account.js', 'src/ui/views/radar.js', ...VIEW_FILES]) add(tKeys(read(f)));
   for (const name of APP_FUNCTIONS) add(autoKeys(functionSource(app, name)));
   for (const f of VIEW_FILES) add(autoKeys(read(f)));
   const account = read('src/ui/views/account.js');

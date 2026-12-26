@@ -74,7 +74,10 @@ async function fillStudio(page, { title, category = 'photography', style = 'Mini
   assert.match(await page.locator('.work-row').first().textContent(), /Night Bloom/);
   step(`published: resized to 1600×1000 WebP (${Math.round(up.image_bytes / 1024)} KB) with a thumbnail`);
 
-  await page.goto(BASE + '#shop');
+  assert.match(await page.locator('#toast').textContent(), /in the Shop at \$650/);
+  await page.click('#toast .toast-action');
+  await page.waitForFunction(() => location.hash === '#shop');
+  step('the after-publish message says the work is in the Shop at $650, and its button opens the Shop');
   const shopCard = page.locator('.shop .art-card', { hasText: 'Night Bloom' });
   await shopCard.waitFor();
   assert.equal((await shopCard.locator('.mine-tag').textContent()).trim(), 'Your work');

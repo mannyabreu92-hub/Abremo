@@ -1735,4 +1735,8 @@ export default {
   "Tick this for fine-art nudes, figure studies and similar works. They are blurred until a member taps Show artwork, and are left out of Home, Art Battles and Swipe. Sexually explicit content is not allowed on Abremi.": "Márcalo para desnudos artísticos, estudios de figura y obras similares. Se muestran difuminadas hasta que un miembro toca Ver obra, y no aparecen en Inicio, las Batallas de arte ni al deslizar. El contenido sexualmente explícito no está permitido en Abremi.",
   "You marked this work as containing nudity. It is blurred for others until they tap Show artwork.": "Marcaste esta obra como con desnudos. Los demás la ven difuminada hasta que tocan Ver obra.",
   "Buy directly from the artist or make an offer.": "Compra directamente al artista o haz una oferta.",
+  "Published and live for everyone. It’s in the Shop at {price}.": "Publicada y visible para todos. Está en la Tienda por {price}.",
+  "See it in the Shop": "Ver en la Tienda",
+  "Published and live for everyone. Works with Price on request don’t appear in the Shop: edit the work and add a price to list it there.": "Publicada y visible para todos. Las obras con Precio a consultar no aparecen en la Tienda: edita la obra y añade un precio para ponerla a la venta allí.",
+  "Published and live for everyone. It’s on Discover and your page. To list it in the Shop, edit the work and add a price.": "Publicada y visible para todos. Está en Descubrir y en tu página. Para ponerla en la Tienda, edita la obra y añade un precio.",
 };

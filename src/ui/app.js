@@ -11,6 +11,7 @@ import { rankMap, movement, rollSnapshot, hourKey } from '../core/rankings.js';
 import { extractFeatures, classifyStyle, guessMedium, similarArtists } from '../core/recognition.js';
 import { createWorld } from '../core/world.js';
 import { createProfileWriteTracker } from './profile-writes.js';
+import { publishedNote } from './publish-note.js';
 import { mulberry32, hashString } from '../core/random.js';
 import { artSVG } from './art.js';
 import { loadState, saveState, resetState } from './store.js';
@@ -3835,7 +3836,9 @@ async function onUpload(e) {
         await loadNudity();
       }
       await refreshCommunity();
-      toast(t('Published. Your work is live for everyone.'), { force: true });
+      // Say where the work went: only a listed price puts it in the Shop.
+      const note = publishedNote({ intent, availability, price: meta.price }, money);
+      toast(note.text, { force: true, duration: 6000, ...(note.action ? { action: note.action, act: note.act } : {}) });
       if (intent === 'auction' && published?.id) auctionFor = published.id;
     } else {
       // Demo mode keeps the work on this device, so keep it small enough for local storage.
@@ -4692,6 +4695,7 @@ const accountCard = () => accountCardHTML({ community: COMMUNITY, me, members: s
 const ACTIONS = {
   'shop-cat': (el) => { shop.category = el.dataset.v; shop.limit = 24; renderView(); },
   'shop-more': () => { shop.limit += 24; renderView(); },
+  'see-in-shop': () => { shop.category = ''; shop.sort = 'new'; shop.limit = 24; location.hash = 'shop'; },
   // Auctions (0023), test mode only
   'auction-tab': (el) => { auctionsState.tab = el.dataset.v; renderView(); },
   'auction-new': (el) => {
