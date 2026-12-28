@@ -1204,6 +1204,95 @@ window.__abremiCloud = async () => {
       save(db);
       return this.memberPage(pageKeyOf(db, user.id));
     },
+    // Claim your page + reputation card (same rules as supabase/migrations/0060_claim_your_page.sql).
+    async featuredClaimedPages() {
+      await wait();
+      const db = load();
+      if (!db.features?.featured_claim) return [];
+      return (db.featuredClaims || []).filter((c) => c.status === 'approved').sort((a, b) => a.featured_slug.localeCompare(b.featured_slug))
+        .map((c) => ({ slug: c.featured_slug, artist_id: db.artists[`m_${c.user_id}`] ? `m_${c.user_id}` : null }));
+    },
+    async myFeaturedClaims() {
+      if (!user) return [];
+      await wait();
+      return (load().featuredClaims || []).filter((c) => c.user_id === user.id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        .map(({ id, featured_slug, status, decision_note, created_at, decided_at }) => ({ id, featured_slug, status, decision_note, created_at, decided_at }));
+    },
+    async submitFeaturedClaim(slug, statement, links = []) {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.featured_claim) throw new Error('Claiming pages isn’t available yet');
+      const pages = (await (await fetch('/src/data/featured/index.json')).json()).map((e) => e.slug);
+      if (!pages.includes(slug)) throw new Error('That page doesn’t exist');
+      const all = (db.featuredClaims ||= []);
+      if (all.some((c) => c.featured_slug === slug && c.status === 'approved')) throw new Error('This page has already been claimed');
+      if (all.some((c) => c.user_id === user.id && c.status === 'approved')) throw new Error('You have already claimed a page');
+      if (all.some((c) => c.user_id === user.id && c.featured_slug === slug && c.status === 'pending')) throw new Error('Your claim for this page is already being reviewed');
+      if (all.filter((c) => c.user_id === user.id && Date.parse(c.created_at) > Date.now() - 30 * 864e5).length >= 3) throw new Error('You can send three claims every 30 days');
+      const s = String(statement || '').trim();
+      if (s.length < 20) throw new Error('Tell us a little more so we can check it’s you');
+      if (s.length > 1000) throw new Error('Keep it under 1,000 characters');
+      const clean = links.map((l) => l.trim()).filter(Boolean);
+      if (clean.length > 3) throw new Error('Add up to three links');
+      if (clean.some((l) => !/^https:\/\/[^\s<>"]+$/.test(l) || l.length < 12 || l.length > 300)) throw new Error('Links must start with https://');
+      const c = { id: `claim-${tick()}`, featured_slug: slug, user_id: user.id, statement: s, links: clean, status: 'pending', decision_note: null, created_at: new Date().toISOString(), decided_at: null };
+      all.push(c); save(db);
+      return { id: c.id, slug, status: c.status, created_at: c.created_at };
+    },
+    async withdrawFeaturedClaim(id) {
+      needUser(); await wait();
+      const db = load();
+      const c = (db.featuredClaims || []).find((x) => x.id === id && x.user_id === user.id && x.status === 'pending');
+      if (!c) throw new Error('No pending claim to withdraw');
+      Object.assign(c, { status: 'withdrawn', decided_at: new Date().toISOString() }); save(db);
+    },
+    async adminFeaturedClaims() {
+      await wait();
+      const db = load();
+      needAdmin(db);
+      const all = db.featuredClaims || [];
+      return all.filter((c) => c.status === 'pending').sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map((c) => {
+        const p = profileOf(db, c.user_id);
+        return { id: c.id, featured_slug: c.featured_slug, statement: c.statement, links: c.links, created_at: c.created_at, claimant_name: p.name, claimant_country: p.country,
+          claimant_role: p.role, email: c.user_id.replace(/^u-/, ''), member_since: p.created_at, artist_id: db.artists[`m_${c.user_id}`] ? `m_${c.user_id}` : null,
+          competing: all.filter((o) => o.featured_slug === c.featured_slug && o.status === 'pending' && o.id !== c.id).length };
+      });
+    },
+    async decideFeaturedClaim(id, approve, note) {
+      await wait();
+      const db = load();
+      needAdmin(db);
+      const n = String(note || '').trim() || null;
+      if (!approve && !n) throw new Error('Give a reason for rejecting');
+      const all = db.featuredClaims || [];
+      const c = all.find((x) => x.id === id);
+      if (!c || c.status !== 'pending') throw new Error('That claim is no longer pending');
+      if (approve && all.some((x) => x.featured_slug === c.featured_slug && x.status === 'approved')) throw new Error('This page has already been claimed');
+      if (approve && all.some((x) => x.user_id === c.user_id && x.status === 'approved')) throw new Error('This member has already claimed a page');
+      const at = new Date().toISOString();
+      Object.assign(c, { status: approve ? 'approved' : 'rejected', decision_note: n, decided_at: at });
+      if (approve) all.filter((x) => x.featured_slug === c.featured_slug && x.status === 'pending')
+        .forEach((x) => Object.assign(x, { status: 'rejected', decision_note: 'Another claim for this page was approved.', decided_at: at }));
+      (db.audit ||= []).unshift({ action: approve ? 'featured_claim_approved' : 'featured_claim_rejected', actor_email: user.email, created_at: at, details: { claim: c.id, note: n } });
+      save(db);
+      return { id: c.id, slug: c.featured_slug, status: c.status };
+    },
+    async artistReputation(artistId) {
+      await wait();
+      const db = load();
+      if (!db.features?.artist_reputation) return null;
+      const a = db.artists[artistId];
+      const owner = String(artistId).startsWith('m_') ? artistId.slice(2) : null;
+      if (!a || !owner) return null;
+      const works = db.uploads.filter((u) => u.artist_id === artistId && !u.hidden && (!u.release_at || Date.parse(u.release_at) <= Date.now()));
+      const ids = new Set(works.map((u) => u.id));
+      const rx = counted(db).filter((r) => ids.has(r.artwork_id));
+      const adm = rx.filter((r) => r.kind === 'like').length, tre = rx.filter((r) => r.kind === 'super').length;
+      const fol = countedFollows(db).filter((f) => f.artist_id === artistId).length;
+      const claim = db.features?.featured_claim ? (db.featuredClaims || []).find((c) => c.user_id === owner && c.status === 'approved') : null;
+      return { member_since: String(profileOf(db, owner).created_at).slice(0, 7), works: works.length, admirations: adm >= 10 ? adm : null,
+        treasures: tre >= 10 ? tre : null, followers: fol >= 25 ? fol : null, featured_slug: claim ? claim.featured_slug : null };
+    },
     async socialPost(id) {
       await wait();
       const db = load();

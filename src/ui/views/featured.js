@@ -32,8 +32,9 @@ export function featuredPage(index) {
   </div>`;
 }
 
-/** One artist. a: the artist's data, null while loading, or false when not found. nav: { prev, next } index entries. */
-export function featuredArtistPage(a, nav = {}) {
+/** One artist. a: the artist's data, null while loading, or false when not found. nav: { prev, next } index entries.
+ * claim: the "Claim your page" box (views/claim.js), empty unless the switch featured_claim is on. */
+export function featuredArtistPage(a, nav = {}, claim = '') {
   const back = `<a class="link-arrow back-link" href="#featured">${Icon('back', { size: 14 })} ${t('All featured artists')}</a>`;
   if (a === null) return loadingHTML();
   if (!a) return `<div class="shell">${back}${EmptyState({ icon: 'compass', title: 'Artist not found', body: 'This page may have moved.' })}</div>`;
@@ -52,7 +53,7 @@ export function featuredArtistPage(a, nav = {}) {
       ${x.translated ? `<p class="fine master-tr-note">${t('Translation by Museo Abreu. The book prints this text in {language}.', { language: langName(a.original) })}</p>
       <details class="master-original" lang="${esc(a.original)}"><summary>${t('Read the original')}</summary>${body(orig)}</details>` : ''}
     </section>
-    ${notMember()}
+    ${notMember()}${claim}
     <nav class="master-nav">${nav.prev ? `<a class="link-arrow" href="#featured/${esc(nav.prev.slug)}">${Icon('back', { size: 14 })} ${esc(nav.prev.name)}</a>` : '<span></span>'}
       ${nav.next ? `<a class="link-arrow" href="#featured/${esc(nav.next.slug)}">${esc(nav.next.name)} ${Icon('arrow', { size: 14 })}</a>` : ''}</nav>
   </article>`;

@@ -36,7 +36,8 @@ import { interestsOf, suggestArtists, freshWorks, discoverRows } from '../core/d
 import { privacyPage, termsPage, contactPage, notFoundPage } from './views/legal.js';
 import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from './views/movements.js';
 import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
-import { masterBySlug } from '../core/foundations.js';
+import { masterBySlug, BOOK } from '../core/foundations.js';
+import { claimBoxHTML, claimFormHTML, claimProblem, reputationCardHTML, qrSheetHTML, adminClaimsHTML } from './views/claim.js';
 import { featuredPage, featuredArtistPage } from './views/featured.js';
 import { FEATURED_DIR, isFeaturedSlug } from '../core/featured.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
@@ -1894,7 +1895,7 @@ async function loadFeatured(key, url) {
   try { const res = await fetch(url); data = res.ok ? await res.json() : false; } catch { data = false; }
   featured.loading.delete(key);
   if (key === 'index') { featured.index = data; for (const e of data || []) featured.bySlug.set(e.slug, e); } else featured.artists.set(key, data);
-  if (currentView() === 'featured') renderView();
+  if (currentView() === 'featured' || currentView() === 'admin') renderView();
 }
 function renderFeatured(root) {
   const slug = route().param;
@@ -1904,7 +1905,74 @@ function renderFeatured(root) {
   if (!featured.artists.has(slug)) setTimeout(() => loadFeatured(slug, `${FEATURED_DIR}/${slug}.json`), 0);
   const list = featured.index || [];
   const i = list.findIndex((e) => e.slug === slug);
-  root.innerHTML = featuredArtistPage(featured.artists.has(slug) ? featured.artists.get(slug) : null, { prev: list[i - 1], next: i >= 0 ? list[i + 1] : undefined });
+  const a = featured.artists.has(slug) ? featured.artists.get(slug) : null;
+  root.innerHTML = featuredArtistPage(a, { prev: list[i - 1], next: i >= 0 ? list[i + 1] : undefined }, a ? claimBox(slug, a.name) : '');
+}
+
+// ——— Claim your page (switch featured_claim, 0060): an artist from the book claims their Featured page ———
+const claims = { pages: null, mine: [], at: 0, loading: false, busy: false, who: '' };
+const claimsOn = () => COMMUNITY && featureOn('featured_claim') && Boolean(cloud?.featuredClaimedPages);
+function loadClaims(force = false) {
+  const who = me?.id || '';
+  if (claims.who !== who) Object.assign(claims, { who, mine: [], at: 0 }); // signed in or out: their claims change
+  if (!claimsOn() || claims.loading || (!force && claims.at && Date.now() - claims.at < 60_000)) return;
+  claims.loading = true;
+  Promise.all([cloud.featuredClaimedPages().catch(() => []), me ? cloud.myFeaturedClaims().catch(() => []) : []])
+    .then(([pages, mine]) => Object.assign(claims, { pages: pages || [], mine: mine || [], at: Date.now() }))
+    .finally(() => { claims.loading = false; if (currentView() === 'featured' || currentView() === 'artist') renderView(); });
+}
+function claimBox(slug, name) {
+  if (!claimsOn()) return '';
+  loadClaims();
+  if (!claims.pages) return '';
+  const myPage = claims.mine.find((c) => c.status === 'approved')?.featured_slug || null;
+  return claimBoxHTML({ on: true, slug, name, claimed: claims.pages.find((p) => p.slug === slug),
+    mine: claims.mine.find((c) => c.featured_slug === slug && c.status !== 'withdrawn'), myPage });
+}
+async function submitClaim(slug) {
+  if (claims.busy) return;
+  const val = (id) => /** @type {HTMLInputElement | null} */ ($(id))?.value.trim() || '';
+  const statement = val('#claim-statement');
+  const links = [1, 2, 3].map((i) => val(`#claim-link-${i}`)).filter(Boolean);
+  const error = (msg) => { const el = $('#claim-error'); if (el) { el.textContent = msg; el.hidden = false; } };
+  const problem = claimProblem({ statement, links, honest: Boolean(/** @type {HTMLInputElement | null} */ ($('#claim-honest'))?.checked) });
+  if (problem) return error(problem);
+  claims.busy = true;
+  try {
+    await cloud.submitFeaturedClaim(slug, statement, links);
+    closeSheet();
+    toast(t('Claim sent. A moderator will check it, and the answer will show on this page.'), { force: true, duration: 5000 });
+    loadClaims(true);
+  } catch (e) { error(e?.message || t('Could not send your claim. Try again.')); }
+  finally { claims.busy = false; }
+}
+
+// ——— Reputation card (switch artist_reputation, 0060): real counts on member artist pages ———
+const reputationCache = new Map();
+function reputationHTML(a) {
+  if (!COMMUNITY || !featureOn('artist_reputation') || !cloud?.artistReputation || !a.member || a.sample) return '';
+  const entry = reputationCache.get(a.id);
+  if (!entry || (!entry.loading && Date.now() - entry.at > 5 * 60_000)) {
+    reputationCache.set(a.id, { loading: true, rep: entry?.rep ?? null });
+    cloud.artistReputation(a.id)
+      .then((rep) => reputationCache.set(a.id, { rep: rep || null, at: Date.now() }))
+      .catch(() => reputationCache.set(a.id, { rep: null, at: Date.now() }))
+      .finally(() => { if (route().name === 'artist' && route().param === a.id && !sheetRenderer) renderView(); });
+  }
+  return reputationCardHTML(reputationCache.get(a.id).rep, { id: a.id, bookTitle: BOOK.title, fmt });
+}
+async function openArtistQR(id) {
+  const a = world.artistById[id];
+  if (!a) return;
+  const url = shareURL('artist', id);
+  try {
+    const { default: qrcode } = await import('../vendor/qrcode.js');
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    const svg = qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true });
+    openSheet(() => qrSheetHTML({ name: a.name, url, svg, file: `abremi-${id.replace(/[^a-z0-9_-]/gi, '')}.svg` }));
+  } catch { toast(t('Couldn’t make the QR code. Try again.'), { force: true }); }
 }
 
 // ——— Shop: original work for sale, plus auctions ending soon ———
@@ -3312,6 +3380,7 @@ function renderArtistPage(root) {
           <div><dt>${t('Worldwide')}</dt><dd>${showRankHistory(a) ? `<button class="stat-link" data-act="artist-tab" data-v="about" aria-label="${esc(t('Rank history'))}">` : ''}${world.globalArtistRanks[id] ? t('No. {n}', { n: world.globalArtistRanks[id] }) : t('Not ranked')}${showRankHistory(a) ? '</button>' : ''}</dd></div>
         </dl>
       </header>
+      ${reputationHTML(a)}
       <div class="tabs" role="tablist">
         ${[['artwork', 'Artwork'], ...(COMMUNITY && a.member ? [['posts', 'Posts']] : []), ['about', 'About'], ...(COMMUNITY && a.member ? [['passport', 'Passport']] : [])].map(([k, v]) => `<button role="tab" class="${artistTab === k ? 'is-on' : ''}" aria-selected="${artistTab === k}" data-act="artist-tab" data-v="${k}">${t(v)}</button>`).join('')}
       </div>
@@ -4293,8 +4362,10 @@ async function loadAdmin() {
     const features = cloud.adminFeatureFlags ? await cloud.adminFeatureFlags().catch(() => []) : null;
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
     const workReports = cloud.workReports ? await cloud.workReports().catch(() => []) : []; // 0034; empty until the migration runs
+    const featuredClaims = cloud.adminFeaturedClaims ? await cloud.adminFeaturedClaims().catch(() => []) : []; // 0060; empty until the migration runs
+    if (featuredClaims.length && featured.index === null) loadFeatured('index', `${FEATURED_DIR}/index.json`);
     moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
-    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, at: Date.now() };
+    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, featuredClaims, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -4320,6 +4391,8 @@ function renderAdmin(root) {
       ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>
     ${featureOn('work_reports') || adminData.workReports?.length ? `<section class="section section-tight" id="admin-work-reports">${SectionHeader({ eyebrow: 'Moderation', title: 'Reported works and artist pages' })}
       ${workReportsHTML(adminData.workReports, { image: storageImage })}</section>` : ''}
+    ${featureOn('featured_claim') || adminData.featuredClaims?.length ? `<section class="section section-tight" id="admin-claims">${SectionHeader({ eyebrow: 'Book artists', title: 'Claimed pages' })}
+      ${adminClaimsHTML(adminData.featuredClaims, (slug) => featured.bySlug.get(slug)?.name || slug)}</section>` : ''}
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
       ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
@@ -5888,6 +5961,33 @@ const ACTIONS = {
       toast('Application withdrawn', { force: true });
       renderView();
     } catch (e) { toast(e?.message || 'Could not withdraw it.', { force: true }); }
+  },
+  'claim-open': (el) => {
+    const slug = el.dataset.id;
+    if (!me) { toast(t('Sign in first, then claim your page.'), { force: true }); openSignIn(); return; }
+    const name = featured.artists.get(slug)?.name || featured.bySlug.get(slug)?.name || '';
+    openSheet(() => claimFormHTML({ slug, name, busy: claims.busy }));
+  },
+  'claim-submit': (el) => submitClaim(el.dataset.id),
+  'claim-withdraw': async (el) => {
+    if (!confirm(t('Withdraw your claim?'))) return;
+    try { await cloud.withdrawFeaturedClaim(el.dataset.id); toast(t('Claim withdrawn'), { force: true }); loadClaims(true); }
+    catch (e) { toast(e?.message || t('Could not withdraw it.'), { force: true }); }
+  },
+  'artist-qr': (el) => openArtistQR(el.dataset.id),
+  'qr-copy': async (el) => { try { await navigator.clipboard.writeText(el.dataset.v); toast(t('Link copied'), { force: true }); } catch { /* clipboard unavailable */ } },
+  'admin-claim-decide': async (el) => {
+    const approve = el.dataset.v === 'approve';
+    const note = ($(`#claim-note-${CSS.escape(el.dataset.id)}`)?.value || '').trim().slice(0, 500);
+    if (!approve && !note) { toast('Write a reason first: the claimant sees it.', { force: true }); return; }
+    if (approve && !confirm('Approve this claim? The book page will link to this member, and other claims for the page are closed.')) return;
+    el.disabled = true;
+    try {
+      await cloud.decideFeaturedClaim(el.dataset.id, approve, note);
+      toast(approve ? 'Claim approved' : 'Claim rejected', { force: true });
+      claims.at = 0;
+      await loadAdmin();
+    } catch (e) { el.disabled = false; toast(e?.message || 'Could not save the decision.', { force: true }); }
   },
   'admin-reload': () => { adminData = null; renderView(); },
   'admin-decide': async (el) => {

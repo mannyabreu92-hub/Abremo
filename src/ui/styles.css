@@ -2308,3 +2308,23 @@ a.post-count:hover { color: var(--text); }
 .post-art-cta { margin: 0 0 16px; }
 .post-art-changes { margin: 12px 0; padding-left: 20px; display: grid; gap: 8px; }
 .own-work { margin: 8px 0; }
+
+/* Claim your page + reputation card (switches featured_claim, artist_reputation; 0060) */
+.claim-box { margin: 22px 0; display: grid; gap: 10px; justify-items: start; }
+.claim-box .sub-head { margin: 0; }
+.claim-joined { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--gold); }
+.claim-rejected q { font-style: italic; }
+.claim-links { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.claim-links legend { margin-bottom: 6px; }
+.reputation-card { margin: 18px 0 6px; display: grid; gap: 12px; }
+.reputation-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
+.reputation-head .eyebrow { margin: 0; }
+.reputation-stats { margin: 0; display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.reputation-stats > div { min-width: 150px; }
+.reputation-new { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.reputation-foot { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.reputation-card > * { min-width: 0; }
+.reputation-card .link-arrow, .claim-box .link-arrow { white-space: normal; text-align: left; }
+.qr-code { width: min(260px, 70vw); margin: 8px auto; background: #fff; border-radius: var(--r-md, 10px); line-height: 0; }
+.qr-code svg { width: 100%; height: auto; display: block; }
+.qr-url { text-align: center; word-break: break-all; }

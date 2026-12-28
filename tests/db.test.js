@@ -791,7 +791,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
   });
 
   await t.test('audience by country appears once 3 or more people share it', () => {
-    const CC = ['00000000-0000-0000-0000-000000000601', '00000000-0000-0000-0000-000000000602', '00000000-0000-0000-0000-000000000603'];
+    const CC = ['00000000-0000-0000-0000-0000cccc0001', '00000000-0000-0000-0000-0000cccc0002', '00000000-0000-0000-0000-0000cccc0003'];
     psql(`insert into auth.users (id, email) values ${CC.map((u, i) => `('${u}', 'jp${i}@example.com')`).join(', ')}; update profiles set country = 'JP' where id in (${CC.map((u) => `'${u}'`).join(', ')})`);
     for (const u of CC) rec(u, [{ k: 'artwork_view', t: eArt }]);
     const st = JSON.parse(as(E, 'select studio_analytics(7)'));
@@ -1200,7 +1200,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
       'commission_rates', // 0036: the commission rate per tier, for the pricing page
       'instant_unsubscribe', // 0037: the link in every instant email (needs the private token)
-      'member_page']; // 0046: a member's public page (by its key; never the account id)
+      'member_page', // 0046: a member's public page (by its key; never the account id)
+      'featured_claimed_pages', 'artist_reputation']; // 0060: which book pages are claimed (no account ids); the reputation card (real counts, small ones hidden)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -2531,6 +2532,95 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from auth.users where id = '${V}'`);
   });
 
+  // ——— 0060: Claim your page + reputation card ———
+  await t.test('0060: book artists claim their page; moderators decide; one winner; no public trace of open or rejected claims; reputation from real rows only; undo', () => {
+    const ADM = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
+    const K1 = '00000000-0000-0000-0000-0000c1a10001', K2 = '00000000-0000-0000-0000-0000c1a10002', K3 = '00000000-0000-0000-0000-0000c1a10003';
+    const fans = Array.from({ length: 26 }, (_, i) => `00000000-0000-0000-0000-0000c1a101${String(10 + i).padStart(2, '0')}`);
+    psql(`insert into auth.users (id, email) values ('${K1}', 'k1@example.com'), ('${K2}', 'k2@example.com'), ('${K3}', 'k3@example.com'), ${fans.map((f, i) => `('${f}', 'f${i}@example.com')`).join(', ')}`);
+    assert.equal(psql(`select count(*) from featured_pages`), '84', 'every book page');
+    const why = 'I am Wilson Abreu. My Instagram shows the same works as the book.';
+    // Switch off: nothing works, nothing is public.
+    fails(K1, `select submit_featured_claim('wilson-abreu', '${why}', '{}')`, /isn’t available yet/);
+    assert.equal(as('anon', `select featured_claimed_pages()`), '[]');
+    psql(`update feature_flags set enabled = true where key = 'featured_claim'`);
+    fails('anon', `select submit_featured_claim('wilson-abreu', '${why}', '{}')`, /permission denied|Sign in/);
+    fails(K1, `select submit_featured_claim('nobody-here', '${why}', '{}')`, /doesn’t exist/);
+    fails(K1, `select submit_featured_claim('wilson-abreu', 'too short', '{}')`, /a little more/);
+    fails(K1, `select submit_featured_claim('wilson-abreu', '${why}', '{http://insecure.example.com}')`, /https/);
+    const c1 = JSON.parse(as(K1, `select submit_featured_claim('wilson-abreu', '${why}', '{https://instagram.com/k1art}')`));
+    assert.equal(c1.status, 'pending');
+    fails(K1, `select submit_featured_claim('wilson-abreu', '${why}', '{}')`, /already being reviewed/);
+    const c2 = JSON.parse(as(K2, `select submit_featured_claim('wilson-abreu', '${why}', '{}')`));
+    // Claims are private: the claimant sees their own; others and guests see none; nobody writes directly.
+    assert.equal(as(K1, `select count(*) from featured_claims`), '1');
+    noRowsFor('anon', `select count(*) from featured_claims`);
+    fails(K1, `update featured_claims set status = 'approved'`, /permission denied|row-level security/);
+    fails(K1, `insert into featured_claims (featured_slug, user_id, statement) values ('jose-almonte', '${K1}', '${why}')`, /permission denied|row-level security/);
+    assert.equal(as('anon', `select featured_claimed_pages()`), '[]', 'open claims leave no public trace');
+    // Only moderators review; rejecting needs a reason.
+    fails(K1, `select count(*) from admin_featured_claims()`, /Admins only/);
+    fails(K1, `select decide_featured_claim('${c1.id}', true)`, /Admins only/);
+    const queue = JSON.parse(as(ADM, `select json_agg(q) from admin_featured_claims() q`));
+    assert.deepEqual(queue.map((q) => [q.featured_slug, q.competing]), [['wilson-abreu', 1], ['wilson-abreu', 1]]);
+    fails(ADM, `select decide_featured_claim('${c1.id}', false, '  ')`, /reason/);
+    // Approving one closes the other: exactly one winner, the loser sees why.
+    assert.equal(JSON.parse(as(ADM, `select decide_featured_claim('${c1.id}', true)`)).status, 'approved');
+    assert.equal(psql(`select status || ':' || decision_note from featured_claims where id = '${c2.id}'`), 'rejected:Another claim for this page was approved.');
+    fails(ADM, `select decide_featured_claim('${c2.id}', true)`, /no longer pending/);
+    assert.equal(psql(`select count(*) from audit_events where action = 'featured_claim_approved' and target_id = 'wilson-abreu'`), '1');
+    fails(K3, `select submit_featured_claim('wilson-abreu', '${why}', '{}')`, /already been claimed/);
+    fails(K1, `select submit_featured_claim('jose-almonte', '${why}', '{}')`, /already claimed a page/);
+    // Public: the page is claimed; no artist page until they post a work; never the account id. Roles unchanged.
+    assert.deepEqual(JSON.parse(as('anon', `select featured_claimed_pages()`)), [{ slug: 'wilson-abreu', artist_id: null }]);
+    assert.equal(psql(`select role from profiles where id = '${K1}'`), 'fan', 'approval changes no role');
+    // A rejection with a reason; the claimant reads it, nobody else.
+    const c3 = JSON.parse(as(K3, `select submit_featured_claim('jose-almonte', 'I am José Almonte, here is my studio site.', '{}')`));
+    as(ADM, `select decide_featured_claim('${c3.id}', false, 'We couldn’t confirm this. Write to hello@abremi.app.')`);
+    assert.match(as(K3, `select decision_note from featured_claims where id = '${c3.id}'`), /couldn’t confirm/);
+    assert.deepEqual(JSON.parse(as('anon', `select featured_claimed_pages()`)).map((x) => x.slug), ['wilson-abreu'], 'rejected: no trace');
+    // Three claims every 30 days.
+    as(K3, `select submit_featured_claim('juan-andujar', '${why}', '{}')`);
+    as(K3, `select submit_featured_claim('aurora-diaz', '${why}', '{}')`);
+    fails(K3, `select submit_featured_claim('ney-diaz-henriquez', '${why}', '{}')`, /three claims/);
+    fails(K2, `select withdraw_featured_claim('${c2.id}')`, /No pending claim/);
+
+    // ——— Reputation card ———
+    psql(`update profiles set role = 'artist', created_at = '2026-11-02' where id = '${K1}';
+      insert into artists (id, name, country, owner_id) values ('m_${K1}', 'Wilson', 'DO', '${K1}');
+      insert into artworks (id, artist_id, title, base_elo, owner_id) values ('u_k1a', 'm_${K1}', 'One', 1200, '${K1}'), ('u_k1b', 'm_${K1}', 'Two', 1200, '${K1}'), ('u_k1h', 'm_${K1}', 'Hidden', 1200, '${K1}');
+      update artworks set hidden = true where id = 'u_k1h'`);
+    assert.equal(as('anon', `select artist_reputation('m_${K1}') is null`), 't', 'switch off: no card');
+    psql(`update feature_flags set enabled = true where key = 'artist_reputation'`);
+    assert.equal(as('anon', `select artist_reputation('${seed.artists[0].id}') is null`), 't', 'sample artists get no card');
+    let rep = JSON.parse(as('anon', `select artist_reputation('m_${K1}')`));
+    assert.deepEqual(rep, { member_since: '2026-11', works: 2, admirations: null, treasures: null, followers: null, featured_slug: 'wilson-abreu' }, 'thin data stays hidden');
+    // Nine admirations: still hidden. Own, excluded and hidden-work reactions never count.
+    psql(`insert into reactions (user_id, artwork_id, kind) values ${fans.slice(0, 9).map((f) => `('${f}', 'u_k1a', 'like')`).join(', ')}, ('${K1}', 'u_k1b', 'like'), ('${fans[9]}', 'u_k1h', 'like');
+      insert into reactions (user_id, artwork_id, kind, excluded) values ('${fans[10]}', 'u_k1b', 'like', true)`);
+    assert.equal(JSON.parse(as('anon', `select artist_reputation('m_${K1}')`)).admirations, null);
+    psql(`insert into reactions (user_id, artwork_id, kind) values ('${fans[11]}', 'u_k1b', 'like')`);
+    psql(`insert into follows (user_id, artist_id) values ${fans.slice(0, 24).map((f) => `('${f}', 'm_${K1}')`).join(', ')}, ('${K1}', 'm_${K1}')`);
+    rep = JSON.parse(as('anon', `select artist_reputation('m_${K1}')`));
+    assert.equal(rep.admirations, 10, 'ten real admirations show');
+    assert.equal(rep.followers, null, '24 followers (own follow not counted) stay hidden');
+    psql(`insert into follows (user_id, artist_id) values ('${fans[24]}', 'm_${K1}')`);
+    assert.equal(JSON.parse(as('anon', `select artist_reputation('m_${K1}')`)).followers, 25);
+    assert.deepEqual(JSON.parse(as('anon', `select featured_claimed_pages()`)), [{ slug: 'wilson-abreu', artist_id: `m_${K1}` }], 'links to their artist page once it exists');
+    assert.equal(psql(`select base_elo from artworks where id = 'u_k1a'`), '1200', 'rankings untouched');
+
+    // Undo, then run twice.
+    psql(`update feature_flags set enabled = false where key in ('featured_claim', 'artist_reputation')`);
+    psql(file('supabase/migrations/down/0060_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name in ('featured_pages', 'featured_claims')`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key in ('featured_claim', 'artist_reputation')`), '0');
+    assert.equal(psql(`select count(*) from artworks where id = 'u_k1a'`), '1', 'works untouched');
+    psql(file('supabase/migrations/0060_claim_your_page.sql'));
+    psql(file('supabase/migrations/0060_claim_your_page.sql'));
+    assert.equal(psql(`select string_agg(enabled::text, ',') from feature_flags where key in ('featured_claim', 'artist_reputation')`), 'false,false', 'runs twice safely');
+    psql(`delete from artworks where owner_id = '${K1}'; delete from artists where owner_id = '${K1}'; delete from auth.users where id in ('${K1}', '${K2}', '${K3}', ${fans.map((f) => `'${f}'`).join(', ')})`);
+  });
+
   // ——— 0045: push notifications on the iPhone app ———
   await t.test('0045: phones opt in, alerts queue only for them, server-only sending, switch off; undo', () => {
     const P1 = '00000000-0000-0000-0000-000000000451', P2 = '00000000-0000-0000-0000-000000000452';
@@ -3008,7 +3098,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artist_reputation', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'featured_claim', 'member_pages', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3031,7 +3121,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '20');
+    assert.equal(psql('select count(*) from feature_flags'), '22');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {

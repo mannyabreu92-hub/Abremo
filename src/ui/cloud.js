@@ -288,6 +288,23 @@ export async function createSupabaseCloud(url, key) {
       return check(await sb.rpc('set_member_page', { p_bio: bio, p_avatar_path: avatarPath, p_cover_path: coverPath, p_public: isPublic }));
     },
 
+    // ——— Claim your page + reputation card (0060; switches featured_claim, artist_reputation) ———
+    /** Claimed book pages: [{ slug, artist_id | null }]. Never account ids. */
+    async featuredClaimedPages() { return check(await sb.rpc('featured_claimed_pages')) || []; },
+    async myFeaturedClaims() {
+      if (!user) return [];
+      return check(await sb.from('featured_claims').select('id, featured_slug, status, decision_note, created_at, decided_at').order('created_at', { ascending: false }));
+    },
+    async submitFeaturedClaim(slug, statement, links) {
+      return check(await sb.rpc('submit_featured_claim', { p_slug: slug, p_statement: statement, p_links: links }));
+    },
+    async withdrawFeaturedClaim(id) { check(await sb.rpc('withdraw_featured_claim', { p_id: id })); },
+    async adminFeaturedClaims() { return check(await sb.rpc('admin_featured_claims')); },
+    async decideFeaturedClaim(id, approve, note) {
+      return check(await sb.rpc('decide_featured_claim', { p_id: id, p_approve: approve, p_note: note || null }));
+    },
+    async artistReputation(artistId) { return check(await sb.rpc('artist_reputation', { p_artist_id: artistId })); },
+
     async updateArtistProfile({ bio, statement, website, instagram, city, avatarPath }) {
       return check(await sb.rpc('update_artist_profile', {
         p_bio: bio, p_statement: statement, p_website: website, p_instagram: instagram, p_city: city, p_avatar_path: avatarPath || null,
