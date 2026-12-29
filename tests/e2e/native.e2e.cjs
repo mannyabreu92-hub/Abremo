@@ -71,6 +71,17 @@ const USER = 'u-nia@example.com';
   assert.match(tiers, /Plans can’t be bought or changed in the iPhone app/);
   step('paid tiers: described without prices or checkout in the app');
 
+  // ——— Abremi Originals: asked about in Safari, never from the app (App Review 3.1.1) ———
+  for (const p of [app, safari]) await setDb(p, 'd.features = { ...(d.features || {}), studio_originals: true }; d.contactEmail = "studio@example.com";');
+  await open(safari, '#art/w10');
+  await safari.waitForSelector('.artwork-page .detail-grid');
+  await safari.waitForSelector('[data-act=original-inquire]');
+  await open(app, '#art/w10');
+  await app.waitForSelector('.artwork-page .detail-grid');
+  await app.waitForTimeout(300);
+  assert.equal(await app.locator('[data-act=original-inquire]').count(), 0, 'no way to buy a digital Original in the app');
+  step('Originals: no Inquire in the app (Safari keeps it)');
+
   // ——— Share uses the iPhone share sheet ———
   await setDb(app, 'd.artists["m_u-zed@example.com"] = { id: "m_u-zed@example.com", name: "Zed Amari", country: "KE", created_at: new Date().toISOString() };');
   await open(app, '#artist/m_u-zed@example.com');
