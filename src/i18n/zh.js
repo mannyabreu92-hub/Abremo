@@ -1687,6 +1687,7 @@ export default {
   "Delete your account": "删除你的账户",
   "Deleting…": "正在删除…",
   "If they broke the rules, report the post or comment too, so a moderator can act.": "如果对方违反了规则，也请举报该帖子或评论，以便版主处理。",
+  "This post or comment is also sent to our moderators, who check it and remove it if it breaks the rules.": "该帖子或评论也会发送给我们的版主，他们会进行审核，如违反规则将予以删除。",
   "They aren’t told. You can unblock them any time from your account.": "对方不会收到通知。你可以随时在账户中解除屏蔽。",
   "They can’t message you or send you inquiries.": "对方无法给你发消息或咨询。",
   "This can’t be undone.": "此操作无法撤销。",

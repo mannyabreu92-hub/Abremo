@@ -1687,6 +1687,7 @@ export default {
   "Delete your account": "Supprimer votre compte",
   "Deleting…": "Suppression…",
   "If they broke the rules, report the post or comment too, so a moderator can act.": "S’il a enfreint les règles, signalez aussi la publication ou le commentaire pour qu’un modérateur intervienne.",
+  "This post or comment is also sent to our moderators, who check it and remove it if it breaks the rules.": "Cette publication ou ce commentaire est aussi envoyé à nos modérateurs, qui le vérifient et le suppriment s’il enfreint les règles.",
   "They aren’t told. You can unblock them any time from your account.": "Il n’est pas prévenu. Vous pouvez le débloquer à tout moment depuis votre compte.",
   "They can’t message you or send you inquiries.": "Il ne peut plus vous écrire ni vous envoyer de demandes.",
   "This can’t be undone.": "Cette action est irréversible.",

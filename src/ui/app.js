@@ -4919,7 +4919,7 @@ const ACTIONS = {
     if (!me) return openSignIn();
     const { kind, id, name = '', key = '' } = el.dataset;
     Object.assign(safety, { target: { kind, id, name, key }, error: '', busy: false });
-    openSheet(() => blockSheetHTML({ name: safety.target?.name || '', error: safety.error, busy: safety.busy }));
+    openSheet(() => blockSheetHTML({ name: safety.target?.name || '', error: safety.error, busy: safety.busy, content: safety.target?.kind !== 'member' }));
   },
   'block-confirm': async () => {
     const tg = safety.target;
@@ -4927,7 +4927,12 @@ const ACTIONS = {
     safety.busy = true; safety.error = ''; refreshSheet();
     try {
       if (tg.kind === 'member') await cloud.blockMember(tg.id, true);
-      else await cloud.blockAuthor(tg.kind, tg.id);
+      else {
+        // App Review 1.2: blocking from a post or comment also tells the moderators about it.
+        // Sent first (it can't be sent once the author is blocked); an earlier report of the same item is fine.
+        await cloud.reportContent(tg.kind, tg.id, 'Blocked the author (sent automatically when blocking)').catch(() => {});
+        await cloud.blockAuthor(tg.kind, tg.id);
+      }
       safety.busy = false;
       closeSheet();
       forgetSocial();

@@ -3,8 +3,9 @@
 
 import { esc, Icon, PremiumButton, t } from '../components.js';
 
-/** Confirm before blocking. name: who you are blocking (may be empty for a post author we can't name). */
-export function blockSheetHTML({ name = '', error = '', busy = false } = {}) {
+/** Confirm before blocking. name: who you are blocking (may be empty for a post author we can't name).
+ * content: true when blocking from a post or comment, which is also sent to the moderators. */
+export function blockSheetHTML({ name = '', error = '', busy = false, content = false } = {}) {
   return `<div class="auth safety-sheet">
     <p class="eyebrow">${t('Block')}</p>
     <h2 class="display-sm" id="modal-title">${name ? esc(t('Block {name}?', { name })) : t('Block this member?')}</h2>
@@ -18,7 +19,8 @@ export function blockSheetHTML({ name = '', error = '', busy = false } = {}) {
       ${PremiumButton(busy ? 'Blocking…' : 'Block', { act: 'block-confirm', attrs: busy ? 'disabled data-danger' : 'data-danger' })}
       ${PremiumButton('Cancel', { act: 'close-sheet', variant: 'ghost' })}
     </div>
-    <p class="fine">${t('If they broke the rules, report the post or comment too, so a moderator can act.')}</p>
+    <p class="fine">${content ? t('This post or comment is also sent to our moderators, who check it and remove it if it breaks the rules.')
+      : t('If they broke the rules, report the post or comment too, so a moderator can act.')}</p>
   </div>`;
 }
 

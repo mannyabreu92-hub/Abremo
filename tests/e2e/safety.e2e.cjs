@@ -61,6 +61,7 @@ const BEN = 'u-ben@example.com', CLEO = 'u-cleo@example.com', DEE = 'u-dee@examp
   await page.waitForSelector('.safety-sheet');
   assert.match(await page.locator('#modal-title').textContent(), /Block Cleo Marsh\?/);
   assert.match(await page.locator('.safety-sheet').textContent(), /They aren’t told/);
+  assert.match(await page.locator('.safety-sheet').textContent(), /report the post or comment too/, 'a member-page block has no post to send');
   await page.click('[data-act=block-confirm]');
   await toastSays(/Blocked/);
   assert.deepEqual((await db()).blocks.map((b) => [b.user, b.blocked]), [[BEN, CLEO]]);
@@ -80,9 +81,13 @@ const BEN = 'u-ben@example.com', CLEO = 'u-cleo@example.com', DEE = 'u-dee@examp
   await page.waitForSelector('.comment');
   await page.click('.comment [data-act=block-open][data-kind=comment]');
   assert.match(await page.locator('#modal-title').textContent(), /Block Dee Park\?/);
+  assert.match(await page.locator('.safety-sheet').textContent(), /also sent to our moderators/);
   await page.click('[data-act=block-confirm]');
   await toastSays(/Blocked/);
   await page.waitForFunction(() => !/Dee replies rudely/.test(document.querySelector('#view')?.textContent || ''));
+  const sent = ((await db()).contentReports || []).filter((r) => r.kind === 'comment' && r.reporter === BEN);
+  assert.equal(sent.length, 1, 'blocking from a comment tells the moderators (App Review 1.2)');
+  assert.match(sent[0].reason, /Blocked the author/);
   await open('#community');
   await page.waitForSelector('.post');
   feed = await page.locator('#view').textContent();
