@@ -1005,7 +1005,7 @@ function artworkSheet(id) {
       <div class="detail-actions">
         <button class="btn btn-icon${r === 'like' || r === 'super' ? ' is-on' : ''}" data-act="react" data-v="like" data-id="${id}" aria-pressed="${r === 'like' || r === 'super'}" aria-label="${t('Admire')}">${Icon('admire', { size: 18 })}</button>
         <button class="btn btn-icon${r === 'super' ? ' is-on' : ''}" data-act="react" data-v="super" data-id="${id}" aria-pressed="${r === 'super'}" aria-label="${t('Treasure')}">${Icon('treasure', { size: 18 })}</button>
-        ${w.original ? PremiumButton('Inquire', { act: 'original-inquire', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
+        ${w.original && !isNativeApp() ? PremiumButton('Inquire', { act: 'original-inquire', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
         ${w.sample || !forSale(w) || (w.member && isMine(w)) ? '' : PremiumButton(state.purchases.some((p) => p.artworkId === id) ? 'Purchased' : w.availability === 'on_request' ? 'Inquire' : `${t('Inquire')} · ${money(w.price)}`, { act: 'buy', attrs: `data-id="${id}"` })}
         ${canBuy(w) ? PremiumButton(w.editionSize ? `${t('Buy a print')} · ${money(w.price)}` : `${t('Buy')} · ${money(w.price)}`, { act: 'checkout-buy', attrs: `data-id="${id}"` }) : ''}
         ${COMMUNITY && w.member && !isMine(w) && forSale(w) ? PremiumButton('Make an offer', { act: 'offer-open', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
@@ -3287,7 +3287,7 @@ function renderArtistPage(root) {
         <span class="artist-portrait">${Avatar(a, 'xl')}</span>
         <div class="artist-header-actions">
           ${a.isMe ? `<span class="tag tag-gold">${t('This is you')}</span>` : `<button class="btn ${following ? 'btn-secondary' : 'btn-primary'}" data-act="follow" data-id="${id}" aria-pressed="${following}"><span>${following ? t('Following') : t('Follow')}</span></button>
-            ${a.original ? IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'original-inquire', attrs: '' }) : ''}
+            ${a.original && !isNativeApp() ? IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'original-inquire', attrs: '' }) : ''}
             ${a.sample ? '' : `${state.user.role === 'collector' ? PremiumButton('Sponsor', { act: 'sponsor', variant: 'secondary', attrs: `data-id="${id}"` }) : ''}
             ${COMMUNITY && a.member && state.user.role === 'artist' ? PremiumButton('Message', { act: 'artist-message', variant: 'secondary', icon: 'mail', attrs: `data-id="${id}"` }) : ''}
             ${IconButton('mail', t('Contact {name}', { name: a.name }), { act: 'contact', attrs: `data-id="${id}"` })}`}`}
@@ -6137,6 +6137,7 @@ const ACTIONS = {
   },
   'scan-sample': () => scanSample(),
   'original-inquire': (el) => {
+    if (isNativeApp()) return; // App Review 3.1.1: digital works are never sold from the iPhone app
     const w = el.dataset.id ? world.artworkById[el.dataset.id] : null;
     openSheet(() => originalInquirySheet(w));
     if (COMMUNITY && !contact.loaded) loadContact().then(() => { if (sheetRenderer) refreshSheet(); });
