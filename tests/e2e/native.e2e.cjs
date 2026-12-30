@@ -93,6 +93,23 @@ const USER = 'u-nia@example.com';
   assert.match(shared.title, /on Abremi/);
   step('sharing opens the native share sheet');
 
+  // ——— No beta or test wording anywhere a reviewer can reach in the app (App Review 2.2) ———
+  const BETA = /\bbeta\b|b[eê]ta|test mode|practice only|test bid/i;
+  for (const tiers of [false, true]) {
+    await setDb(app, 'd.features = { ...(d.features || {}), paid_tiers: a };', tiers);
+    await open(app, '#plans');
+    await app.waitForTimeout(300);
+    assert.doesNotMatch(await app.locator('#view').textContent(), BETA, `Plans page (paid_tiers ${tiers})`);
+  }
+  for (const hash of ['#terms', '#privacy', '#home', '#discover', '#community', '#me']) {
+    await open(app, hash);
+    await app.waitForTimeout(200);
+    assert.doesNotMatch(await app.locator('body').textContent(), BETA, hash);
+  }
+  await open(safari, '#terms');
+  assert.match(await safari.locator('#view').textContent(), /test mode/, 'the website still describes auctions in test mode');
+  step('no beta or test-mode wording in the app (the website keeps its auction notes)');
+
   // ——— Spanish ———
   await app.evaluate(() => localStorage.setItem('abremi:lang', 'es'));
   await open(app, '#plans');
