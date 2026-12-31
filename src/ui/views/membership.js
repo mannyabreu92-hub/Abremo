@@ -36,7 +36,7 @@ export function plansPage({ community, signedIn, mine, payments, gallery, busy =
   return `<div class="shell plans-page">
     <header class="page-head"><p class="eyebrow">${t('Membership')}</p><h1 class="display-lg">${t('Plans')}</h1>
       <p class="muted">${t('Every plan sees and is seen the same way. Plans add tools for your practice; they never change how work is ranked.')}</p></header>
-    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Abremi is in beta: prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
+    ${community && !payments ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Paid plans aren’t on sale yet. Prices will be announced before anything can be bought, and nothing is charged unless you choose it.')}</p>` : ''}
     ${!community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('This is the on-device preview. Plans come with accounts.')}</p>` : ''}
     ${native && community ? `<p class="notice">${Icon('info', { size: 16 })} ${t('Plans can’t be bought or changed in the iPhone app.')}</p>` : ''}
     ${status}
@@ -103,7 +103,7 @@ export const FEEDBACK_KINDS = { bug: 'Something’s broken', idea: 'An idea', ot
 /** Sheet: send feedback to the Abremi team. */
 export function feedbackSheet({ kind = 'bug', busy = false, error = '' } = {}) {
   return `<form class="sheet-form" id="feedback-form">
-    <p class="eyebrow">${t('Beta')}</p><h2 class="display-md" id="modal-title">${t('Send feedback')}</h2>
+    <p class="eyebrow">${t('Feedback')}</p><h2 class="display-md" id="modal-title">${t('Send feedback')}</h2>
     <p class="muted">${t('It goes straight to the people building Abremi.')}</p>
     <div class="chip-row chip-row-wrap" role="radiogroup" aria-label="${t('Kind of feedback')}">${Object.entries(FEEDBACK_KINDS).map(([k, v]) => `<button type="button" class="chip${k === kind ? ' is-on' : ''}" role="radio" aria-checked="${k === kind}" data-act="feedback-kind" data-v="${k}">${esc(t(v))}</button>`).join('')}</div>
     <label class="field"><span>${t('What happened, or what would help?')}</span><textarea id="feedback-message" rows="5" maxlength="2000" required></textarea></label>

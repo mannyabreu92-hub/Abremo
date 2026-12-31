@@ -3,6 +3,11 @@
 // Pure HTML builders, translated in full (tests/i18n-keys.js).
 
 import { esc, Icon, t } from '../components.js';
+import { isNativeApp } from '../native.js';
+
+// The iPhone app has no auctions (they are web-only while nobody can be charged), so its legal
+// pages say that instead of describing them (App Review 2.2: no test or beta wording in the app).
+const inApp = () => isNativeApp();
 
 export const LEGAL_UPDATED = '16 December 2026';
 
@@ -43,9 +48,9 @@ export function privacyPage({ salesOn = false, safety = false } = {}) {
     section(t('Payments'), salesOn ? [
       t('Payments are made on Stripe’s checkout page. Abremi never sees or stores your card details. Artists receive their payouts through Stripe.'),
       t('When you buy a work, the shipping address you give Stripe is kept with the order and shown only to you and the artist, so they can ship it.'),
-      t('Auctions are in test mode: bids are practice only and no money moves.'),
+      inApp() ? t('Auctions are not available in the iPhone app.') : t('Auctions are in test mode: bids are practice only and no money moves.'),
     ] : [
-      t('Sales are switched off. Abremi does not take payments and does not process any card or bank details. Auctions are in test mode: bids are practice only and no money moves.'),
+      inApp() ? t('Sales are switched off. Abremi does not take payments and does not process any card or bank details.') : t('Sales are switched off. Abremi does not take payments and does not process any card or bank details. Auctions are in test mode: bids are practice only and no money moves.'),
     ]),
     section(t('Who helps us run Abremi'), [
       t('Supabase stores the database and images and sends sign-in emails; Vercel hosts the site; Resend sends the weekly email if you turn it on. We do not sell your data and we do not show advertising.'),
@@ -73,7 +78,7 @@ export function termsPage({ salesOn = false, originals = false, safety = false }
       t('Many works and artists you see are sample content from Abremi’s starter catalog. They are labelled as samples, they are not real people, and they are never for sale or priced. Their admirations, treasures and rankings come only from real members.'),
     ]),
     section(t('Auctions and sales'), [
-      t('Auctions are in test mode: bids are practice only, nobody is charged, winning does not create a sale, and no money moves.'),
+      inApp() ? t('Auctions are not available in the iPhone app.') : t('Auctions are in test mode: bids are practice only, nobody is charged, winning does not create a sale, and no money moves.'),
       salesOn ? t('Inquiries and offers are messages between members. A purchase happens only when you pay with the Buy button.')
         : t('Sales are switched off: no purchases happen on Abremi at the moment. Inquiries and offers are messages between members.'),
     ]),

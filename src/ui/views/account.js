@@ -104,7 +104,7 @@ export function signInHTML({ auth, standalone, local, inviteRequired, passwordSi
       <input id="auth-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(auth.email)}"></label>
     ${inviteRequired ? `<label class="field"><span>${t('Invite code (new members)')}</span>
       <input id="auth-invite" autocapitalize="characters" autocomplete="off" maxlength="10" placeholder="${t('10 characters')}" value="${esc(auth.invite || '')}"></label>
-      <p class="fine">${t('Abremi is invite-only during the beta. Already a member? Leave this empty.')}</p>` : ''}
+      <p class="fine">${t('Abremi is invite-only for now. Already a member? Leave this empty.')}</p>` : ''}
     ${auth.error ? `<p class="form-error" role="alert">${esc(t(auth.error))}</p>` : ''}
     <div class="detail-actions">${PremiumButton(auth.busy ? 'Sending…' : 'Email me a sign-in link', { act: 'send-link', size: 'lg', attrs: auth.busy ? 'disabled' : '' })}</div>
     <p class="fine auth-terms">${t('By continuing, you agree to the {terms}, including zero tolerance for objectionable content and abusive members.', { terms: `<a href="/terms">${t('Terms of use')}</a>` })}</p>

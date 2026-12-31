@@ -3781,7 +3781,7 @@ function studioHTML(myWorks, canAnalyze) {
           <legend>${t('What would you like to do with it?')}</legend>
           <div class="intent-grid">${[
             ['sell', t('Sell it'), t('Set a price. Collectors can ask about it or make an offer.')],
-            ...(COMMUNITY ? [['auction', t('Auction it'), t('Set a starting bid. You set up the auction right after publishing (test mode for now).')]] : []),
+            ...(COMMUNITY && !isNativeApp() ? [['auction', t('Auction it'), t('Set a starting bid. You set up the auction right after publishing (test mode for now).')]] : []),
             ['show', t('Just show it'), t('No price. It still joins the rankings, battles and your page.')],
           ].map(([v, label, blurb]) => `<label class="role-card intent-card"><input type="radio" name="intent" value="${v}"${v === 'sell' ? ' checked' : ''}><b>${label}</b><small>${blurb}</small></label>`).join('')}</div>
         </fieldset>

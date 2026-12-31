@@ -58,7 +58,8 @@ export function tierIncludes(code, { rates = null } = {}) {
     if (code === 'pro') {
       out.push(['Unlimited listed works']);
       out.push(['Drops and editions']);
-      out.push(['Auctions (in test mode for now: no real money changes hands yet)']);
+      // The iPhone app has no auctions (App Review 2.2: no test wording in the app).
+      if (!isNativeApp()) out.push(['Auctions (in test mode for now: no real money changes hands yet)']);
       out.push(['Studio analytics: views, admirations, treasures, follower growth and collector interest']);
       out.push(['Unlimited collections']);
       out.push(['Instant email alerts: drops from artists you follow and price changes on works you treasured, as they happen']);
