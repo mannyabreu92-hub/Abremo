@@ -38,6 +38,8 @@ import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from 
 import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
 import { masterBySlug } from '../core/foundations.js';
 import { featuredPage, featuredArtistPage } from './views/featured.js';
+import { onboardingSheet, shouldOnboard, pickWorks, ONBOARD_KEY } from './views/onboarding.js';
+import { spotlightSection, featureMeButton, featureMeSheet, adminSpotlightHTML } from './views/spotlight.js';
 import { FEATURED_DIR, isFeaturedSlug } from '../core/featured.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
 import { arenaTabs, competitionsHTML, historyHTML, competitionPage, enterSheet, createCompetitionForm, competitionCard } from './views/arena.js';
@@ -204,6 +206,7 @@ const coverOf = (artistId) => (world.worksByArtist[artistId] || []).slice().sort
 function toast(msg, { action, act, duration = 2400, force = false } = {}) {
   // A prompt with a button stays readable for a moment instead of being replaced by routine messages.
   if (!action && !force && Date.now() < (toast.holdUntil || 0)) return;
+  if (!force && toast.quiet) return; // the welcome shows each pick on screen instead
   toast.holdUntil = action ? Date.now() + 2500 : 0;
   const el = $('#toast');
   el.textContent = t(msg);
@@ -248,6 +251,7 @@ function closeSheet() {
   if (sheet.hidden) return;
   sheet.classList.remove('open');
   sheetRenderer = null;
+  toast.quiet = false; // set only while the welcome (0061) is open
   sheetArtworkId = null;
   document.body.classList.remove('modal-open');
   setTimeout(() => { if (!sheetRenderer) sheet.hidden = true; }, 240);
@@ -783,6 +787,7 @@ function masterpieceHTML(mp, { compact = false } = {}) {
 
 // ——— Home ———
 function renderHome(root) {
+  if (onboardingOn() && !onboard.open) setTimeout(maybeOnboard, 0);
   const top = world.topArtworks();
   const mp = todaysMasterpiece();
   if (mp && state.masterpieceSeen !== mp.day) { state.masterpieceSeen = mp.day; saveState(state); }
@@ -835,6 +840,7 @@ function renderHome(root) {
       ${welcomed() ? '' : welcomeCardHTML()}
       ${masterpieceHTML(mp)}
       ${foundingHTML()}
+      ${spotlightHTML()}
       ${COMMUNITY ? (radar.drops ? dropsSection(radar.drops, { image: storageImage }) : (loadDrops(), '')) : ''}
       ${emergingHTML()}
 
@@ -1899,7 +1905,7 @@ async function loadFeatured(key, url) {
 function renderFeatured(root) {
   const slug = route().param;
   if (featured.index === null) setTimeout(() => loadFeatured('index', `${FEATURED_DIR}/index.json`), 0);
-  if (!slug) { root.innerHTML = featuredPage(featured.index); return; }
+  if (!slug) { root.innerHTML = featuredPage(featured.index, { before: spotlightHTML() }); return; }
   if (!isFeaturedSlug(slug)) { root.innerHTML = featuredArtistPage(false); return; }
   if (!featured.artists.has(slug)) setTimeout(() => loadFeatured(slug, `${FEATURED_DIR}/${slug}.json`), 0);
   const list = featured.index || [];
@@ -2030,6 +2036,32 @@ async function loadFounding(force = false) {
   if (['home', 'artist', 'artists', 'join', 'discover'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
 }
 const isFounding = (id) => founding.ids.includes(id);
+
+// ——— Artist Spotlight (0061, switch artist_spotlight): artists opt in, the database checks the rules ———
+const spotlight = { ids: [], at: 0, status: null, statusAt: 0, busy: false, error: '' };
+const spotlightOn = () => COMMUNITY && featureOn('artist_spotlight');
+async function loadSpotlight(force = false) {
+  if (!spotlightOn() || !cloud?.artistSpotlight || (!force && Date.now() - spotlight.at < 60_000)) return;
+  spotlight.at = Date.now();
+  try { spotlight.ids = (await cloud.artistSpotlight()).map((x) => x.artist_id); } catch { return; }
+  if (['home', 'featured', 'artist'].includes(currentView()) && !sheetRenderer && !document.activeElement?.matches('input, textarea, select')) renderView();
+}
+async function loadFeatureMe(force = false) {
+  if (!spotlightOn() || !me || !cloud?.featureMeStatus || (!force && Date.now() - spotlight.statusAt < 60_000)) return;
+  spotlight.statusAt = Date.now();
+  try { spotlight.status = await cloud.featureMeStatus(); } catch { return; }
+  if (sheetRenderer) refreshSheet();
+  else if (['home', 'featured', 'artist'].includes(currentView()) && !document.activeElement?.matches('input, textarea, select')) renderView();
+}
+/** The Spotlight row for Home and the Featured page (empty when the switch is off). */
+function spotlightHTML() {
+  if (!spotlightOn()) return '';
+  loadSpotlight();
+  if (me) loadFeatureMe();
+  const artists = spotlight.ids.map((id) => world.artistById[id]).filter(Boolean);
+  const canJoin = Boolean(me && myArtistId() && world.artistById[myArtistId()]?.member && !spotlight.status?.listed && !spotlight.status?.removed);
+  return spotlightSection(artists.map((a) => ArtistCard(a, { cover: coverOf(a.id), following: !!state.follows[a.id], rank: world.globalArtistRanks[a.id], signals: signalChips(a.id) })), { canJoin });
+}
 
 // ——— Verified artists (identity confirmed by a moderator; never ranked) ———
 const verified = { map: {}, at: 0 };
@@ -2368,6 +2400,25 @@ window.addEventListener('unhandledrejection', (e) => { reportError(e.reason?.mes
 // ——— Beta launch kit: welcome, tour, #join, share cards ———
 const welcomed = () => { try { return Boolean(localStorage.getItem(WELCOME_KEY)); } catch { return true; } };
 const markWelcomed = () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* private mode */ } };
+
+// ——— "Your Abremi" welcome (switch onboarding_flow, 0061): once, for brand-new guests ———
+const onboard = { step: 0, path: '', works: [], picked: new Set(), treasured: '', followed: new Set(), open: false };
+const onboardSeen = () => { try { return Boolean(localStorage.getItem(ONBOARD_KEY)); } catch { return true; } };
+const onboardingOn = () => COMMUNITY && featuresKnown && featureOn('onboarding_flow');
+function maybeOnboard() {
+  if (onboard.open || sheetRenderer || !onboardingOn()) return false;
+  if (!shouldOnboard({ enabled: true, signedIn: Boolean(me), seen: onboardSeen(), welcomed: welcomed(),
+    interactions: Object.keys(state.interactions || {}).length, follows: Object.keys(state.follows || {}).length })) return false;
+  // Shown once: it counts as seen as soon as it opens, however it is closed.
+  try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* private mode */ }
+  markWelcomed();
+  nudgeSignIn.done = true; // the last step says the same thing, without covering the buttons
+  toast.quiet = true;
+  Object.assign(onboard, { step: 0, path: '', picked: new Set(), treasured: '', followed: new Set(), open: true,
+    works: pickWorks(curated(world.artworks).filter((w) => !isMine(w)), 9) });
+  openSheet(() => onboardingSheet({ ...onboard, artists: world.artistById, signedIn: Boolean(me) }));
+  return true;
+}
 let tourStep = 0;
 
 /** A link to an artwork or artist that previews well (picture and title) when shared: the server
@@ -3304,6 +3355,7 @@ function renderArtistPage(root) {
         <p class="muted">${esc(t('{medium} artist', { medium: t(categoryById[a.category]?.label || 'Contemporary') }))} • ${a.city ? `${esc(a.city)}, ` : ''}${esc(countryName(a.country))}${sinceLabel(a) ? ` • ${sinceLabel(a)}` : ''}</p>
         ${a.bio ? `<p class="artist-bio">${esc(a.bio)}</p>` : ''}
         ${a.isMe && a.member ? `<button class="link-arrow" data-act="edit-artist-profile">${Icon('pen', { size: 14 })} Edit your artist profile</button>` : ''}
+        ${a.isMe && a.member && spotlightOn() ? (loadFeatureMe(), featureMeButton(spotlight.status)) : ''}
         <div class="signal-row">${signalChips(id)}${COMMUNITY ? artistAchievementsHTML(id) : badges.map((b) => `<span class="badge" title="${esc(BADGES[b].desc)}">${BADGES[b].emoji} ${BADGES[b].label}</span>`).join('')}</div>
         <dl class="stat-row artist-stats">
           <div><dt>${t('Followers')}</dt><dd>${fmt(followerTotal)}</dd></div>
@@ -4294,7 +4346,8 @@ async function loadAdmin() {
     const contentReports = cloud.contentReports ? await cloud.contentReports().catch(() => []) : [];
     const workReports = cloud.workReports ? await cloud.workReports().catch(() => []) : []; // 0034; empty until the migration runs
     moves.admin = cloud.adminMovements ? await cloud.adminMovements().catch(() => []) : [];
-    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, at: Date.now() };
+    const spotlightList = cloud.adminSpotlight ? await cloud.adminSpotlight().catch(() => []) : []; // 0061; empty until the migration runs
+    adminData = { features, queue, verified, flags, audit, reports, exQueue, oppQueue, galleries, holders, invites, feedback, errors, guide: guideStats, disputes, contentReports, workReports, spotlightList, at: Date.now() };
   } catch (e) {
     adminData = { error: e?.message || 'Could not load applications.' };
   }
@@ -4320,6 +4373,9 @@ function renderAdmin(root) {
       ${contentReportsHTML(adminData.contentReports, { image: storageImage })}</section>
     ${featureOn('work_reports') || adminData.workReports?.length ? `<section class="section section-tight" id="admin-work-reports">${SectionHeader({ eyebrow: 'Moderation', title: 'Reported works and artist pages' })}
       ${workReportsHTML(adminData.workReports, { image: storageImage })}</section>` : ''}
+    ${featureOn('artist_spotlight') || adminData.spotlightList?.length ? `<section class="section section-tight" id="admin-spotlight">${SectionHeader({ eyebrow: 'Moderation', title: 'Artist Spotlight' })}
+      <p class="muted">Artists who asked to be featured. They appear on their own once every rule is met; remove anyone who shouldn’t be there.</p>
+      ${adminSpotlightHTML(adminData.spotlightList)}</section>` : ''}
     <section class="section section-tight" id="admin-movements">${SectionHeader({ eyebrow: 'Movement pages', title: 'Movements' })}
       <p class="muted">Founded movements get a public page at abremi.app/movement/… once published. Write the description yourselves; artists then tag their own works.</p>
       ${adminMovementsHTML(moves.admin, { edit: moves.edit, error: moves.error })}</section>`;
@@ -5233,6 +5289,61 @@ const ACTIONS = {
       toast(on ? 'Added to Founding artists.' : 'Removed from Founding artists.', { force: true });
     } catch (e) { toast(e?.message || 'Could not change that. Try again.', { force: true }); }
     renderView();
+  },
+  'feature-me-open': async () => {
+    if (!me) return openSignIn();
+    spotlight.error = '';
+    openSheet(() => featureMeSheet(spotlight.status, { busy: spotlight.busy, error: spotlight.error }));
+    await loadFeatureMe(true);
+  },
+  'feature-me-set': async (el) => {
+    const on = el.dataset.v === '1';
+    spotlight.busy = true; spotlight.error = ''; refreshSheet();
+    try {
+      spotlight.status = await cloud.setFeatureMe(on);
+      spotlight.statusAt = Date.now();
+      toast(on ? (spotlight.status?.listed ? t('You’re in the Artist Spotlight.') : t('Saved. You’ll appear once everything is done.')) : t('You’re no longer featured.'), { force: true });
+      await loadSpotlight(true);
+    } catch (e) { spotlight.error = e?.message || t('Could not change that. Try again.'); }
+    spotlight.busy = false;
+    if (sheetRenderer) refreshSheet(); else renderView();
+  },
+  'admin-spotlight': async (el) => {
+    const removed = el.dataset.v === '1';
+    el.disabled = true;
+    try {
+      await cloud.adminSetSpotlight(el.dataset.id, removed);
+      adminData.spotlightList = await cloud.adminSpotlight().catch(() => adminData.spotlightList);
+      await loadSpotlight(true);
+      toast(removed ? 'Removed from the Spotlight.' : 'Let back into the Spotlight.', { force: true });
+    } catch (e) { toast(e?.message || 'Could not change that. Try again.', { force: true }); }
+    renderView();
+  },
+  'onboard-step': (el) => { onboard.step = Number(el.dataset.v) || 0; refreshSheet(); $('#sheet .modal-panel').scrollTop = 0; },
+  'onboard-path': (el) => { onboard.path = el.dataset.v; refreshSheet(); },
+  'onboard-admire': (el) => {
+    const w = world.artworkById[el.dataset.id]; if (!w) return;
+    react(w, 'like');
+    if (reactionOf(w.id)) onboard.picked.add(w.id); else onboard.picked.delete(w.id);
+    if (onboard.treasured === w.id && !reactionOf(w.id)) onboard.treasured = '';
+    refreshSheet();
+  },
+  'onboard-treasure': (el) => {
+    const w = world.artworkById[el.dataset.id]; if (!w) return;
+    if (onboard.treasured && onboard.treasured !== w.id) react(world.artworkById[onboard.treasured], 'super'); // back to an admiration
+    react(w, 'super');
+    onboard.treasured = reactionOf(w.id) === 'super' ? w.id : '';
+    refreshSheet();
+  },
+  'onboard-follow': (el) => {
+    ACTIONS.follow(el);
+    if (state.follows[el.dataset.id]) onboard.followed.add(el.dataset.id); else onboard.followed.delete(el.dataset.id);
+    refreshSheet();
+  },
+  'onboard-done': (el) => {
+    onboard.open = false; closeSheet();
+    const to = el.dataset.v === 'join' ? 'join' : 'discover';
+    if (location.hash.slice(1) === to) renderView(); else location.hash = to;
   },
   'tour-open': () => { tourStep = 0; openSheet(() => tourSheet(tourStep)); },
   'tour-next': (el) => { tourStep = Number(el.dataset.v) || 0; refreshSheet(); },

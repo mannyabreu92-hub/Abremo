@@ -836,6 +836,24 @@ export async function createSupabaseCloud(url, key) {
     async setFounding(artistId, on) {
       return check(await sb.rpc('admin_set_founding', { p_artist: artistId, p_on: on }));
     },
+    // ——— 0061: Artist Spotlight. Artists opt in; the database checks the rules every time. ———
+    /** [{ artist_id }] in today's rotating order. */
+    async artistSpotlight() {
+      return check(await sb.rpc('artist_spotlight')) || [];
+    },
+    /** { artist_id, opted_in, removed, listed, checks: { photo, bio, works, age, reports } }, or null. */
+    async featureMeStatus() {
+      return user ? check(await sb.rpc('feature_me_status')) : null;
+    },
+    async setFeatureMe(on) {
+      return check(await sb.rpc('set_feature_me', { p_on: on }));
+    },
+    async adminSpotlight() {
+      return check(await sb.rpc('admin_spotlight')) || [];
+    },
+    async adminSetSpotlight(artistId, removed) {
+      return check(await sb.rpc('admin_set_spotlight', { p_artist: artistId, p_removed: removed }));
+    },
     /** Artists whose identity a moderator confirmed: [{ artist_id, managed, since }]. */
     /** Years member artists' careers began: [{ artist_id, year }]. */
     async artistsActiveSince() {
