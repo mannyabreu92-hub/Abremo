@@ -2321,3 +2321,23 @@ a.post-count:hover { color: var(--text); }
 .spotlight-checklist li.is-missing { color: var(--muted); }
 .admin-spotlight li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .admin-spotlight li .btn { margin-left: auto; }
+
+/* ——— 0061: "Your Abremi" welcome ——— */
+.onboard .onboard-mark { display: flex; justify-content: center; margin: 8px 0 16px; }
+.onboard-choices { display: grid; gap: 10px; margin: 16px 0; }
+.onboard-choice { display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; background: transparent; color: inherit;
+  border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; font: inherit; }
+.onboard-choice span { display: grid; gap: 2px; }
+.onboard-choice small { color: var(--text-2); }
+.onboard-choice.is-on { border-color: var(--gold-hi); }
+.onboard-choice.is-on svg { color: var(--gold-hi); }
+.onboard-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+.onboard-grid-sm { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.onboard-work { position: relative; padding: 0; border: 1px solid var(--line); background: transparent; cursor: pointer; aspect-ratio: 1; overflow: hidden; }
+.onboard-work img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.onboard-work.is-on { border-color: var(--gold-hi); outline: 1px solid var(--gold-hi); }
+.onboard-tick { position: absolute; right: 6px; bottom: 6px; display: none; color: var(--gold-hi); }
+.onboard-work.is-on .onboard-tick { display: block; }
+.onboard-follow li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) { .onboard > * { animation: onboard-in .35s ease both; } }
+@keyframes onboard-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

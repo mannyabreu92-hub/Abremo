@@ -38,6 +38,7 @@ import { movementsIndexPage, movementPage, styleSlug, adminMovementsHTML } from 
 import { foundationsPage, masterPage, museumPage } from './views/foundations.js';
 import { masterBySlug } from '../core/foundations.js';
 import { featuredPage, featuredArtistPage } from './views/featured.js';
+import { onboardingSheet, shouldOnboard, pickWorks, ONBOARD_KEY } from './views/onboarding.js';
 import { spotlightSection, featureMeButton, featureMeSheet, adminSpotlightHTML } from './views/spotlight.js';
 import { FEATURED_DIR, isFeaturedSlug } from '../core/featured.js';
 import { auctionsPage, auctionPage, auctionCard, createAuctionSheet, timeLeft, cents } from './views/auctions.js';
@@ -205,6 +206,7 @@ const coverOf = (artistId) => (world.worksByArtist[artistId] || []).slice().sort
 function toast(msg, { action, act, duration = 2400, force = false } = {}) {
   // A prompt with a button stays readable for a moment instead of being replaced by routine messages.
   if (!action && !force && Date.now() < (toast.holdUntil || 0)) return;
+  if (!force && toast.quiet) return; // the welcome shows each pick on screen instead
   toast.holdUntil = action ? Date.now() + 2500 : 0;
   const el = $('#toast');
   el.textContent = t(msg);
@@ -249,6 +251,7 @@ function closeSheet() {
   if (sheet.hidden) return;
   sheet.classList.remove('open');
   sheetRenderer = null;
+  toast.quiet = false; // set only while the welcome (0061) is open
   sheetArtworkId = null;
   document.body.classList.remove('modal-open');
   setTimeout(() => { if (!sheetRenderer) sheet.hidden = true; }, 240);
@@ -784,6 +787,7 @@ function masterpieceHTML(mp, { compact = false } = {}) {
 
 // ——— Home ———
 function renderHome(root) {
+  if (onboardingOn() && !onboard.open) setTimeout(maybeOnboard, 0);
   const top = world.topArtworks();
   const mp = todaysMasterpiece();
   if (mp && state.masterpieceSeen !== mp.day) { state.masterpieceSeen = mp.day; saveState(state); }
@@ -2396,6 +2400,25 @@ window.addEventListener('unhandledrejection', (e) => { reportError(e.reason?.mes
 // ——— Beta launch kit: welcome, tour, #join, share cards ———
 const welcomed = () => { try { return Boolean(localStorage.getItem(WELCOME_KEY)); } catch { return true; } };
 const markWelcomed = () => { try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* private mode */ } };
+
+// ——— "Your Abremi" welcome (switch onboarding_flow, 0061): once, for brand-new guests ———
+const onboard = { step: 0, path: '', works: [], picked: new Set(), treasured: '', followed: new Set(), open: false };
+const onboardSeen = () => { try { return Boolean(localStorage.getItem(ONBOARD_KEY)); } catch { return true; } };
+const onboardingOn = () => COMMUNITY && featuresKnown && featureOn('onboarding_flow');
+function maybeOnboard() {
+  if (onboard.open || sheetRenderer || !onboardingOn()) return false;
+  if (!shouldOnboard({ enabled: true, signedIn: Boolean(me), seen: onboardSeen(), welcomed: welcomed(),
+    interactions: Object.keys(state.interactions || {}).length, follows: Object.keys(state.follows || {}).length })) return false;
+  // Shown once: it counts as seen as soon as it opens, however it is closed.
+  try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* private mode */ }
+  markWelcomed();
+  nudgeSignIn.done = true; // the last step says the same thing, without covering the buttons
+  toast.quiet = true;
+  Object.assign(onboard, { step: 0, path: '', picked: new Set(), treasured: '', followed: new Set(), open: true,
+    works: pickWorks(curated(world.artworks).filter((w) => !isMine(w)), 9) });
+  openSheet(() => onboardingSheet({ ...onboard, artists: world.artistById, signedIn: Boolean(me) }));
+  return true;
+}
 let tourStep = 0;
 
 /** A link to an artwork or artist that previews well (picture and title) when shared: the server
@@ -5295,6 +5318,32 @@ const ACTIONS = {
       toast(removed ? 'Removed from the Spotlight.' : 'Let back into the Spotlight.', { force: true });
     } catch (e) { toast(e?.message || 'Could not change that. Try again.', { force: true }); }
     renderView();
+  },
+  'onboard-step': (el) => { onboard.step = Number(el.dataset.v) || 0; refreshSheet(); $('#sheet .modal-panel').scrollTop = 0; },
+  'onboard-path': (el) => { onboard.path = el.dataset.v; refreshSheet(); },
+  'onboard-admire': (el) => {
+    const w = world.artworkById[el.dataset.id]; if (!w) return;
+    react(w, 'like');
+    if (reactionOf(w.id)) onboard.picked.add(w.id); else onboard.picked.delete(w.id);
+    if (onboard.treasured === w.id && !reactionOf(w.id)) onboard.treasured = '';
+    refreshSheet();
+  },
+  'onboard-treasure': (el) => {
+    const w = world.artworkById[el.dataset.id]; if (!w) return;
+    if (onboard.treasured && onboard.treasured !== w.id) react(world.artworkById[onboard.treasured], 'super'); // back to an admiration
+    react(w, 'super');
+    onboard.treasured = reactionOf(w.id) === 'super' ? w.id : '';
+    refreshSheet();
+  },
+  'onboard-follow': (el) => {
+    ACTIONS.follow(el);
+    if (state.follows[el.dataset.id]) onboard.followed.add(el.dataset.id); else onboard.followed.delete(el.dataset.id);
+    refreshSheet();
+  },
+  'onboard-done': (el) => {
+    onboard.open = false; closeSheet();
+    const to = el.dataset.v === 'join' ? 'join' : 'discover';
+    if (location.hash.slice(1) === to) renderView(); else location.hash = to;
   },
   'tour-open': () => { tourStep = 0; openSheet(() => tourSheet(tourStep)); },
   'tour-next': (el) => { tourStep = Number(el.dataset.v) || 0; refreshSheet(); },
