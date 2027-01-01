@@ -1200,7 +1200,8 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       'rising_this_week', 'audience_ranking', // 0031: contextual rankings (totals only)
       'commission_rates', // 0036: the commission rate per tier, for the pricing page
       'instant_unsubscribe', // 0037: the link in every instant email (needs the private token)
-      'member_page']; // 0046: a member's public page (by its key; never the account id)
+      'member_page', // 0046: a member's public page (by its key; never the account id)
+      'artist_spotlight']; // 0061: who is in the Artist Spotlight (artist ids only)
     const unexpected = anonCan.filter((f) => !PUBLIC_FUNCTIONS.includes(f));
     assert.deepEqual(unexpected, [], 'privileged functions guests can run that aren’t on the public list');
     // Every moderator function checks is_admin() itself (the app hiding a button is not a permission).
@@ -1739,7 +1740,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from comments where author_id = '${C}'`);
     assert.equal(psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), '')) || md5(community_snapshot()::text)`), before, 'no score moved');
     assert.equal(psql(`select coalesce(string_agg(p.proname, ','), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.prosrc ~* '\\m(post_likes|comments|posts)\\M' and p.proname !~ '^(create_post|delete_post|set_post_like|post_json|social_feed|social_post|add_comment|delete_comment|social_comments|report_content|admin_content_reports|resolve_content_report|block_author)$'`), '', 'nothing else reads posts, likes or comments');
+      where n.nspname = 'public' and p.prosrc ~* '\\m(post_likes|comments|posts)\\M' and p.proname !~ '^(create_post|delete_post|set_post_like|post_json|social_feed|social_post|add_comment|delete_comment|social_comments|report_content|admin_content_reports|resolve_content_report|block_author|spotlight_checks)$'`), '', 'nothing else reads posts, likes or comments');
   });
 
   await t.test('reports: three members hide a post until a moderator decides; moderators restore or keep it hidden', () => {
@@ -2510,6 +2511,86 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     psql(`delete from collections where owner_id = '${M1}'; delete from auth.users where id in ('${M1}', '${M2}')`);
   });
 
+  // ——— 0061: Your Abremi welcome + Artist Spotlight ———
+  await t.test('0061: Feature me puts artists in the Spotlight only while every rule is met; no moderator step; never touches rankings; undo', () => {
+    const A = '00000000-0000-0000-0000-000000000611', B = '00000000-0000-0000-0000-000000000612', R = '00000000-0000-0000-0000-000000000613';
+    assert.equal(psql(`select string_agg(key || '=' || enabled, ',' order by key) from feature_flags where key in ('onboarding_flow', 'artist_spotlight')`), 'artist_spotlight=false,onboarding_flow=false');
+    psql(`insert into auth.users (id, email) values ('${A}', 'spot-a@example.com'), ('${B}', 'spot-b@example.com'), ('${R}', 'spot-r@example.com')`);
+    psql(`insert into artists (id, name, country, owner_id, created_at) values
+      ('m_spot_a', 'Ana Spot', 'DO', '${A}', now() - interval '30 days'), ('m_spot_b', 'Ben Spot', 'US', '${B}', now() - interval '30 days')`);
+    psql(`insert into artworks (id, artist_id, title, base_elo, owner_id) select 'spot_a' || g, 'm_spot_a', 'Work ' || g, 1500, '${A}' from generate_series(1, 3) g`);
+    const scores = () => psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), ''))`); // the rankings
+    let before = scores();
+    const spot = () => JSON.parse(as('anon', `select artist_spotlight()`)).map((x) => x.artist_id);
+    // Switch off: nobody can opt in and the Spotlight is empty.
+    fails(A, `select set_feature_me(true)`, /isn’t open yet|isn't open yet/);
+    psql(`update feature_flags set enabled = true where key = 'artist_spotlight'`);
+    fails('anon', `select set_feature_me(true)`, /permission denied|Sign in/);
+    fails(R, `select set_feature_me(true)`, /Only artists/);
+    // Opted in but missing a photo and a bio: not listed, and the status says what is missing.
+    let st = JSON.parse(as(A, `select set_feature_me(true)`));
+    assert.equal(st.opted_in, true);
+    assert.equal(st.listed, false);
+    assert.deepEqual(st.checks, { photo: false, bio: false, works: true, age: true, reports: true });
+    assert.deepEqual(spot(), []);
+    // Meets every rule: listed at once, with no moderator step.
+    psql(`update artists set avatar_path = '${A}/me.webp', bio = 'Painter from Santo Domingo, working in oil.' where id = 'm_spot_a'`);
+    assert.equal(JSON.parse(as(A, `select feature_me_status()`)).listed, true);
+    assert.deepEqual(spot(), ['m_spot_a']);
+    // Too new, or too few works: out.
+    psql(`update artists set avatar_path = '${B}/me.webp', bio = 'Sculptor and printmaker, New York.', created_at = now() - interval '2 days' where id = 'm_spot_b'`);
+    psql(`insert into artworks (id, artist_id, title, base_elo, owner_id) select 'spot_b' || g, 'm_spot_b', 'Piece ' || g, 1500, '${B}' from generate_series(1, 3) g`);
+    before = scores(); // the works exist now; opting in, rotating and removing must not move any score
+    as(B, `select set_feature_me(true)`);
+    assert.deepEqual(spot(), ['m_spot_a'], 'a page under 7 days old waits');
+    psql(`update artists set created_at = now() - interval '8 days' where id = 'm_spot_b'`);
+    assert.deepEqual(spot().sort(), ['m_spot_a', 'm_spot_b']);
+    psql(`update artworks set hidden = true where id = 'spot_b1'`);
+    assert.deepEqual(spot(), ['m_spot_a'], 'a hidden work no longer counts');
+    psql(`update artworks set hidden = false where id = 'spot_b1'`);
+    // An open report takes them out at once; dismissing it brings them back.
+    as(R, `select report_work('artwork', 'spot_a2', 'not_theirs', '')`);
+    assert.deepEqual(spot(), ['m_spot_b']);
+    assert.equal(JSON.parse(as(A, `select feature_me_status()`)).checks.reports, false);
+    psql(`update work_reports set status = 'dismissed' where target_id = 'spot_a2'`);
+    assert.deepEqual(spot().sort(), ['m_spot_a', 'm_spot_b']);
+    // Reports on their posts count too.
+    const post = as(A, `select create_post('New work coming')`);
+    as(R, `select report_content('post', '${post}', 'Spam link here')`);
+    assert.deepEqual(spot(), ['m_spot_b']);
+    psql(`update content_reports set status = 'dismissed' where target_id = '${post}'; delete from posts where id = '${post}'`);
+    // Moderators can still remove someone; the artist can't undo it by opting in again.
+    fails(A, `select admin_set_spotlight('m_spot_b', true)`, /Admins only/);
+    psql(`insert into admins (user_id) values ('${R}')`);
+    as(R, `select admin_set_spotlight('m_spot_b', true)`);
+    assert.deepEqual(spot(), ['m_spot_a']);
+    as(B, `select set_feature_me(false)`);
+    as(B, `select set_feature_me(true)`);
+    assert.equal(JSON.parse(as(B, `select feature_me_status()`)).removed, true, 'still removed');
+    assert.deepEqual(spot(), ['m_spot_a']);
+    assert.equal(JSON.parse(as(R, `select admin_spotlight()`)).length, 2);
+    as(R, `select admin_set_spotlight('m_spot_b', false)`);
+    // Opting out removes them.
+    as(A, `select set_feature_me(false)`);
+    assert.deepEqual(spot(), ['m_spot_b']);
+    // The table is closed to direct reads and writes; rankings and scores are untouched.
+    fails(A, `select * from spotlight_optins`, /permission denied/);
+    fails(A, `insert into spotlight_optins (artist_id) values ('m_spot_a')`, /permission denied/);
+    assert.equal(scores(), before, 'no score changed');
+    // Switch off again: the Spotlight is empty.
+    psql(`update feature_flags set enabled = false where key = 'artist_spotlight'`);
+    assert.deepEqual(spot(), []);
+    // Undo, then run twice.
+    psql(file('supabase/migrations/down/0061_down.sql'));
+    assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'spotlight_optins'`), '0');
+    assert.equal(psql(`select count(*) from feature_flags where key in ('onboarding_flow', 'artist_spotlight')`), '0');
+    psql(file('supabase/migrations/0061_your_abremi.sql'));
+    psql(file('supabase/migrations/0061_your_abremi.sql'));
+    assert.equal(psql(`select string_agg(key || '=' || enabled, ',' order by key) from feature_flags where key in ('onboarding_flow', 'artist_spotlight')`), 'artist_spotlight=false,onboarding_flow=false', 'runs twice safely');
+    psql(`delete from admins where user_id = '${R}'; delete from work_reports where reporter_id = '${R}'; delete from content_reports where reporter_id = '${R}';
+      delete from artworks where artist_id like 'm_spot_%'; delete from artists where id like 'm_spot_%'; delete from auth.users where id in ('${A}', '${B}', '${R}')`);
+  });
+
   // ——— 0049: Post your art (one switch row; who may upload is unchanged) ———
   await t.test('0049: adds only the post_your_art switch, off; uploads still need the Artist role; undo', () => {
     assert.equal(psql(`select enabled from feature_flags where key = 'post_your_art'`), 'f');
@@ -3008,7 +3089,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     const P1 = '00000000-0000-0000-0000-000000000202'; // made an admin earlier
     const flagsOf = (who) => JSON.parse(as(who, 'select feature_flags()'));
     const all = flagsOf('anon');
-    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
+    assert.deepEqual(Object.keys(all).sort(), ['account_safety', 'artist_insights', 'artist_spotlight', 'auto_competitions', 'collection_share', 'context_rankings', 'discovery_loop', 'emerging_rankings', 'member_pages', 'nudity_filter', 'onboarding_flow', 'paid_tiers', 'post_your_art', 'purchase_interest', 'push_notifications', 'rank_history', 'review_sign_in', 'signup_profile', 'studio_originals', 'swipe_discovery', 'taste_map', 'work_reports']);
     assert.ok(Object.values(all).every((on) => on === false), 'every new surface starts switched off');
     noRowsFor('anon', 'select count(*) from feature_flags');
     fails(A, 'select count(*) from feature_flags', /permission denied/);
@@ -3031,7 +3112,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
     assert.equal(psql(`select count(*) from information_schema.tables where table_name = 'feature_flags'`), '0');
     psql(file('supabase/setup.sql'));
     assert.equal(psql('select count(*) from feature_flags where enabled'), '0');
-    assert.equal(psql('select count(*) from feature_flags'), '20');
+    assert.equal(psql('select count(*) from feature_flags'), '22');
   });
 
   await t.test('0027 can be undone, and setup.sql re-applies it', () => {
