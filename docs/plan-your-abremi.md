@@ -1,6 +1,6 @@
-# Plan: "Your Abremi" welcome + "Feature me" (Rising artists)
+# Plan: "Your Abremi" welcome + "Feature me" (Artist Spotlight)
 
-Status: **plan only, no code yet.** Branch `claude/your-abremi`. Both features stay behind default-off
+Status: **built on the branch, switches off.** Named "Artist Spotlight" because Home already has a ranking-based "Rising artists" section. Branch `claude/your-abremi`. Both features stay behind default-off
 switches and merge only after Apple approves 1.0. No production migrations or switch flips.
 
 ---
@@ -39,7 +39,7 @@ is closed or folded in. Manny to decide.
 
 ---
 
-## Part 2: "Feature me" → Rising artists (switch `rising_artists`, default off)
+## Part 2: "Feature me" → Artist Spotlight (switch `artist_spotlight`, default off)
 
 1. On their own page, an artist taps **"Feature me"** (they can turn it off any time).
 2. The **database** checks the rules automatically (never the phone):
@@ -47,26 +47,26 @@ is closed or folded in. Manny to decide.
    - at least 3 published works
    - account at least 7 days old
    - no open reports on them or their works, not removed by moderators
-3. If everything passes, they appear **right away** in a new **"Rising artists"** row on Home, next to
+3. If everything passes, they appear **right away** in a new **"Artist Spotlight"** row on Home, next to
    Founding artists, and on the Featured page. **No moderator approval.**
 4. If reports come in (3 reports already auto-hide content), they drop out automatically until it's cleared.
    Moderators can still remove someone from Admin.
 5. The order is fair: it rotates daily. It is **never paid**, it never touches rankings, Elo or the Index, and
-   it is labelled "Rising artists", not "Featured" or "Founding". Oscar's section and the 84 featured artists stay
+   it is labelled "Artist Spotlight", not "Featured" or "Founding". Oscar's section and the 84 featured artists stay
    exactly as they are.
 
 ### Files
 | File | Change |
 |---|---|
-| `supabase/migrations/0061_your_abremi.sql` + `down/` | **new table** `rising_optins` (artist, opted_in_at, removed_at); RPCs `set_feature_me(on)`, `feature_me_status()` (which rules pass), `rising_artists()` (checks rules live, daily rotation), `admin_remove_rising(artist)`; RLS: own row only |
+| `supabase/migrations/0061_your_abremi.sql` + `down/` | **new table** `spotlight_optins` (artist, opted_in_at, removed_at); RPCs `set_feature_me(on)`, `feature_me_status()` (which rules pass), `artist_spotlight()` (checks rules live, daily rotation), `admin_set_spotlight(artist, removed)`; RLS: own row only |
 | `src/ui/cloud.js` | the four RPC calls |
 | `src/ui/app.js` | "Feature me" toggle + checklist sheet; load and show the row |
 | `src/ui/views/member.js` | toggle on your own page |
-| `src/ui/views/featured.js` | **additive** "Rising artists" section (a protected page; Manny approved adding a row only) |
-| Home (Founding artists area in `app.js`) | Rising artists row beside Founding artists |
-| `src/ui/views/admin.js` | switch label + "remove from Rising" button |
+| `src/ui/views/featured.js` | **additive** "Artist Spotlight" section (a protected page; Manny approved adding a row only) |
+| Home (Founding artists area in `app.js`) | Artist Spotlight row beside Founding artists |
+| `src/ui/views/admin.js` | switch label + "Remove from Spotlight" button |
 | `src/ui/styles.css`, `src/i18n/*` | styles + strings |
-| `tests/db.test.js`, `tests/rising.test.js`, `tests/e2e/rising.e2e.cjs` | see Tests |
+| `tests/db.test.js`, `tests/your-abremi.test.js`, `tests/e2e/spotlight.e2e.cjs`, `tests/e2e/your-abremi.e2e.cjs` | see Tests |
 
 Relation to on-hold PR #65 (Apply to be featured, moderator approval): this replaces the moderator step.
 Manny to decide whether #65 is closed.
@@ -85,7 +85,7 @@ share pages, sitemap/robots, Foundations/Museo/legal text, Oscar's featured page
 5. No price, plan name, count, testimonial, "beta" or "test" string in any language.
 6. Feature me: an artist missing a rule is told what is missing and does not appear; once all pass, they appear
    at once; 3 reports remove them; opting out removes them; a guest can't call the RPCs.
-7. The Rising row never changes ranking results (DB test compares rankings with and without opt-ins).
+7. The Spotlight row never changes ranking results (DB test compares rankings with and without opt-ins).
 8. Full unit, DB and e2e suites pass; five languages render.
 
 ## Rollback
