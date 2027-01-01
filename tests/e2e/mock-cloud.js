@@ -167,6 +167,22 @@ window.__abremiCloud = async () => {
   const blockedWith = (db, other) => Boolean(user) && (db.blocks || []).some((b) => (b.user === user.id && b.blocked === other) || (b.user === other && b.blocked === user.id));
   // Member pages (same rules as supabase/migrations/0046_member_pages.sql): a page key, never the account id.
   const pageKeyOf = (db, id) => { const p = profileOf(db, id); p.page_key ||= [...`${id}page-key`].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(16).padStart(8, '0').slice(0, 8) + 'abcd'; return p.page_key; };
+  // 0061: the Spotlight rules (photo, bio, 3 visible works, 7-day-old page, no open reports).
+  const spotlightChecks = (db, artistId) => {
+    const ar = db.artists[artistId] || {};
+    const uid = artistId.slice(2);
+    const works = db.uploads.filter((u) => u.artist_id === artistId && !u.hidden && (!u.release_at || Date.parse(u.release_at) <= Date.now()));
+    const workIds = new Set(db.uploads.filter((u) => u.artist_id === artistId).map((u) => u.id));
+    const mine = new Set([...(db.posts || []).filter((p) => p.author === uid || p.author_id === uid).map((p) => p.id)]);
+    return {
+      photo: !!ar.avatar_path,
+      bio: (ar.bio || '').trim().length >= 20,
+      works: works.length >= 3,
+      age: Date.parse(ar.created_at || 0) <= Date.now() - 7 * 864e5,
+      reports: !(db.workReports || []).some((r) => r.status === 'open' && ((r.kind === 'artist' && r.target === artistId) || (r.kind === 'artwork' && workIds.has(r.target))))
+        && !(db.contentReports || []).some((r) => r.status === 'open' && r.kind === 'post' && mine.has(r.target)),
+    };
+  };
   const authorOf = (db, id) => { const p = profileOf(db, id); return { name: p.name, role: p.role, artist_id: db.artists[`m_${id}`] ? `m_${id}` : null, avatar_path: p.avatar_path || null,
     page_key: db.features?.member_pages && p.public_page !== false ? pageKeyOf(db, id) : null }; };
   const postView = (db, p) => ({ id: p.id, body: p.body, image_path: p.image_path, artwork_id: p.artwork_id, created_at: p.created_at, author: authorOf(db, p.author),
@@ -2024,6 +2040,55 @@ window.__abremiCloud = async () => {
       const db = load();
       const has = (id) => db.uploads.some((u) => u.artist_id === id && !u.hidden && (!u.release_at || Date.parse(u.release_at) <= Date.now()));
       return (db.founding || []).filter((f) => has(f.artist_id));
+    },
+    // ——— 0061: Artist Spotlight (same rules as the database) ———
+    async artistSpotlight() {
+      await wait();
+      const db = load();
+      if (!db.features?.artist_spotlight) return [];
+      const day = new Date().toISOString().slice(0, 10);
+      const key = (id) => [...(id + day)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+      return (db.spotlight || []).filter((o) => !o.removed && Object.values(spotlightChecks(db, o.artist_id)).every(Boolean))
+        .sort((a, b) => key(a.artist_id) - key(b.artist_id)).slice(0, 24).map((o) => ({ artist_id: o.artist_id }));
+    },
+    async featureMeStatus() {
+      if (!user) return null;
+      await wait();
+      const db = load();
+      const id = `m_${user.id}`;
+      if (!db.artists[id]) return null;
+      const o = (db.spotlight || []).find((x) => x.artist_id === id);
+      const checks = spotlightChecks(db, id);
+      return { artist_id: id, opted_in: !!o, removed: !!o?.removed, checks,
+        listed: !!db.features?.artist_spotlight && !!o && !o.removed && Object.values(checks).every(Boolean) };
+    },
+    async setFeatureMe(on) {
+      needUser(); await wait();
+      const db = load();
+      if (!db.features?.artist_spotlight) throw new Error('The Spotlight isn’t open yet');
+      const id = `m_${user.id}`;
+      if (!db.artists[id]) throw new Error('Only artists can be featured');
+      db.spotlight ||= [];
+      if (on && !db.spotlight.some((o) => o.artist_id === id)) db.spotlight.push({ artist_id: id, at: new Date().toISOString(), removed: false });
+      if (!on) db.spotlight = db.spotlight.filter((o) => o.artist_id !== id || o.removed);
+      save(db);
+      return this.featureMeStatus();
+    },
+    async adminSpotlight() {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.admins || []).includes(user.id)) throw new Error('Admins only');
+      return (db.spotlight || []).map((o) => ({ artist_id: o.artist_id, name: db.artists[o.artist_id]?.name || '', opted_in_at: o.at, removed: !!o.removed, checks: spotlightChecks(db, o.artist_id) }));
+    },
+    async adminSetSpotlight(artistId, removed) {
+      needUser(); await wait();
+      const db = load();
+      if (!(db.admins || []).includes(user.id)) throw new Error('Admins only');
+      const o = (db.spotlight || []).find((x) => x.artist_id === artistId);
+      if (!o) throw new Error('That artist hasn’t asked to be featured');
+      o.removed = !!removed;
+      save(db);
+      return removed;
     },
     async setFounding(artistId, on) {
       needUser(); await wait();

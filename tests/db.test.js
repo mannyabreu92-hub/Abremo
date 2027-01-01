@@ -2520,7 +2520,7 @@ for (const [mode, stub] of Object.entries(STUBS)) test(`database (${mode})`, { s
       ('m_spot_a', 'Ana Spot', 'DO', '${A}', now() - interval '30 days'), ('m_spot_b', 'Ben Spot', 'US', '${B}', now() - interval '30 days')`);
     psql(`insert into artworks (id, artist_id, title, base_elo, owner_id) select 'spot_a' || g, 'm_spot_a', 'Work ' || g, 1500, '${A}' from generate_series(1, 3) g`);
     const scores = () => psql(`select md5(coalesce((select json_agg(x order by x.artist_id)::text from artist_scores() x), ''))`); // the rankings
-    let before = scores();
+    let before;
     const spot = () => JSON.parse(as('anon', `select artist_spotlight()`)).map((x) => x.artist_id);
     // Switch off: nobody can opt in and the Spotlight is empty.
     fails(A, `select set_feature_me(true)`, /isn’t open yet|isn't open yet/);

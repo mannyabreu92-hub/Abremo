@@ -16,6 +16,7 @@ import { CLASSIC_BLURBS } from '../src/core/movements.js';
 import { PLANS, EVERY_PLAN, planBenefits } from '../src/core/plans.js';
 import { OPPORTUNITY_KINDS } from '../src/ui/views/careers.js';
 import { FEEDBACK_KINDS } from '../src/ui/views/membership.js';
+import { SPOTLIGHT_RULES } from '../src/ui/views/spotlight.js';
 import { MOODS, STUDIO_MEDIUM, LIFE_SERIES } from '../src/core/originals.js';
 import { PAID_FEATURES, TIER_COMING, TIER_NAMES, TIERS, tierIncludes } from '../src/ui/views/tiers.js';
 
@@ -106,6 +107,8 @@ export function collectKeys() {
     read('src/ui/views/studio.js'),
     slice('src/ui/views/membership.js', 'export function gallerySummaryHTML')]) { add(tKeys(part)); add(autoKeys(part)); }
   add(Object.values(FEEDBACK_KINDS));
+  // 0061: the Artist Spotlight (everything but the moderators' list).
+  { const part = slice('src/ui/views/spotlight.js', 'export const SPOTLIGHT_RULES', 'export function adminSpotlightHTML'); add(tKeys(part)); add(autoKeys(part)); add(SPOTLIGHT_RULES.map(([, label]) => label)); }
   // The wall texts of A Life in Pictures, shown on each work of the series.
   add(LIFE_SERIES.map((e) => e.story));
   add([...Object.values(MOODS), STUDIO_MEDIUM]); // Abremi Originals: Mood and Medium

@@ -15,7 +15,8 @@ const notMember = () => `<p class="fine foundations-note">${Icon('info', { size:
 const loadingHTML = () => `<div class="shell"><div class="skel skel-hero"></div></div>`;
 
 /** The list. index: the entries, or null while loading, or false when it could not load. */
-export function featuredPage(index) {
+/** before: optional HTML shown under the header (the Artist Spotlight, 0061); the book's list is unchanged. */
+export function featuredPage(index, { before = '' } = {}) {
   if (index === null) return loadingHTML();
   const lang = getLang();
   const head = `<header class="page-head"><p class="eyebrow">${esc(BOOK.title)}</p>
@@ -28,6 +29,7 @@ export function featuredPage(index) {
   const cards = index.map((e) => `<a class="movement-card master-card featured-card" href="#featured/${esc(e.slug)}">
       <b>${esc(e.name)}</b><small>${esc(headFor(e, lang))}</small></a>`).join('');
   return `<div class="shell featured-page edge-mark" data-edge="${esc(BOOK.title)}">${head}
+    ${before}
     <section class="movements-section"><div class="movement-list">${cards}</div></section>
   </div>`;
 }
